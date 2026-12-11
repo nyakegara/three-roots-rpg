@@ -99,6 +99,65 @@ public sealed class ProgressionTests
     }
 
     [Fact]
+    public void SaveHistoryAllowsBattleBeforeAChoiceThatLaterRevokesItsRoute()
+    {
+        var units = Units();
+        var map = new WorldMap("history-map", "History", 3, 1, new HexCoord(0, 0),
+            [new WorldTile(new(0, 0)), new WorldTile(new(1, 0)), new WorldTile(new(2, 0))],
+            [new WorldPointOfInterest("key-holder-point", "encounter", "Key holder", new(1, 0)),
+             new WorldPointOfInterest("route-point", "encounter", "Route", new(2, 0))]);
+        var keyHolder = new CampaignEncounter("z-key-holder", "key-holder-point", "Key holder", 31,
+            [new EncounterTroop("human.militia", 1)], 0, 0);
+        var routeBattle = new CampaignEncounter("a-route-battle", "route-point", "Route", 32,
+            [new EncounterTroop("human.militia", 1)], 0, 0);
+        var progression = new CampaignProgressionRules(
+            encounterRequirements: new Dictionary<string, CampaignAccessRequirement>
+            {
+                ["a-route-battle"] = new([], RequiredUnlockIds: ["north-route"])
+            },
+            unlockEncounterIds: new Dictionary<string, string> { ["north-route"] = "z-key-holder" },
+            questRequirements: new Dictionary<string, CampaignAccessRequirement>
+            {
+                ["close-route"] = new(["z-key-holder"])
+            },
+            unlockRevocationRequirements: new Dictionary<string, CampaignAccessRequirement>
+            {
+                ["north-route"] = new([], "close-route", "close")
+            });
+
+        Campaign CreateCampaign()
+        {
+            var hero = new HeroModel("history-hero", "Историк", 100, factionId: "flora");
+            Assert.True(new EconomyRules().TryRecruit(hero,
+                new RecruitmentSite("starter", [new RecruitmentOffer("flora.thorn-guard", 1, 1)]),
+                "flora.thorn-guard", 1).Success);
+            return new Campaign(hero,
+                [new Quest("close-route", "Close", [new QuestChoice("close", "Close the north route", 0, 0)])],
+                encounters: [keyHolder, routeBattle], progression: progression, worldMap: map);
+        }
+
+        var campaign = CreateCampaign();
+        var firstPoint = map.PointsOfInterest[0];
+        var firstBattle = campaign.TryStartEncounter(firstPoint, firstPoint.Coordinate, units).Session!;
+        KillSide(firstBattle, BattleSide.Enemy);
+        Assert.True(campaign.ResolveEncounter(firstBattle).Victory);
+        Assert.True(campaign.IsUnlocked("north-route"));
+
+        var secondPoint = map.PointsOfInterest[1];
+        var secondBattle = campaign.TryStartEncounter(secondPoint, secondPoint.Coordinate, units).Session!;
+        KillSide(secondBattle, BattleSide.Enemy);
+        Assert.True(campaign.ResolveEncounter(secondBattle).Victory);
+        Assert.True(campaign.ApplyChoice("close-route", "close").Success);
+        Assert.False(campaign.IsUnlocked("north-route"));
+
+        var save = campaign.CreateSave("history-campaign", map.Id, map.StartPosition!.Value);
+        var restored = CreateCampaign();
+        Assert.True(restored.TryRestoreSave(save, "history-campaign", "flora", map, units, out var error), error);
+        Assert.Equal(campaign.CompletedEncounterIds, restored.CompletedEncounterIds);
+        Assert.False(restored.IsUnlocked("north-route"));
+    }
+
+    [Fact]
     public void InvalidProgressDoesNotPartiallyRestore()
     {
         var campaign = Create();

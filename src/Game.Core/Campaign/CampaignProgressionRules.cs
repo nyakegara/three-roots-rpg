@@ -14,6 +14,7 @@ public sealed class CampaignProgressionRules
     public IReadOnlyDictionary<string, CampaignAccessRequirement> RecruitmentRequirements { get; }
     public IReadOnlyDictionary<string, CampaignAccessRequirement> QuestRequirements { get; }
     public IReadOnlyDictionary<string, CampaignAccessRequirement> ChoiceUnlockRequirements { get; }
+    public IReadOnlyDictionary<string, CampaignAccessRequirement> UnlockRevocationRequirements { get; }
     public IReadOnlyDictionary<string, string> UnlockEncounterIds { get; }
     public IReadOnlyDictionary<string, IReadOnlyList<string>> UnlockEncounterOptions { get; }
     public IReadOnlyDictionary<string, int> EncounterReputationRewards { get; }
@@ -31,12 +32,18 @@ public sealed class CampaignProgressionRules
         IReadOnlyDictionary<string, IReadOnlyList<string>>? unlockEncounterOptions = null,
         IReadOnlyDictionary<string, CampaignAccessRequirement>? questRequirements = null,
         IReadOnlyDictionary<string, CampaignAccessRequirement>? choiceUnlockRequirements = null,
-        IEnumerable<string>? victoryEncounterIds = null)
+        IEnumerable<string>? victoryEncounterIds = null,
+        IReadOnlyDictionary<string, CampaignAccessRequirement>? unlockRevocationRequirements = null)
     {
         EncounterRequirements = CopyRequirements(encounterRequirements);
         RecruitmentRequirements = CopyRequirements(recruitmentRequirements);
         QuestRequirements = CopyRequirements(questRequirements);
         ChoiceUnlockRequirements = CopyRequirements(choiceUnlockRequirements, allowRequiredUnlocks: false);
+        UnlockRevocationRequirements = CopyRequirements(unlockRevocationRequirements, allowRequiredUnlocks: false);
+        if (UnlockRevocationRequirements.Values.Any(requirement => requirement.RequiredEncounterIds.Count != 0 ||
+                requirement.QuestId is null || requirement.ChoiceId is null))
+            throw new ArgumentException("Unlock revocations must be tied to a specific quest choice.",
+                nameof(unlockRevocationRequirements));
         UnlockEncounterIds = Copy(unlockEncounterIds);
         UnlockEncounterOptions = CopyOptions(unlockEncounterOptions);
         EncounterReputationRewards = encounterReputationRewards is null

@@ -141,8 +141,8 @@ public sealed class EncounterTests
         foreach (var type in new[] { "flora.sprout", "flora.thorn-guard", "flora.ember-bloom", "flora.pod-slinger", "flora.root-warden" })
             Recruit(hero, type, 1);
         var encounter = new CampaignEncounter("road", Point.Id, "Guards", 123,
-            [new("human.militia", 1), new("human.spearman", 1), new("human.longbow", 1),
-                new("human.field-medic", 1), new("human.banner-knight", 1)], 20, 30);
+            [new("human.militia", 1), new("human.order-hunter", 1), new("human.longbow", 1),
+                new("human.inquisitor", 1), new("human.banner-knight", 1)], 20, 30);
         var session = Start(new Campaign(hero, [], encounters: [encounter]));
         var units = session.Battle.Units.ToArray();
 

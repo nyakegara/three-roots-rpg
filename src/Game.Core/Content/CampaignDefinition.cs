@@ -86,6 +86,7 @@ public sealed class CampaignDefinition
                 throw new InvalidOperationException($"Could not add starting army stack '{troop.UnitTypeId}'.");
         return new Campaign(hero, Quests.Select(entry => entry.Quest), RecruitmentSites.Select(site => new Game.Core.Economy.RecruitmentSite(
             site.Id, site.Offers.Select(offer => new Game.Core.Economy.RecruitmentOffer(
-                offer.UnitId, offer.UnitCost, offer.StartingStock)), site.FactionId, site.AllowForeignUnits)), Encounters, Progression);
+                offer.UnitId, offer.UnitCost, offer.StartingStock)), site.FactionId, site.AllowForeignUnits)),
+            Encounters, Progression, Map);
     }
 }

@@ -7,6 +7,7 @@ using Game.Core.World;
 using Game.Core.Content;
 using Game.Core.Combat;
 using Game.Core.Combat.Generation;
+using Game.Core.Navigation;
 
 namespace Game.Core.Campaigns;
 
@@ -24,6 +25,7 @@ public sealed class Campaign
     private readonly CampaignProgressionRules _progression;
     private readonly string? _startingFactionId;
     private readonly bool _hasNonEmptyStartingArmy;
+    private readonly WorldMap? _worldMap;
     private CampaignBattle? _activeEncounter;
 
     public int CompletedBattleCount { get; private set; }
@@ -42,17 +44,29 @@ public sealed class Campaign
     public IReadOnlySet<string> CompletedEncounterIds => _completedEncounterIds.ToHashSet(StringComparer.Ordinal);
     public bool IsVictory => _completedEncounterIds.Any(_progression.VictoryEncounterIds.Contains);
     public bool IsDefeated { get; private set; }
-    public bool IsUnlocked(string unlockId) => !string.IsNullOrWhiteSpace(unlockId) &&
+    public bool IsUnlocked(string unlockId) => !string.IsNullOrWhiteSpace(unlockId) && !IsUnlockRevoked(unlockId) &&
         ((_progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) &&
           _completedEncounterIds.Contains(encounterId)) ||
          (_progression.UnlockEncounterOptions.TryGetValue(unlockId, out var encounterOptions) &&
           encounterOptions.Any(_completedEncounterIds.Contains)) ||
          (_progression.ChoiceUnlockRequirements.TryGetValue(unlockId, out var choiceUnlock) &&
           Meets(choiceUnlock)));
+    private bool IsUnlockRevoked(string unlockId) =>
+        _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
+        requirement.QuestId is not null && requirement.ChoiceId is not null &&
+        _selectedChoiceIds.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
     public bool CanAccessEncounter(string encounterId) => !IsDefeated && !IsVictory &&
         !_completedEncounterIds.Contains(encounterId) &&
         _encounters.Any(encounter => encounter.Id == encounterId) &&
         Meets(_progression.EncounterRequirements.GetValueOrDefault(encounterId));
+    public bool IsEncounterBlockedByChoice(string encounterId)
+    {
+        if (!_progression.EncounterRequirements.TryGetValue(encounterId, out var requirement) ||
+            requirement.QuestId is null || requirement.ChoiceId is null ||
+            !_selectedChoiceIds.TryGetValue(requirement.QuestId, out var selectedChoice))
+            return false;
+        return selectedChoice != requirement.ChoiceId;
+    }
     public bool CanAccessRecruitmentSite(string siteId)
     {
         if (IsDefeated || IsVictory || !_recruitmentSites.TryGetValue(siteId, out var site) ||
@@ -102,7 +116,8 @@ public sealed class Campaign
     }
 
     public Campaign(Hero hero, IEnumerable<Quest> quests, IEnumerable<RecruitmentSite>? recruitmentSites = null,
-        IEnumerable<CampaignEncounter>? encounters = null, CampaignProgressionRules? progression = null)
+        IEnumerable<CampaignEncounter>? encounters = null, CampaignProgressionRules? progression = null,
+        WorldMap? worldMap = null)
     {
         ArgumentNullException.ThrowIfNull(hero);
         ArgumentNullException.ThrowIfNull(quests);
@@ -135,6 +150,65 @@ public sealed class Campaign
         _progression = progression ?? new CampaignProgressionRules();
         _startingFactionId = hero.FactionId;
         _hasNonEmptyStartingArmy = hero.Army.Stacks.Count > 0;
+        _worldMap = worldMap;
+    }
+
+    public EncounterSupplyResult EnsureEncounterSafetySupply(string encounterId, UnitCatalog catalog,
+        HexCoord? heroPosition = null)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var preview = PreviewEncounterSafetySupply(encounterId, catalog, heroPosition);
+        if (!preview.Success) return new(false, false, preview.Message);
+        if (!preview.WillSupply) return new(true, false, preview.Message);
+        if (!Hero.Army.TryReplace(preview.Army.Select(troop => new TroopStack(troop.UnitTypeId, troop.Count))))
+            return new(false, false, "The encounter safety army could not be applied.");
+        return new(true, true, "Emergency supplies were added to the army.");
+    }
+
+    public EncounterSafetyPreview PreviewEncounterSafetySupply(string encounterId, UnitCatalog catalog,
+        HexCoord? heroPosition = null)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var currentArmy = Hero.Army.Stacks.Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray();
+        if (_activeEncounter is not null)
+            return new(false, false, "Emergency supplies cannot be issued during an encounter.", currentArmy);
+        var encounter = _encounters.FirstOrDefault(candidate => candidate.Id == encounterId);
+        if (encounter is null || !CanAccessEncounter(encounterId))
+            return new(false, false, "The encounter is not available for emergency supplies.", currentArmy);
+        if (encounter.SafetyArmy.Count == 0)
+            return new(true, false, "This encounter does not require emergency supplies.", currentArmy);
+        if (Hero.Army.Stacks.Count == 0)
+            return new(false, false, "Emergency supplies cannot restore an empty army.", currentArmy);
+        if (HasAccessibleAffordableRecruitment(catalog, heroPosition))
+            return new(true, false, "Affordable recruitment is available.", currentArmy);
+
+        var stacks = currentArmy.Select(stack => (stack.UnitTypeId, stack.Count)).ToList();
+        foreach (var target in encounter.SafetyArmy)
+        {
+            var unit = catalog.Get(target.UnitTypeId);
+            if (unit is null || unit.FactionId != Hero.FactionId ||
+                (long)target.Count * unit.HitPoints > int.MaxValue)
+                return new(false, false, $"Safety stack '{target.UnitTypeId}' is invalid for this army.", currentArmy);
+
+            var index = stacks.FindIndex(stack => stack.UnitTypeId == target.UnitTypeId);
+            if (index >= 0)
+            {
+                if (stacks[index].Count < target.Count)
+                    stacks[index] = (target.UnitTypeId, target.Count);
+            }
+            else
+            {
+                stacks.Add((target.UnitTypeId, target.Count));
+            }
+        }
+
+        if (stacks.Count > Army.MaximumStacks)
+            return new(false, false, "The army cannot accept the configured safety stacks.", currentArmy);
+        var resultArmy = Array.AsReadOnly(stacks.Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray());
+        var willSupply = !stacks.SequenceEqual(currentArmy.Select(stack => (stack.UnitTypeId, stack.Count)));
+        return new(true, willSupply,
+            willSupply ? "Emergency supplies will be added before this battle." : "The army meets this encounter's safety minimum.",
+            resultArmy);
     }
 
     public EncounterStartResult TryStartEncounter(WorldPointOfInterest point, HexCoord heroPosition, UnitCatalog catalog)
@@ -150,6 +224,9 @@ public sealed class Campaign
             return new(false, "This encounter is already completed.");
         if (!CanAccessEncounter(encounter.Id))
             return new(false, "This encounter is locked by campaign progress.");
+        var supply = EnsureEncounterSafetySupply(encounter.Id, catalog, heroPosition);
+        if (!supply.Success)
+            return new(false, supply.Message);
         if (Hero.Army.Stacks.Count == 0)
             return new(false, "Recruit an army before starting this encounter.");
 
@@ -175,7 +252,7 @@ public sealed class Campaign
         var units = Deploy(startingArmy, BattleSide.Player).Concat(Deploy(encounter.EnemyArmy, BattleSide.Enemy));
         var battle = new Battle(field.Map, units, new Random(encounter.Seed));
         _activeEncounter = new CampaignBattle(this, encounter, field, battle, startingArmy);
-        return new(true, "Encounter started.", _activeEncounter);
+        return new(true, supply.Supplied ? "Encounter started. Emergency supplies were added." : "Encounter started.", _activeEncounter);
 
         IEnumerable<BattleUnit> Deploy(IReadOnlyList<EncounterTroop> troops, BattleSide side)
         {
@@ -196,6 +273,45 @@ public sealed class Campaign
                     definition.IsRanged, ability: definition.Ability, unitTypeId: definition.Id);
             }
         }
+    }
+
+    private bool HasAccessibleAffordableRecruitment(UnitCatalog catalog, HexCoord? heroPosition)
+    {
+        var economy = new EconomyRules();
+        AdventurePathfinder? pathfinder = null;
+        MapPosition? from = null;
+        if (_worldMap?.Navigation is { } navigation && heroPosition is { } position)
+        {
+            var currentPoint = _worldMap.PointsOfInterest.FirstOrDefault(point => point.Coordinate == position);
+            if (currentPoint is not null && navigation.Points.TryGetValue(currentPoint.Id, out var current))
+            {
+                pathfinder = new AdventurePathfinder(new AdventureSurface(navigation, IsUnlocked));
+                from = current;
+            }
+        }
+
+        foreach (var site in _recruitmentSites.Values)
+        {
+            if (!CanAccessRecruitmentSite(site.Id)) continue;
+            if (pathfinder is not null && from is { } start)
+            {
+                var point = _worldMap!.PointsOfInterest.FirstOrDefault(candidate =>
+                    candidate.RecruitmentSiteId == site.Id);
+                if (point is null || !_worldMap.Navigation!.Points.TryGetValue(point.Id, out var target) ||
+                    !pathfinder.FindPath(start, target).IsReachable)
+                    continue;
+            }
+            foreach (var offer in site.Offers)
+            {
+                var definition = catalog.Get(offer.UnitTypeId);
+                var price = economy.GetAdjustedUnitCost(Hero, site, offer);
+                if (offer.RemainingStock > 0 && price is { } unitCost && Hero.Gold >= unitCost &&
+                    definition is not null && definition.FactionId == Hero.FactionId &&
+                    Hero.Army.CanAdd(offer.UnitTypeId, 1))
+                    return true;
+            }
+        }
+        return false;
     }
 
     public EncounterResolution ResolveEncounter(CampaignBattle session)
@@ -453,12 +569,17 @@ public sealed class Campaign
                 site.RecordPurchase();
         return true;
 
-        bool IsUnlockedInSave(string unlockId) =>
-            _progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) && completedEncounters.Contains(encounterId) ||
+        bool IsUnlockedInSave(string unlockId) => !IsRevokedInSave(unlockId) &&
+            (_progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) && completedEncounters.Contains(encounterId) ||
             _progression.UnlockEncounterOptions.TryGetValue(unlockId, out var encounterOptions) &&
             encounterOptions.Any(completedEncounters.Contains) ||
             _progression.ChoiceUnlockRequirements.TryGetValue(unlockId, out var choiceUnlock) &&
-            MeetsChoiceUnlockInSave(choiceUnlock);
+            MeetsChoiceUnlockInSave(choiceUnlock));
+
+        bool IsRevokedInSave(string unlockId) =>
+            _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
+            requirement.QuestId is not null && requirement.ChoiceId is not null &&
+            selectedChoices.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
 
         bool MeetsChoiceUnlockInSave(CampaignAccessRequirement requirement) =>
             requirement.RequiredEncounterIds.All(completedEncounters.Contains) &&
@@ -474,31 +595,36 @@ public sealed class Campaign
         var reachableChoices = new Dictionary<string, string>(StringComparer.Ordinal);
         var pendingEncounters = completed.ToHashSet(StringComparer.Ordinal);
         var pendingChoices = choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        var madeProgress = true;
-        while (madeProgress && (pendingEncounters.Count > 0 || pendingChoices.Count > 0))
+        while (pendingEncounters.Count > 0 || pendingChoices.Count > 0)
         {
-            madeProgress = false;
-            foreach (var (questId, choiceId) in pendingChoices.ToArray())
+            // Replay an encounter as soon as its current gates permit it. A later
+            // quest choice may revoke that gate, even though the encounter was
+            // legally won before the player made the choice.
+            var availableEncounter = pendingEncounters.Order(StringComparer.Ordinal)
+                .FirstOrDefault(encounterId => !RequiresVictoryPrerequisite(
+                        _progression.EncounterRequirements.GetValueOrDefault(encounterId)) &&
+                    MeetsInSave(_progression.EncounterRequirements.GetValueOrDefault(encounterId)));
+            if (availableEncounter is not null)
             {
-                if (RequiresVictoryPrerequisite(_progression.QuestRequirements.GetValueOrDefault(questId)))
-                    continue;
-                if (!MeetsInSave(_progression.QuestRequirements.GetValueOrDefault(questId)))
-                    continue;
-                reachableChoices.Add(questId, choiceId);
-                pendingChoices.Remove(questId);
-                madeProgress = true;
+                reachable.Add(availableEncounter);
+                pendingEncounters.Remove(availableEncounter);
+                continue;
             }
 
-            foreach (var encounterId in pendingEncounters.ToArray())
+            var availableChoices = pendingChoices.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Where(pair => !RequiresVictoryPrerequisite(_progression.QuestRequirements.GetValueOrDefault(pair.Key)) &&
+                    MeetsInSave(_progression.QuestRequirements.GetValueOrDefault(pair.Key))).ToArray();
+            var availableChoice = availableChoices.FirstOrDefault(pair =>
+                !RevokesUnlockNeededByPendingAction(pair.Key, pair.Value));
+            if (availableChoice.Key is null && availableChoices.Length > 0)
+                availableChoice = availableChoices[0];
+            if (availableChoice.Key is null)
             {
-                if (RequiresVictoryPrerequisite(_progression.EncounterRequirements.GetValueOrDefault(encounterId)))
-                    continue;
-                if (!MeetsInSave(_progression.EncounterRequirements.GetValueOrDefault(encounterId)))
-                    continue;
-                reachable.Add(encounterId);
-                pendingEncounters.Remove(encounterId);
-                madeProgress = true;
+                break;
             }
+
+            reachableChoices.Add(availableChoice.Key, availableChoice.Value);
+            pendingChoices.Remove(availableChoice.Key);
         }
 
         return pendingEncounters.Count == 0 && pendingChoices.Count == 0;
@@ -514,13 +640,34 @@ public sealed class Campaign
               (reachableChoices.TryGetValue(requirement.QuestId, out var choiceId) &&
                (requirement.ChoiceId is null || requirement.ChoiceId == choiceId))));
 
-        bool IsUnlockedInReachableSet(string unlockId) =>
-            _progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) &&
+        bool IsUnlockedInReachableSet(string unlockId) => !IsRevokedInReachableSet(unlockId) &&
+            (_progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) &&
             !_progression.VictoryEncounterIds.Contains(encounterId) && reachable.Contains(encounterId) ||
             _progression.UnlockEncounterOptions.TryGetValue(unlockId, out var encounterOptions) &&
             encounterOptions.Any(encounter => !_progression.VictoryEncounterIds.Contains(encounter) && reachable.Contains(encounter)) ||
             _progression.ChoiceUnlockRequirements.TryGetValue(unlockId, out var choiceUnlock) &&
-            MeetsInSave(choiceUnlock);
+            MeetsInSave(choiceUnlock));
+
+        bool IsRevokedInReachableSet(string unlockId) =>
+            _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
+            requirement.QuestId is not null && requirement.ChoiceId is not null &&
+            reachableChoices.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
+
+        bool RevokesUnlockNeededByPendingAction(string questId, string choiceId)
+        {
+            foreach (var (unlockId, revocation) in _progression.UnlockRevocationRequirements)
+            {
+                if (revocation.QuestId != questId || revocation.ChoiceId != choiceId) continue;
+                if (pendingEncounters.Any(encounterId => _progression.EncounterRequirements
+                        .GetValueOrDefault(encounterId)?.RequiredUnlockIds?.Contains(unlockId) == true))
+                    return true;
+                if (pendingChoices.Keys.Any(pendingQuestId => pendingQuestId != questId &&
+                        _progression.QuestRequirements.GetValueOrDefault(pendingQuestId)?
+                            .RequiredUnlockIds?.Contains(unlockId) == true))
+                    return true;
+            }
+            return false;
+        }
     }
 
     private static bool Fail(out string error, string message)
