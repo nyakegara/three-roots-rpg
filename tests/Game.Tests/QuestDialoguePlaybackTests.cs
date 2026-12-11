@@ -1,0 +1,193 @@
+using System.Runtime.CompilerServices;
+using Game.Core.Campaigns;
+using Game.MonoGame;
+using Game.MonoGame.Screens;
+using Microsoft.Xna.Framework.Input;
+using Xunit;
+
+namespace Game.Tests;
+
+public sealed class QuestDialoguePlaybackTests
+{
+    [Fact]
+    public void ChoicesStayHiddenUntilTheLastLineAndCanOnlyBeSelectedOnce()
+    {
+        var choices = new[]
+        {
+            new QuestChoice("continue", "Continue", 0, 0),
+            new QuestChoice("leave", "Leave", 0, 0)
+        };
+        var quest = new Quest("quest", "Scene", choices);
+        var dialogue = new QuestDialogue("scene.test",
+            [new DialogueParticipant("hero", "Hero", "portrait.human"),
+             new DialogueParticipant("witness", "Witness", "portrait.human.caretaker", 1)],
+            [new DialogueLine("hero", "First."), new DialogueLine("witness", "Last.")]);
+        var playback = new QuestDialoguePlayback(quest, dialogue);
+
+        Assert.False(playback.ChoicesVisible);
+        Assert.Equal("hero", playback.CurrentSpeaker!.Id);
+        Assert.False(playback.TrySelectChoice("continue", out _));
+        Assert.True(playback.Advance());
+        Assert.Equal("witness", playback.CurrentSpeaker!.Id);
+        Assert.False(playback.ChoicesVisible);
+        Assert.True(playback.Advance());
+        Assert.True(playback.ChoicesVisible);
+        Assert.Null(playback.CurrentLine);
+        Assert.False(playback.Advance());
+        Assert.False(playback.TrySelectChoice("unknown", out _));
+
+        Assert.True(playback.TrySelectChoice("leave", out var selected));
+        Assert.Equal("leave", selected!.Id);
+        Assert.True(playback.ChoiceMade);
+        Assert.False(playback.TrySelectChoice("continue", out _));
+    }
+
+    [Fact]
+    public void FastForwardPreviewOpensChoicesWithoutChangingTheQuest()
+    {
+        var quest = new Quest("quest", "Scene", [new QuestChoice("accept", "Accept", 0, 1)]);
+        var dialogue = new QuestDialogue("scene.test",
+            [new DialogueParticipant("hero", "Hero", "portrait.human")],
+            [new DialogueLine("hero", "One."), new DialogueLine("hero", "Two.")]);
+        var playback = new QuestDialoguePlayback(quest, dialogue);
+
+        playback.FastForwardToChoices();
+
+        Assert.True(playback.ChoicesVisible);
+        Assert.False(playback.ChoiceMade);
+        Assert.Single(quest.Choices);
+    }
+
+    [Fact]
+    public void WrapTextKeepsLongLinesInsideTheDialogueColumn()
+    {
+        const int columns = 22;
+        const string longWord = "безпробеловбезпробеловбезпробелов";
+        var lines = QuestChoiceScreen.WrapText(
+            "Длинная реплика должна разбиваться на строки и оставаться целиком видимой даже при очень длинном слове " + longWord,
+            columns);
+
+        Assert.True(lines.Count > 3);
+        Assert.All(lines, line => Assert.InRange(line.Length, 1, columns));
+        Assert.Contains("безпробеловбезпробелов", string.Concat(lines));
+    }
+
+    [Fact]
+    public void LongDialogueLinesPageWithoutRevealingChoicesEarly()
+    {
+        var quest = new Quest("quest", "Scene", [new QuestChoice("accept", "Accept", 0, 0)]);
+        var dialogue = new QuestDialogue("scene.test",
+            [new DialogueParticipant("speaker", "Speaker", "portrait.human")],
+            [new DialogueLine("speaker", string.Join(' ', Enumerable.Repeat("длинная", 200)))]);
+        var screen = CreateScreen(quest, dialogue);
+
+        Press(screen, Keys.Enter);
+
+        Assert.Equal(1, screen.DialoguePageIndex);
+        Assert.False(screen.ChoicesVisible);
+        for (var page = 0; page < 8 && !screen.ChoicesVisible; page++) Press(screen, Keys.Enter);
+        Assert.True(screen.ChoicesVisible);
+        Assert.Equal(0, screen.DialoguePageIndex);
+    }
+
+    [Fact]
+    public void MouseWheelMovesTheSelectedChoiceWithTheVisibleWindow()
+    {
+        var quest = CreateQuest(4);
+        var screen = CreateScreen(quest, SimpleDialogue());
+        screen.PrepareChoicePreview();
+
+        screen.Update(Pointer(-120), default);
+        screen.Update(Pointer(-240), default);
+        screen.Update(Pointer(-360), default);
+
+        Assert.Equal(3, screen.ChoiceOffset);
+        Assert.Equal(3, screen.SelectedChoiceIndex);
+
+        screen.Update(Pointer(-240), default);
+        screen.Update(Pointer(-120), default);
+
+        Assert.Equal(1, screen.ChoiceOffset);
+        Assert.Equal(1, screen.SelectedChoiceIndex);
+    }
+
+    [Fact]
+    public void ChoicesBeyondTheFirstNineRemainSelectableByKeyboard()
+    {
+        var quest = CreateQuest(12);
+        string? selected = null;
+        var screen = CreateScreen(quest, SimpleDialogue(), id => selected = id);
+        screen.PrepareChoicePreview();
+
+        for (var index = 0; index < 11; index++) Press(screen, Keys.Down);
+
+        Assert.Equal(12, screen.ChoiceCount);
+        Assert.Equal(11, screen.SelectedChoiceIndex);
+        Assert.True(screen.ChoiceOffset > 0);
+        Press(screen, Keys.Enter);
+        Assert.Equal("choice-11", selected);
+    }
+
+    [Fact]
+    public void ScreenRejectsChoiceThatWouldOverflowItsVisibleRows()
+    {
+        var description = string.Join(' ', Enumerable.Repeat(new string('x', 38), 9));
+        var quest = new Quest("quest", "Scene", [new QuestChoice("long", description, 0, 0)]);
+
+        Assert.Throws<ArgumentException>(() => CreateScreen(quest, SimpleDialogue()));
+    }
+
+    [Fact]
+    public void LegacyNarrativeUsesNeutralNarratorInsteadOfHeroPortrait()
+    {
+        var quest = new Quest("quest", "Scene", [new QuestChoice("accept", "Accept", 0, 0)],
+            narrative: "Кабачок-проводник: Лиара, послушай.");
+        var screen = CreateScreen(quest, dialogue: null);
+
+        Assert.Equal("Рассказчик", screen.CurrentSpeaker!.Name);
+        Assert.Empty(screen.CurrentSpeaker.PortraitKey);
+    }
+
+    [Fact]
+    public void ActorSlotsStayInsideTheWindowForNineParticipants()
+    {
+        var actorBounds = typeof(QuestChoiceScreen).GetMethod("ActorBounds",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var window = new Microsoft.Xna.Framework.Rectangle(0, 0, 1280, 720);
+
+        for (var index = 0; index < 9; index++)
+        {
+            var bounds = (Microsoft.Xna.Framework.Rectangle)actorBounds.Invoke(null, [index, 9])!;
+            Assert.True(window.Contains(bounds), $"Participant {index} is outside the window: {bounds}.");
+        }
+    }
+
+    private static Quest CreateQuest(int choiceCount) => new("quest", "Scene",
+        Enumerable.Range(0, choiceCount).Select(index =>
+            new QuestChoice($"choice-{index}", $"Choice {index}", 0, 0)));
+
+    private static QuestDialogue SimpleDialogue() => new("scene.test",
+        [new DialogueParticipant("speaker", "Speaker", "portrait.human")],
+        [new DialogueLine("speaker", "Line.")]);
+
+    private static QuestChoiceScreen CreateScreen(Quest quest, QuestDialogue? dialogue,
+        Action<string>? choose = null)
+    {
+        if (dialogue is not null)
+            quest = new Quest(quest.Id, quest.Title, quest.Choices, quest.PointOfInterestId,
+                quest.Narrative, quest.IsOptional, dialogue);
+        return new((PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
+            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)),
+            quest, choose ?? (_ => { }), () => { }, default, default);
+    }
+
+    private static void Press(QuestChoiceScreen screen, Keys key)
+    {
+        screen.Update(default, default);
+        screen.Update(default, new KeyboardState(key));
+    }
+
+    private static MouseState Pointer(int scrollWheelValue) => new(0, 0, scrollWheelValue,
+        ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released,
+        ButtonState.Released);
+}

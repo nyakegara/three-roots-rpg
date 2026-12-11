@@ -122,11 +122,13 @@ public sealed class CampaignScreenFlowTests
         Assert.True(economy.TryRecruit(campaign.Hero, site, "flora.thorn-guard", 8).Success);
         Assert.True(economy.TryRecruit(campaign.Hero, site, "flora.sprout", 4).Success);
 
-        Press(screen, Keys.Enter); // The guide's introduction.
+        AdvanceDialogue(screen);
+        Press(screen, Keys.D1); // Accept the guide's one available choice.
         Assert.Contains("guide-introduction", campaign.CompletedQuestIds);
         Approach(screen, travel, map.Navigation!.Points["pasture-request"]);
         Press(screen, Keys.E);
         Assert.NotNull(Field<QuestChoiceScreen?>(screen, "_questScreen"));
+        AdvanceDialogue(screen);
         Press(screen, choice == "help" ? Keys.D1 : Keys.D2);
         Assert.Equal(choice, campaign.SelectedChoiceIds["pasture-choice"]);
         Assert.Null(Field<BattleScreen?>(screen, "_battleScreen"));
@@ -172,6 +174,17 @@ public sealed class CampaignScreenFlowTests
     {
         screen.Update(Pointer(), default, 0.016f);
         screen.Update(Pointer(), new KeyboardState(key), 0.016f);
+    }
+
+    private static void AdvanceDialogue(ExplorationScreen screen)
+    {
+        var questScreen = Field<QuestChoiceScreen?>(screen, "_questScreen");
+        Assert.NotNull(questScreen);
+        var playback = typeof(QuestChoiceScreen).GetField("_playback", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(questScreen)!;
+        var dialogue = (Game.Core.Campaigns.QuestDialogue)playback.GetType()
+            .GetProperty("Dialogue")!.GetValue(playback)!;
+        for (var line = 0; line < dialogue.Lines.Count; line++) Press(screen, Keys.Enter);
     }
 
     // Keep the pointer off the battlefield: these tests exercise keyboard/modal flow,

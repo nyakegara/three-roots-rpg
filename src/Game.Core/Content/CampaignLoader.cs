@@ -7,6 +7,8 @@ namespace Game.Core.Content;
 /// <summary>Loads one campaign definition and validates its links to map and unit content.</summary>
 public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = null)
 {
+    private const int MaxChoiceDescriptionCharacters = 608;
+    private const int MaxDialogueParticipants = 9;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -235,6 +237,19 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                     errors.Add(new ContentError(path, $"Quest '{quest.Id}' has a choice without id or description."));
                     continue;
                 }
+                if (choice.Description.Length > MaxChoiceDescriptionCharacters)
+                {
+                    errors.Add(new ContentError(path,
+                        $"Quest '{quest.Id}' choice description exceeds the {MaxChoiceDescriptionCharacters}-character display limit."));
+                    continue;
+                }
+                if (CampaignTextLayout.Wrap(choice.Description, CampaignTextLayout.ChoiceColumns).Count >
+                    CampaignTextLayout.ChoiceMaxLines)
+                {
+                    errors.Add(new ContentError(path,
+                        $"Quest '{quest.Id}' choice description exceeds the {CampaignTextLayout.ChoiceMaxLines}-line display limit."));
+                    continue;
+                }
                 if (!choiceIds.Add(choice.Id))
                 {
                     errors.Add(new ContentError(path, $"Quest '{quest.Id}' contains duplicate choice id '{choice.Id}'."));
@@ -280,8 +295,10 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                     choices.Add(new QuestChoice(choice.Id, choice.Description, choice.GoldChange,
                         choice.ReputationChange, choice.FactionId, replacementArmy));
             }
+            var dialogue = LoadQuestDialogue(quest.Dialogue, quest.Id, path, errors);
             if (choices.Count > 0) quests.Add(new CampaignQuest(quest.PointOfInterestId,
-                new Quest(quest.Id, quest.Title, choices, quest.PointOfInterestId, quest.Narrative, quest.IsOptional)));
+                new Quest(quest.Id, quest.Title, choices, quest.PointOfInterestId, quest.Narrative,
+                    quest.IsOptional, dialogue)));
         }
         if (document.Quests is null || document.Quests.Count == 0)
             errors.Add(new ContentError(path, "Campaign must define at least one quest."));
@@ -575,6 +592,82 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         return result;
     }
 
+    private static QuestDialogue? LoadQuestDialogue(DialogueDocument? document, string questId,
+        string path, ICollection<ContentError> errors)
+    {
+        if (document is null) return null;
+        var initialErrorCount = errors.Count;
+        if (string.IsNullOrWhiteSpace(document.BackgroundKey))
+            errors.Add(new ContentError(path, $"Quest '{questId}' dialogue requires backgroundKey."));
+
+        var participants = new List<DialogueParticipant>();
+        var participantIds = new HashSet<string>(StringComparer.Ordinal);
+        var participantArrivalLines = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var participant in document.Participants ?? [])
+        {
+            if (participant is null || string.IsNullOrWhiteSpace(participant.Id) ||
+                string.IsNullOrWhiteSpace(participant.Name) || string.IsNullOrWhiteSpace(participant.PortraitKey) ||
+                participant.VisibleFromLine < 0 || participant.VisibleFromLine >= (document.Lines?.Count ?? 0))
+            {
+                errors.Add(new ContentError(path,
+                    $"Quest '{questId}' dialogue participants require id, name, portraitKey, and a visibleFromLine within the dialogue."));
+                continue;
+            }
+            var participantId = participant.Id.Trim();
+            if (!participantIds.Add(participantId))
+            {
+                errors.Add(new ContentError(path,
+                    $"Quest '{questId}' dialogue contains duplicate participant id '{participantId}'."));
+                continue;
+            }
+            participantArrivalLines.Add(participantId, participant.VisibleFromLine);
+            participants.Add(new DialogueParticipant(participantId, participant.Name,
+                participant.PortraitKey, participant.VisibleFromLine));
+        }
+        if ((document.Participants?.Count ?? 0) > MaxDialogueParticipants)
+            errors.Add(new ContentError(path,
+                $"Quest '{questId}' dialogue supports at most {MaxDialogueParticipants} participants."));
+        if (participants.Count == 0)
+            errors.Add(new ContentError(path, $"Quest '{questId}' dialogue must define at least one participant."));
+
+        var lines = new List<DialogueLine>();
+        var lineIndex = 0;
+        foreach (var line in document.Lines ?? [])
+        {
+            if (line is null || string.IsNullOrWhiteSpace(line.SpeakerId) || string.IsNullOrWhiteSpace(line.Text))
+            {
+                errors.Add(new ContentError(path,
+                    $"Quest '{questId}' dialogue lines require speakerId and text."));
+                lineIndex++;
+                continue;
+            }
+            var speakerId = line.SpeakerId.Trim();
+            if (!participantIds.Contains(speakerId))
+            {
+                errors.Add(new ContentError(path,
+                    $"Quest '{questId}' dialogue line references unknown speaker '{line.SpeakerId}'."));
+                lineIndex++;
+                continue;
+            }
+            if (participantArrivalLines[speakerId] > lineIndex)
+            {
+                errors.Add(new ContentError(path,
+                    $"Quest '{questId}' dialogue speaker '{line.SpeakerId}' appears after their first line."));
+                lineIndex++;
+                continue;
+            }
+            lines.Add(new DialogueLine(speakerId, line.Text));
+            lineIndex++;
+        }
+        if (lines.Count == 0)
+            errors.Add(new ContentError(path, $"Quest '{questId}' dialogue must define at least one line."));
+
+        if (errors.Count != initialErrorCount || string.IsNullOrWhiteSpace(document.BackgroundKey) ||
+            participants.Count == 0 || lines.Count == 0)
+            return null;
+        return new QuestDialogue(document.BackgroundKey, participants, lines);
+    }
+
     private static void Require(string? value, string field, string path, ICollection<ContentError> errors)
     {
         if (string.IsNullOrWhiteSpace(value)) errors.Add(new ContentError(path, $"Required field '{field}' is missing or empty."));
@@ -632,7 +725,26 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public string? PointOfInterestId { get; init; }
         public string? Narrative { get; init; }
         public bool IsOptional { get; init; }
+        public DialogueDocument? Dialogue { get; init; }
         public List<ChoiceDocument?>? Choices { get; init; }
+    }
+    private sealed class DialogueDocument
+    {
+        public string? BackgroundKey { get; init; }
+        public List<DialogueParticipantDocument?>? Participants { get; init; }
+        public List<DialogueLineDocument?>? Lines { get; init; }
+    }
+    private sealed class DialogueParticipantDocument
+    {
+        public string? Id { get; init; }
+        public string? Name { get; init; }
+        public string? PortraitKey { get; init; }
+        public int VisibleFromLine { get; init; }
+    }
+    private sealed class DialogueLineDocument
+    {
+        public string? SpeakerId { get; init; }
+        public string? Text { get; init; }
     }
     private sealed class ChoiceDocument
     {

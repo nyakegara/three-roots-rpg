@@ -18,6 +18,18 @@ internal sealed class AssetCatalog : IDisposable
     public const string FloraPortrait = "portrait.flora";
     public const string HumanPortrait = "portrait.human";
     public const string UndeadPortrait = "portrait.undead";
+    public const string HumanCommanderPortrait = "portrait.human.commander";
+    public const string HumanCaretakerPortrait = "portrait.human.caretaker";
+    public const string HumanScribePortrait = "portrait.human.scribe";
+    public const string HumanPilotPortrait = "portrait.human.pilot";
+    public const string HumanKeeperPortrait = "portrait.human.keeper";
+    public const string HumanCitadelScene = "scene.human.citadel";
+    public const string HumanBellHouseScene = "scene.human.bell-house";
+    public const string HumanOldCustomsScene = "scene.human.old-customs";
+    public const string HumanDamApproachScene = "scene.human.dam-approach";
+    public const string HumanRefugeeRollScene = "scene.human.refugee-roll";
+    public const string HumanBoatManifestScene = "scene.human.boat-manifest";
+    public const string HumanSluiceRegisterScene = "scene.human.sluice-register";
     public const string AncientOak = "terrain.old-oak";
     public const string ForestTree = "terrain.forest-tree";
     public const string Treasure = "poi.treasure";
@@ -65,6 +77,11 @@ internal sealed class AssetCatalog : IDisposable
     {
         foreach (var key in new[] { FloraHero, HumanHero, UndeadHero, HumanGuard, Rock,
                      FloraPortrait, HumanPortrait, UndeadPortrait,
+                     HumanCommanderPortrait, HumanCaretakerPortrait, HumanScribePortrait,
+                     HumanPilotPortrait, HumanKeeperPortrait,
+                     HumanCitadelScene, HumanBellHouseScene, HumanOldCustomsScene,
+                     HumanDamApproachScene, HumanRefugeeRollScene, HumanBoatManifestScene,
+                     HumanSluiceRegisterScene,
                      AncientOak, ForestTree, Treasure, AdventureGround, FloraIslandGround,
                      HumanBorderGround, HumanBorderDamEdit,
                      FloraIslandNorthWest, FloraIslandNorthEast,

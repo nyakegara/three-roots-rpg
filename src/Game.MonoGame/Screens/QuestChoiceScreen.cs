@@ -4,147 +4,380 @@ using Microsoft.Xna.Framework.Input;
 
 namespace Game.MonoGame.Screens;
 
-/// <summary>A parchment dialogue whose height follows its story and choice text.</summary>
+/// <summary>Visual-novel scene with a location background, visible cast, speaker portrait and choices.</summary>
 internal sealed class QuestChoiceScreen
 {
-    private const int PanelX = 166;
-    private const int PanelY = 112;
-    private const int PanelWidth = 948;
-    private const int ChoiceX = 210;
-    private const int ChoiceWidth = 860;
-    // Keep expanded conversations readable while leaving room for the choices
-    // inside the fixed 720 px game window.
-    private const int NarrativeColumns = 70;
-    private const int ChoiceColumns = 65;
+    private const int PanelY = 426;
+    private const int PanelHeight = 278;
+    private const int ChoiceViewportTop = 470;
+    private const int ChoiceViewportBottom = 664;
+    private const int ChoiceX = 232;
+    private const int ChoiceWidth = 986;
+    private const int ChoiceColumns = CampaignTextLayout.ChoiceColumns;
+    private const int MaxDialogueLinesPerPage = 8;
+    private const int MaxCastMembers = 9;
+    private const int DialogueColumns = 82;
     private static readonly Color Wood = new(44, 31, 22);
     private static readonly Color Bronze = new(148, 111, 57);
     private static readonly Color Gold = new(226, 196, 125);
     private static readonly Color Parchment = new(217, 203, 161);
     private static readonly Color Ink = new(52, 42, 28);
+    private static readonly Rectangle ContinueBounds = new(1136, 653, 88, 30);
     private readonly PixelCanvas _canvas;
     private readonly PixelFont _font;
+    private readonly AssetCatalog _assets;
     private readonly Quest _quest;
+    private readonly QuestDialoguePlayback _playback;
     private readonly Action<string> _choose;
     private readonly Action _cancel;
     private readonly ChoiceLayout[] _choiceLayouts;
-    private readonly int _narrativeY = PanelY + 88;
-    private readonly int _footerY;
-    private readonly int _panelHeight;
     private MouseState _previousMouse;
     private KeyboardState _previousKeyboard;
+    private int _choiceOffset;
+    private int _selectedChoiceIndex;
+    private int _dialoguePageIndex;
+    private bool _closed;
 
-    public QuestChoiceScreen(PixelCanvas canvas, Quest quest, Action<string> choose,
-        Action cancel, MouseState initialMouse, KeyboardState initialKeyboard)
+    public QuestChoiceScreen(PixelCanvas canvas, AssetCatalog assets, Quest quest,
+        Action<string> choose, Action cancel, MouseState initialMouse, KeyboardState initialKeyboard)
     {
+        ArgumentNullException.ThrowIfNull(canvas);
+        ArgumentNullException.ThrowIfNull(assets);
+        ArgumentNullException.ThrowIfNull(quest);
         _canvas = canvas;
         _font = new PixelFont(canvas);
+        _assets = assets;
         _quest = quest;
         _choose = choose;
         _cancel = cancel;
         _previousMouse = initialMouse;
         _previousKeyboard = initialKeyboard;
-
-        var narrativeLineCount = Wrap(quest.Narrative, NarrativeColumns).Count;
-        var nextY = Math.Max(PanelY + 230, _narrativeY + narrativeLineCount * 20 + 18);
-        _choiceLayouts = quest.Choices.Take(4).Select((choice, index) =>
+        var dialogue = quest.Dialogue ?? new QuestDialogue("scene.fallback",
+            [new DialogueParticipant("narrator", "Рассказчик", string.Empty)],
+            [new DialogueLine("narrator", string.IsNullOrWhiteSpace(quest.Narrative)
+                ? quest.Title : quest.Narrative)]);
+        if (dialogue.Participants.Count > MaxCastMembers)
+            throw new ArgumentException($"A dialogue scene supports at most {MaxCastMembers} participants.",
+                nameof(quest));
+        _playback = new QuestDialoguePlayback(quest, dialogue);
+        _choiceLayouts = quest.Choices.Select((choice, index) =>
         {
-            var lineCount = Wrap(choice.Description, ChoiceColumns).Count;
-            var height = Math.Max(58, lineCount * 20 + 16);
-            var layout = new ChoiceLayout(choice.Id, choice.Description,
-                new Rectangle(ChoiceX, nextY, ChoiceWidth, height), nextY + 8);
-            nextY += height + 10;
-            return layout;
+            var lineCount = CampaignTextLayout.Wrap(choice.Description, ChoiceColumns).Count;
+            if (lineCount > CampaignTextLayout.ChoiceMaxLines)
+                throw new ArgumentException($"Choice '{choice.Id}' exceeds the visible text limit.", nameof(quest));
+            var height = Math.Max(68, lineCount * 20 + 16);
+            return new ChoiceLayout(index, choice.Id, choice.Description, height);
         }).ToArray();
-        _footerY = nextY + 2;
-        _panelHeight = Math.Max(306, _footerY + 32 - PanelY + 12);
     }
+
+    internal void PrepareChoicePreview() => _playback.FastForwardToChoices();
+    internal int DialoguePageIndex => _dialoguePageIndex;
+    internal bool ChoicesVisible => _playback.ChoicesVisible;
+    internal int ChoiceOffset => _choiceOffset;
+    internal int SelectedChoiceIndex => _selectedChoiceIndex;
+    internal int ChoiceCount => _choiceLayouts.Length;
+    internal DialogueParticipant? CurrentSpeaker => _playback.CurrentSpeaker;
 
     public void Update(MouseState mouse, KeyboardState keyboard)
     {
-        if (Pressed(keyboard, Keys.Escape) || Pressed(keyboard, Keys.Back))
+        if (_closed)
         {
-            _cancel();
             _previousMouse = mouse;
             _previousKeyboard = keyboard;
             return;
         }
 
-        for (var index = 0; index < _choiceLayouts.Length; index++)
+        if (Pressed(keyboard, Keys.Escape) || Pressed(keyboard, Keys.Back))
         {
-            var key = (Keys)((int)Keys.D1 + index);
-            if (Pressed(keyboard, key) || index == 0 && Pressed(keyboard, Keys.Enter))
-            {
-                _choose(_choiceLayouts[index].Id);
-                break;
-            }
+            _closed = true;
+            _cancel();
+            RememberInput(mouse, keyboard);
+            return;
         }
 
-        var clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
-        if (clicked)
+        var wheelDelta = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
+        if (_playback.ChoicesVisible && wheelDelta != 0)
         {
-            var layout = _choiceLayouts.FirstOrDefault(choice => choice.Bounds.Contains(mouse.X, mouse.Y));
-            if (layout is not null) _choose(layout.Id);
+            var direction = -Math.Sign(wheelDelta);
+            _choiceOffset = Math.Clamp(_choiceOffset + direction, 0,
+                Math.Max(0, _choiceLayouts.Length - 1));
+            _selectedChoiceIndex = Math.Clamp(_selectedChoiceIndex + direction, 0,
+                Math.Max(0, _choiceLayouts.Length - 1));
+            EnsureSelectionVisible();
         }
-        _previousMouse = mouse;
-        _previousKeyboard = keyboard;
+
+        if (!_playback.ChoicesVisible)
+        {
+            if (Pressed(keyboard, Keys.Enter) || Pressed(keyboard, Keys.Space) ||
+                Pressed(keyboard, Keys.Right) || Clicked(mouse))
+                AdvanceDialogue();
+        }
+        else
+        {
+            if (Pressed(keyboard, Keys.Up))
+                _selectedChoiceIndex = Math.Max(0, _selectedChoiceIndex - 1);
+            if (Pressed(keyboard, Keys.Down))
+                _selectedChoiceIndex = Math.Min(_choiceLayouts.Length - 1, _selectedChoiceIndex + 1);
+
+            for (var index = 0; index < _choiceLayouts.Length; index++)
+            {
+                if (index < 9 && Pressed(keyboard, (Keys)((int)Keys.D1 + index)))
+                {
+                    SelectChoice(index);
+                    break;
+                }
+            }
+            if (!_closed && Pressed(keyboard, Keys.Enter)) SelectChoice(_selectedChoiceIndex);
+
+            if (!_closed && Clicked(mouse))
+            {
+                var visible = GetVisibleChoices();
+                var hit = visible.FirstOrDefault(choice => choice.Bounds.Contains(mouse.X, mouse.Y));
+                if (hit is not null) SelectChoice(hit.Index);
+            }
+
+            EnsureSelectionVisible();
+        }
+
+        RememberInput(mouse, keyboard);
     }
 
     public void Draw()
     {
-        _canvas.Rect(0, 0, 1280, 720, Color.Black * 0.48f);
-        _canvas.Rect(PanelX, PanelY, PanelWidth, _panelHeight, Wood);
-        _canvas.Frame(PanelX, PanelY, PanelWidth, _panelHeight, Bronze, 4);
-        _canvas.Rect(PanelX + 10, PanelY + 10, PanelWidth - 20, _panelHeight - 20, Parchment);
-        _canvas.Frame(PanelX + 10, PanelY + 10, PanelWidth - 20, _panelHeight - 20,
-            new Color(85, 61, 33), 2);
-        var title = _quest.IsOptional ? $"ПОБОЧНОЕ: {_quest.Title}" : _quest.Title;
-        _font.Draw(title, PanelX + 42, PanelY + 28, Ink, 3);
-        _canvas.Rect(PanelX + 38, PanelY + 61, PanelWidth - 76, 3, Bronze);
-        DrawWrapped(_quest.Narrative, PanelX + 44, _narrativeY, NarrativeColumns, 2, Ink, 2);
+        DrawBackground();
+        DrawHeader();
+        DrawCast();
+        DrawDialoguePanel();
+    }
 
-        for (var index = 0; index < _choiceLayouts.Length; index++)
+    private void DrawBackground()
+    {
+        var backgroundKey = _playback.Dialogue.BackgroundKey;
+        var hasSceneBackground = _assets.TryDraw(_canvas, backgroundKey, new Rectangle(0, 0, 1280, 720));
+        _canvas.Rect(0, 0, 1280, 720, Color.Black * (hasSceneBackground ? 0.16f : 0.46f));
+        _canvas.Rect(0, 0, 1280, 70, new Color(29, 22, 18) * 0.86f);
+        _canvas.Rect(28, 62, 1224, 2, Bronze);
+    }
+
+    private void DrawHeader()
+    {
+        var title = _quest.IsOptional ? $"ПОБОЧНАЯ СЦЕНА - {_quest.Title}" : _quest.Title;
+        var maximumColumns = 80;
+        var lines = WrapText(title.ToUpperInvariant(), maximumColumns);
+        _font.Draw(lines[0], 38, 22, Gold, 2);
+        if (lines.Count > 1) _font.Draw(lines[1], 38, 45, Gold, 1);
+        var location = _playback.Dialogue.BackgroundKey switch
         {
-            var choice = _choiceLayouts[index];
+            AssetCatalog.HumanCitadelScene => "ЦИТАДЕЛЬ",
+            AssetCatalog.HumanBellHouseScene => "ДОМ КОЛОКОЛА",
+            AssetCatalog.HumanOldCustomsScene => "СТАРАЯ ТАМОЖНЯ",
+            AssetCatalog.HumanDamApproachScene => "НИЖНЯЯ ПЛОТИНА",
+            AssetCatalog.HumanRefugeeRollScene => "СПИСОК ЭВАКУАЦИИ",
+            AssetCatalog.HumanBoatManifestScene => "НИЖНЯЯ КОСА",
+            AssetCatalog.HumanSluiceRegisterScene => "ШКАЛА ЗАТВОРА",
+            _ => string.Empty
+        };
+        if (location.Length > 0) _font.Draw(location, 1000, 28, new Color(202, 180, 130), 1);
+    }
+
+    private void DrawCast()
+    {
+        var visibleLine = Math.Min(_playback.LineIndex, _playback.Dialogue.Lines.Count - 1);
+        var currentSpeaker = _playback.Dialogue.Lines[visibleLine].SpeakerId;
+        var cast = _playback.Dialogue.Participants
+            .Where(participant => participant.VisibleFromLine <= visibleLine)
+            .ToArray();
+        for (var index = 0; index < cast.Length; index++)
+        {
+            var participant = cast[index];
+            if (string.IsNullOrWhiteSpace(participant.PortraitKey)) continue;
+            var bounds = ActorBounds(index, cast.Length);
+            if (participant.Id != currentSpeaker)
+            {
+                using (_canvas.PushTint(new Color(168, 160, 142)))
+                    _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
+            }
+            else
+            {
+                _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
+                _canvas.Rect(bounds.X + 26, bounds.Bottom - 14, bounds.Width - 52, 3, Gold * 0.85f);
+            }
+        }
+    }
+
+    private static Rectangle ActorBounds(int index, int count)
+    {
+        const int areaX = 30;
+        const int areaY = 76;
+        const int areaWidth = 1220;
+        const int areaHeight = 338;
+        var columns = count switch { <= 1 => 1, <= 3 => count, 4 => 2, _ => 3 };
+        var rows = (int)Math.Ceiling(count / (double)columns);
+        var cellWidth = areaWidth / columns;
+        var cellHeight = areaHeight / rows;
+        var width = Math.Min(columns == 1 ? 300 : columns == 2 ? 280 : 250, cellWidth - 20);
+        var height = Math.Min(320, cellHeight - 8);
+        var column = index % columns;
+        var row = index / columns;
+        var x = areaX + column * cellWidth + (cellWidth - width) / 2;
+        var y = areaY + row * cellHeight + (cellHeight - height) / 2;
+        return new Rectangle(x, y, width, height);
+    }
+
+    private void DrawDialoguePanel()
+    {
+        _canvas.Rect(22, PanelY, 1236, PanelHeight, Wood);
+        _canvas.Frame(22, PanelY, 1236, PanelHeight, Bronze, 4);
+        _canvas.Rect(31, PanelY + 9, 1218, PanelHeight - 18, Parchment);
+        _canvas.Frame(31, PanelY + 9, 1218, PanelHeight - 18, new Color(85, 61, 33), 2);
+
+        var speaker = _playback.Dialogue.GetParticipant(
+            _playback.Dialogue.Lines[Math.Min(_playback.LineIndex, _playback.Dialogue.Lines.Count - 1)].SpeakerId);
+        DrawSpeakerPortrait(speaker);
+
+        _canvas.Rect(217, 451, 2, 224, Bronze);
+        if (_playback.ChoicesVisible)
+            DrawChoices();
+        else
+            DrawCurrentLine(speaker);
+    }
+
+    private void DrawSpeakerPortrait(DialogueParticipant? speaker)
+    {
+        var avatar = new Rectangle(48, 449, 154, 195);
+        _canvas.Rect(avatar.X, avatar.Y, avatar.Width, avatar.Height, new Color(60, 45, 31));
+        _canvas.Frame(avatar.X, avatar.Y, avatar.Width, avatar.Height, Bronze, 2);
+        if (speaker is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(speaker.PortraitKey))
+                _assets.TryDrawCropped(_canvas, speaker.PortraitKey,
+                    new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34));
+            var name = speaker.Name.ToUpperInvariant();
+            var nameX = avatar.X + (avatar.Width - name.Length * 6) / 2;
+            _font.Draw(name, Math.Max(avatar.X + 3, nameX), avatar.Bottom - 23, Gold, 1);
+        }
+    }
+
+    private void DrawCurrentLine(DialogueParticipant? speaker)
+    {
+        var title = speaker?.Name.ToUpperInvariant() ?? "РАССКАЗЧИК";
+        _font.Draw(title, 238, 454, new Color(104, 73, 36), 2);
+        var line = _playback.CurrentLine;
+        if (line is not null)
+        {
+            var wrappedLines = WrapText(line.Text, DialogueColumns);
+            var pageCount = Math.Max(1, (wrappedLines.Count + MaxDialogueLinesPerPage - 1) /
+                MaxDialogueLinesPerPage);
+            var firstLine = _dialoguePageIndex * MaxDialogueLinesPerPage;
+            foreach (var (text, index) in wrappedLines.Skip(firstLine).Take(MaxDialogueLinesPerPage)
+                         .Select((text, index) => (text, index)))
+                _font.Draw(text, 238, 489 + index * 20, Ink, 2);
+
+            var continuation = _dialoguePageIndex + 1 < pageCount ? "СТРАНИЦА" : "ДАЛЕЕ";
+            var hint = $"РЕПЛИКА {_playback.LineIndex + 1}/{_playback.Dialogue.Lines.Count}  " +
+                       $"СТР. {_dialoguePageIndex + 1}/{pageCount}  КЛИК ИЛИ ENTER - {continuation}";
+            _font.Draw(hint, 238, 675, new Color(82, 62, 38), 1);
+        }
+        _canvas.Rect(ContinueBounds.X, ContinueBounds.Y, ContinueBounds.Width, ContinueBounds.Height,
+            new Color(74, 56, 35));
+        _canvas.Frame(ContinueBounds.X, ContinueBounds.Y, ContinueBounds.Width, ContinueBounds.Height, Bronze, 2);
+        var hasMorePages = _playback.CurrentLine is { } currentLine &&
+            WrapText(currentLine.Text, DialogueColumns).Count > (_dialoguePageIndex + 1) * MaxDialogueLinesPerPage;
+        _font.Draw(hasMorePages ? "> СТР." : "> ДАЛЕЕ", ContinueBounds.X + 7, ContinueBounds.Y + 9, Gold, 1);
+    }
+
+    private void DrawChoices()
+    {
+        _font.Draw("ВЫБЕРИТЕ, ЧТО ДЕЛАТЬ", 238, 454, new Color(104, 73, 36), 2);
+        foreach (var choice in GetVisibleChoices())
+        {
+            var selected = choice.Index == _selectedChoiceIndex;
+            var fill = selected ? new Color(132, 119, 72) : new Color(185, 165, 124);
             _canvas.Rect(choice.Bounds.X, choice.Bounds.Y, choice.Bounds.Width, choice.Bounds.Height,
                 new Color(74, 56, 35));
             _canvas.Rect(choice.Bounds.X + 4, choice.Bounds.Y + 4,
-                choice.Bounds.Width - 8, choice.Bounds.Height - 8, new Color(185, 165, 124));
-            _canvas.Frame(choice.Bounds.X, choice.Bounds.Y, choice.Bounds.Width, choice.Bounds.Height, Bronze, 2);
-            _font.Draw((index + 1) + ".", choice.Bounds.X + 18, choice.TextY + 6, Ink, 2);
-            DrawWrapped(choice.Description, choice.Bounds.X + 68, choice.TextY,
+                choice.Bounds.Width - 8, choice.Bounds.Height - 8, fill);
+            _canvas.Frame(choice.Bounds.X, choice.Bounds.Y, choice.Bounds.Width, choice.Bounds.Height,
+                selected ? Gold : Bronze, selected ? 3 : 2);
+            _font.Draw((choice.Index + 1) + ".", choice.Bounds.X + 16, choice.Bounds.Y + 12, Ink, 2);
+            DrawWrapped(choice.Description, choice.Bounds.X + 62, choice.Bounds.Y + 7,
                 ChoiceColumns, 2, Ink, 2);
         }
-
-        _font.Draw("НАЖМИТЕ НОМЕР ИЛИ ВЫБЕРИТЕ СТРОКУ МЫШЬЮ",
-            PanelX + 88, _footerY, new Color(82, 62, 38), 1);
+        var navigationHint = _choiceLayouts.Length > 1
+            ? "1-9 ИЛИ КЛИК - ВЫБРАТЬ   UP/DOWN/КОЛЕСО - ЛИСТАТЬ   ESC - НАЗАД"
+            : "ENTER ИЛИ КЛИК - ПРИНЯТЬ   ESC - НАЗАД";
+        _font.Draw(navigationHint, 238, 675, new Color(82, 62, 38), 1);
     }
 
-    private void DrawWrapped(string text, int x, int y, int columns, int scale, Color color, int lineHeight)
+    private IReadOnlyList<VisibleChoice> GetVisibleChoices()
     {
-        var lines = Wrap(text, columns);
+        var result = new List<VisibleChoice>();
+        var y = ChoiceViewportTop;
+        for (var index = _choiceOffset; index < _choiceLayouts.Length; index++)
+        {
+            var choice = _choiceLayouts[index];
+            if (y + choice.Height > ChoiceViewportBottom) break;
+            result.Add(new VisibleChoice(index, choice.Id, choice.Description,
+                new Rectangle(ChoiceX, y, ChoiceWidth, choice.Height)));
+            y += choice.Height + 7;
+        }
+        return result;
+    }
+
+    private void EnsureSelectionVisible()
+    {
+        if (_selectedChoiceIndex < _choiceOffset) _choiceOffset = _selectedChoiceIndex;
+        while (_choiceOffset < _choiceLayouts.Length - 1 &&
+               !GetVisibleChoices().Any(choice => choice.Index == _selectedChoiceIndex))
+            _choiceOffset++;
+    }
+
+    private void SelectChoice(int index)
+    {
+        if (_closed || index < 0 || index >= _choiceLayouts.Length ||
+            !_playback.TrySelectChoice(_choiceLayouts[index].Id, out _)) return;
+        _closed = true;
+        _choose(_choiceLayouts[index].Id);
+    }
+
+    private void DrawWrapped(string text, int x, int y, int columns, int scale, Color color,
+        int lineHeight)
+    {
+        var lines = WrapText(text, columns);
         for (var index = 0; index < lines.Count; index++)
             _font.Draw(lines[index], x, y + index * 10 * lineHeight, color, scale);
     }
 
-    private static List<string> Wrap(string text, int columns)
+    private void AdvanceDialogue()
     {
-        if (string.IsNullOrWhiteSpace(text)) return [];
-        var lines = new List<string>();
-        var line = string.Empty;
-        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        if (_playback.CurrentLine is not { } line) return;
+        var lineCount = WrapText(line.Text, DialogueColumns).Count;
+        var pageCount = Math.Max(1, (lineCount + MaxDialogueLinesPerPage - 1) /
+            MaxDialogueLinesPerPage);
+        if (_dialoguePageIndex + 1 < pageCount)
         {
-            if (line.Length > 0 && line.Length + word.Length + 1 > columns)
-            {
-                lines.Add(line);
-                line = string.Empty;
-            }
-            line += (line.Length == 0 ? string.Empty : " ") + word;
+            _dialoguePageIndex++;
+            return;
         }
-        if (line.Length > 0) lines.Add(line);
-        return lines;
+        _dialoguePageIndex = 0;
+        _playback.Advance();
     }
 
-    private bool Pressed(KeyboardState current, Keys key) => current.IsKeyDown(key) && !_previousKeyboard.IsKeyDown(key);
+    internal static IReadOnlyList<string> WrapText(string text, int columns)
+        => CampaignTextLayout.Wrap(text, columns);
 
-    private sealed record ChoiceLayout(string Id, string Description, Rectangle Bounds, int TextY);
+    private bool Clicked(MouseState mouse) => mouse.LeftButton == ButtonState.Pressed &&
+        _previousMouse.LeftButton == ButtonState.Released;
+
+    private bool Pressed(KeyboardState current, Keys key) =>
+        current.IsKeyDown(key) && !_previousKeyboard.IsKeyDown(key);
+
+    private void RememberInput(MouseState mouse, KeyboardState keyboard)
+    {
+        _previousMouse = mouse;
+        _previousKeyboard = keyboard;
+    }
+
+    private sealed record ChoiceLayout(int Index, string Id, string Description, int Height);
+    private sealed record VisibleChoice(int Index, string Id, string Description, Rectangle Bounds);
 }

@@ -28,6 +28,103 @@ public sealed class CampaignLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Load_ValidQuestDialogueRetainsStructuredSceneAndCast()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human"},{"id":"witness","name":"Witness","portraitKey":"portrait.human.caretaker","visibleFromLine":1}],"lines":[{"speakerId":"hero","text":"First line."},{"speakerId":"witness","text":"Second line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        var scene = result.Definition!.Quests.Single().Quest.Dialogue!;
+        Assert.Equal("scene.fixture", scene.BackgroundKey);
+        Assert.Equal("Witness", scene.GetParticipant("witness")!.Name);
+        Assert.Equal(1, scene.GetParticipant("witness")!.VisibleFromLine);
+        Assert.Equal("Second line.", scene.Lines[1].Text);
+    }
+
+    [Fact]
+    public void Load_QuestDialogueUnknownSpeakerReturnsDiagnostic()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human"}],"lines":[{"speakerId":"missing","text":"Line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("unknown speaker 'missing'", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_QuestDialogueNormalizesParticipantIdsBeforeCheckingDuplicates()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":"edric","name":"Edric","portraitKey":"portrait.human"},{"id":" edric ","name":"Duplicate","portraitKey":"portrait.human"}],"lines":[{"speakerId":"edric","text":"Line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("duplicate participant id 'edric'",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_QuestDialogueNormalizesSpeakerIdsForParticipantLookup()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":" edric ","name":"Edric","portraitKey":"portrait.human"}],"lines":[{"speakerId":"edric","text":"Line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.Equal("edric", result.Definition!.Quests.Single().Quest.Dialogue!.Lines.Single().SpeakerId);
+    }
+
+    [Fact]
+    public void Load_QuestDialogueWithTooManyParticipantsReturnsDiagnostic()
+    {
+        var participants = string.Join(",", Enumerable.Range(0, 10).Select(index =>
+            $"{{\"id\":\"speaker-{index}\",\"name\":\"Speaker {index}\",\"portraitKey\":\"portrait.human\"}}"));
+        var dialogue = $"{{\"backgroundKey\":\"scene.fixture\",\"participants\":[{participants}],\"lines\":[{{\"speakerId\":\"speaker-0\",\"text\":\"Line.\"}}]}}";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("at most 9 participants",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_ChoiceDescriptionAboveVisibleLimitReturnsDiagnostic()
+    {
+        var choice = $"{{\"id\":\"choice\",\"description\":\"{new string('x', 609)}\",\"goldChange\":0,\"reputationChange\":0}}";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, choice: choice);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("608-character display limit",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_ChoiceDescriptionAboveWrappedLineLimitReturnsDiagnostic()
+    {
+        var description = string.Join(' ', Enumerable.Repeat(new string('x', 38), 9));
+        Assert.InRange(description.Length, 1, 608);
+        Assert.Equal(9, Game.Core.Campaigns.CampaignTextLayout.Wrap(description, 76).Count);
+        var choice = $"{{\"id\":\"choice\",\"description\":\"{description}\",\"goldChange\":0,\"reputationChange\":0}}";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, choice: choice);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("8-line display limit",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Load_MapWithDuplicateCoordinates_ReturnsMapDiagnostic()
     {
         var folder = WriteContent("flora.scout", "quest-one", duplicateTile: true);
@@ -179,6 +276,12 @@ public sealed class CampaignLoaderTests : IDisposable
         var human = campaigns[1].Definition!;
         var undead = campaigns[2].Definition!;
         Assert.Equal(7, human.Quests.Count);
+        Assert.All(human.Quests, entry => Assert.NotNull(entry.Quest.Dialogue));
+        Assert.Equal(7, human.Quests.Select(entry => entry.Quest.Dialogue!.BackgroundKey).Distinct().Count());
+        var customsDialogue = human.Quests.Single(entry => entry.Quest.Id == "old-customs").Quest.Dialogue!;
+        Assert.Equal(3, customsDialogue.Participants.Single(person => person.Id == "morwen").VisibleFromLine);
+        Assert.Equal("morwen", customsDialogue.Lines[3].SpeakerId);
+        Assert.Equal("Морвен", customsDialogue.GetParticipant("morwen")!.Name);
         Assert.Equal(3, human.Quests.Count(quest => quest.Quest.IsOptional));
         Assert.Equal(3, undead.Quests.Count);
         Assert.Equal(2, human.Quests.Single(quest => quest.Quest.Id == "old-customs").Quest.Choices.Count);
@@ -286,7 +389,7 @@ public sealed class CampaignLoaderTests : IDisposable
     }
 
     private string WriteContent(string unitId, string pointId, bool duplicateTile, string mapFile = "../maps/map.json",
-        string? choice = null, string? progression = null)
+        string? choice = null, string? progression = null, string? dialogue = null)
     {
         var folder = Path.Combine(Path.GetTempPath(), $"campaign-{Guid.NewGuid():N}");
         var unitsDirectory = Path.Combine(folder, "content", "units");
@@ -302,6 +405,7 @@ public sealed class CampaignLoaderTests : IDisposable
         var duplicate = duplicateTile ? ", { \"q\": 0, \"r\": 0, \"terrain\": \"grass\" }" : string.Empty;
         var choiceJson = choice ?? """{"id":"choice","description":"Choice","goldChange":5,"reputationChange":1}""";
         var progressionField = progression is null ? string.Empty : $",\"progression\":{progression}";
+        var dialogueField = dialogue is null ? string.Empty : $",\"dialogue\":{dialogue}";
         File.WriteAllText(Path.Combine(mapsDirectory, "map.json"), $$"""
         {
           "id":"fixture-map","name":"Fixture","width":2,"height":1,"start":{"q":0,"r":0},
@@ -315,7 +419,7 @@ public sealed class CampaignLoaderTests : IDisposable
           "playerFactionId":"flora","enemyFactionId":"human","mapFile":"{{mapFile}}",
           "hero":{"id":"hero","name":"Hero","startingGold":100},
           "recruitment":[{"unitId":"{{unitId}}","startingStock":5}],
-          "quests":[{"id":"quest","title":"Quest","pointOfInterestId":"{{pointId}}","choices":[{{choiceJson}}]}]{{progressionField}}
+          "quests":[{"id":"quest","title":"Quest","pointOfInterestId":"{{pointId}}","choices":[{{choiceJson}}]{{dialogueField}}}]{{progressionField}}
         }
         """);
         return folder;

@@ -221,6 +221,7 @@ internal sealed class ExplorationScreen : IGameScreen
             var point = map.PointsOfInterest.Single(candidate => candidate.Id == "old-customs");
             _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
             VisitPoint(point);
+            _questScreen?.PrepareChoicePreview();
         }
         else if (capture == CampaignCaptureStage.HumanJournalSummary && campaign is not null &&
             campaignId == "human-01")
@@ -462,7 +463,8 @@ internal sealed class ExplorationScreen : IGameScreen
                         };
                         return;
                     }
-                    _questScreen = new QuestChoiceScreen(_canvas, quest, choiceId => ResolveQuestChoice(quest, choiceId),
+                    _questScreen = new QuestChoiceScreen(_canvas, _assets, quest,
+                        choiceId => ResolveQuestChoice(quest, choiceId),
                         () => _questScreen = null, _currentMouse, _currentKeyboard);
                     return;
                 }
