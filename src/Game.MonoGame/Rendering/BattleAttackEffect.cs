@@ -16,13 +16,15 @@ internal sealed class BattleAttackEffect
 
     public bool IsFinished => _elapsed >= Duration;
 
-    public BattleAttackEffect(BattleUnit attacker, Vector2 from, Vector2 to, bool healing = false)
+    public BattleAttackEffect(BattleUnit attacker, BattleUnit target, Vector2 from, Vector2 to,
+        bool healing = false)
     {
         _from = from + new Vector2(0, -20);
         _to = to + new Vector2(0, -20);
+        var attackMode = BattleRules.GetEffectiveAttackMode(attacker, target.Position);
         _kind = healing ? Kind.HealingLeaf :
             attacker.Ability == UnitAbility.SacrificePulse ? Kind.RadialPulse :
-            attacker.AttackMode == AttackMode.HolyFire && attacker.Ability == UnitAbility.RadiantModes
+            attackMode == AttackMode.HolyFire && attacker.Ability == UnitAbility.RadiantModes
             ? Kind.HolyFire
             : attacker.UnitTypeId switch
             {

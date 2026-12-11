@@ -26,9 +26,22 @@ public static class BattleRules
         var distance = attacker.Position.DistanceTo(target.Coordinate);
         if (distance == 0) return false;
         if (attacker.Ability == UnitAbility.SacrificePulse) return distance <= 4;
-        var ranged = attacker.IsRanged || attacker.Ability == UnitAbility.RadiantModes &&
-            attacker.AttackMode == AttackMode.HolyFire;
+        var ranged = IsRangedAttack(attacker, target.Coordinate);
         return ranged ? distance <= GetEffectiveRange(attacker, target) : distance == 1;
+    }
+
+    public static AttackMode GetEffectiveAttackMode(BattleUnit attacker, HexCoord target)
+    {
+        ArgumentNullException.ThrowIfNull(attacker);
+        return attacker.Ability == UnitAbility.RadiantModes && attacker.Position.DistanceTo(target) > 1
+            ? AttackMode.HolyFire : AttackMode.Hammer;
+    }
+
+    public static bool IsRangedAttack(BattleUnit attacker, HexCoord target)
+    {
+        ArgumentNullException.ThrowIfNull(attacker);
+        return attacker.IsRanged || attacker.Ability == UnitAbility.RadiantModes &&
+            GetEffectiveAttackMode(attacker, target) == AttackMode.HolyFire;
     }
 
     public static bool IsRangedShotBlocked(BattleUnit attacker, BattleTile target, BattleMap map)
@@ -63,8 +76,7 @@ public static class BattleRules
         if (distance == 0) return AttackFailureReason.UnavailableUnit;
         if (attacker.Ability == UnitAbility.SacrificePulse)
             return distance <= 4 ? AttackFailureReason.None : AttackFailureReason.OutOfRange;
-        var ranged = attacker.IsRanged || attacker.Ability == UnitAbility.RadiantModes &&
-            attacker.AttackMode == AttackMode.HolyFire;
+        var ranged = IsRangedAttack(attacker, target.Coordinate);
         if (!ranged && distance != 1) return AttackFailureReason.NotAdjacent;
         if (ranged && distance > GetEffectiveRange(attacker, target)) return AttackFailureReason.OutOfRange;
         if (ranged && !HasLineOfSight(attacker.Position, attacker.Height, target.Coordinate, target.Height, map))
@@ -76,28 +88,35 @@ public static class BattleRules
     {
         ArgumentNullException.ThrowIfNull(attacker);
         ArgumentNullException.ThrowIfNull(target);
-        var baseRange = attacker.Ability == UnitAbility.RadiantModes && attacker.AttackMode == AttackMode.HolyFire
+        var baseRange = attacker.Ability == UnitAbility.RadiantModes &&
+            GetEffectiveAttackMode(attacker, target.Coordinate) == AttackMode.HolyFire
             ? HolyFireRange : attacker.Ability == UnitAbility.SacrificePulse ? 4 : attacker.Range;
         if (attacker.Ability == UnitAbility.SacrificePulse) return baseRange;
-        return baseRange + (attacker.Height > target.Height && (attacker.IsRanged ||
-            attacker.Ability == UnitAbility.RadiantModes && attacker.AttackMode == AttackMode.HolyFire) ? 2 : 0);
+        return baseRange + (attacker.Height > target.Height && IsRangedAttack(attacker, target.Coordinate) ? 2 : 0);
     }
 
     public static long GetBaseAttackDamage(BattleUnit attacker) =>
         attacker.Ability == UnitAbility.RadiantModes && attacker.AttackMode == AttackMode.HolyFire
             ? (long)attacker.Count * 8 : attacker.TotalDamage;
 
+    public static long GetBaseAttackDamage(BattleUnit attacker, HexCoord target)
+    {
+        ArgumentNullException.ThrowIfNull(attacker);
+        return attacker.Ability == UnitAbility.RadiantModes &&
+            GetEffectiveAttackMode(attacker, target) == AttackMode.HolyFire
+                ? (long)attacker.Count * 8 : attacker.TotalDamage;
+    }
+
     /// <summary>Damage before applying target health, shared by the command and its preview.</summary>
     public static long GetAttackDamage(BattleUnit attacker, BattleUnit target)
     {
         ArgumentNullException.ThrowIfNull(attacker);
         ArgumentNullException.ThrowIfNull(target);
-        var rangedTarget = target.IsRanged || target.Ability == UnitAbility.RadiantModes &&
-            target.AttackMode == AttackMode.HolyFire;
+        var rangedTarget = IsRangedAttack(target, attacker.Position);
         var damage = attacker.Ability == UnitAbility.Hunter && rangedTarget
-            ? checked(GetBaseAttackDamage(attacker) * 3 / 2) : GetBaseAttackDamage(attacker);
-        var rangedAttack = attacker.IsRanged || attacker.Ability == UnitAbility.RadiantModes &&
-            attacker.AttackMode == AttackMode.HolyFire;
+            ? checked(GetBaseAttackDamage(attacker, target.Position) * 3 / 2)
+            : GetBaseAttackDamage(attacker, target.Position);
+        var rangedAttack = IsRangedAttack(attacker, target.Position);
         return target.Ability == UnitAbility.KnightWard && rangedAttack
             ? damage - damage / 5 - (damage % 5 == 0 ? 0 : 1) : damage;
     }

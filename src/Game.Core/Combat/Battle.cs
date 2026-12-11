@@ -176,6 +176,8 @@ public sealed class Battle
         }
         else
         {
+            if (attacker.Ability == UnitAbility.RadiantModes)
+                attacker.SetAttackMode(BattleRules.GetEffectiveAttackMode(attacker, target.Position));
             var dodged = !ApplyAttackDamage(attacker, target);
             if (!dodged && attacker.Ability == UnitAbility.ConvertOnHit && target.IsAlive && _random.Next(8) == 0)
                 target.ConvertTo(attacker.Side);
@@ -187,12 +189,8 @@ public sealed class Battle
 
     public bool TrySetAttackMode(string unitId, AttackMode mode)
     {
-        if (IsFinished || !Enum.IsDefined(mode)) return false;
-        var unit = GetActiveUnit(unitId);
-        if (unit is null || unit.Ability != UnitAbility.RadiantModes ||
-            _hasAttacked.GetValueOrDefault(unitId) || unit.AttackMode == mode) return false;
-        unit.SetAttackMode(mode);
-        return true;
+        // Radiant attacks are selected automatically from target distance.
+        return false;
     }
 
     public bool TryHeal(string healerId, string targetId)

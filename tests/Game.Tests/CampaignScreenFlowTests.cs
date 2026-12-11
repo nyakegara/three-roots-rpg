@@ -202,7 +202,6 @@ public sealed class CampaignScreenFlowTests
             {
                 BattleActionType.Move => battle.Move(active.Id, action.Destination!.Value),
                 BattleActionType.Attack => battle.Attack(active.Id, action.TargetId!),
-                BattleActionType.SetAttackMode => battle.TrySetAttackMode(active.Id, action.Mode!.Value),
                 _ => EndActivation()
             };
             Assert.True(applied, $"AI action {action.Type} was rejected for {active.Id}.");

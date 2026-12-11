@@ -1,5 +1,6 @@
 using Game.Core.Combat;
 using Game.Core.Content;
+using Game.Core.Geometry;
 using Microsoft.Xna.Framework;
 
 namespace Game.MonoGame.Rendering;
@@ -18,6 +19,18 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
     };
     internal static bool CanIssueCommands(Battle battle, bool actionInProgress) =>
         !actionInProgress && !battle.IsFinished && battle.ActiveUnit is { IsAlive: true, Side: BattleSide.Player };
+
+    internal static string AttackDamageLabel(BattleUnit unit)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        if (unit.Ability != UnitAbility.RadiantModes)
+            return $"УРОН {BattleRules.GetBaseAttackDamage(unit)}";
+        var ranged = BattleRules.GetBaseAttackDamage(unit,
+            new HexCoord(unit.Position.Q + 2, unit.Position.R));
+        var melee = BattleRules.GetBaseAttackDamage(unit,
+            new HexCoord(unit.Position.Q + 1, unit.Position.R));
+        return $"УРОН ДАЛЬН. {ranged} / МОЛОТ {melee}";
+    }
 
     public static readonly Rectangle EndTurnButton = new(1040, 635, 100, 34);
     public static readonly Rectangle HealButton = new(930, 635, 96, 34);
@@ -42,28 +55,27 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
         var playerTurn = CanIssueCommands(battle, actionInProgress);
         var canHeal = playerTurn && active is { Ability: UnitAbility.HealAlly } &&
                       !battle.HasAttacked(active.Id);
-        var canChangeMode = playerTurn && active is { Ability: UnitAbility.RadiantModes } &&
-                            !battle.HasAttacked(active.Id);
 
         if (inspected is not null)
         {
             var name = units.Get(inspected.UnitTypeId)?.Name ?? inspected.UnitTypeId;
             var prefix = hoveredUnit is null ? "ХОД: " : "ЦЕЛЬ: ";
             _font.Draw(Shorten(prefix + name, 42), 110, 622, Text, 2);
-            var range = inspected.Ability == UnitAbility.RadiantModes && inspected.AttackMode == AttackMode.HolyFire
+            var range = inspected.Ability == UnitAbility.RadiantModes
                 ? BattleRules.HolyFireRange : inspected.Range;
-            var ranged = inspected.IsRanged || inspected.Ability == UnitAbility.RadiantModes &&
-                inspected.AttackMode == AttackMode.HolyFire;
+            var ranged = inspected.IsRanged || inspected.Ability == UnitAbility.RadiantModes;
             _font.Draw(Shorten($"БОЙЦЫ {inspected.Count} ОЗ {inspected.RemainingHitPoints}/" +
                 inspected.MaximumHitPointsAtBattleStart, 25), 110, 643, Text, 2);
-            _font.Draw(Shorten($"УРОН {BattleRules.GetBaseAttackDamage(inspected)}", 15),
-                430, 643, Text, 2);
+            var damageScale = inspected.Ability == UnitAbility.RadiantModes ? 1 : 2;
+            _font.Draw(Shorten(AttackDamageLabel(inspected), damageScale == 1 ? 31 : 15),
+                430, 643, Text, damageScale);
             _font.Draw(inspected.Ability switch
             {
                 UnitAbility.SacrificePulse => "ИМПУЛЬС 4 / -10% ОЗ",
                 UnitAbility.KnightWard => "ДАЛЬН. УРОН -20%",
                 UnitAbility.Hunter => "УКЛОНЕНИЕ 10%",
                 UnitAbility.HealAlly => $"ЛЕЧЕНИЕ {BattleRules.GetHealingAmount(inspected)} ОЗ",
+                UnitAbility.RadiantModes => $"ОГОНЬ ДО {BattleRules.HolyFireRange} / МОЛОТ РЯДОМ",
                 _ => ranged ? $"ДАЛЬН.{range} (+2 НИЖЕ)" : "БЛИЖНИЙ БОЙ"
             }, 620, 643, Gold, 2);
         }
@@ -81,11 +93,13 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
         _font.Draw(activation, 450, 684, Text, 2);
         _font.Draw("ЛКМ: ПУТЬ / ЦЕЛЬ    ESC: ВЫХОД    N: ДЕНЬ / НОЧЬ", 450, 703, Muted, 1);
 
-        DrawButton(HealButton, canChangeMode ? "M: РЕЖИМ" : "H: ЛЕЧИТЬ",
-            canHeal || canChangeMode, canHeal && healMode || canChangeMode && active!.AttackMode == AttackMode.HolyFire);
+        DrawButton(HealButton, active?.Ability == UnitAbility.RadiantModes ? "АВТОАТАКА" : "H: ЛЕЧИТЬ",
+            canHeal, canHeal && healMode);
         DrawButton(EndTurnButton, "ENTER: ХОД", playerTurn, false);
         DrawButton(GridButton, "G: СЕТКА", true, showGrid);
         if (healMode && canHeal) _font.Draw("ЛЕЧЕНИЕ: ВЫБЕРИТЕ СОЮЗНИКА", 930, 684, Muted, 1);
+        else if (playerTurn && active?.Ability == UnitAbility.RadiantModes)
+            _font.Draw("АВТО: ОГОНЬ ВДАЛИ / МОЛОТ РЯДОМ", 930, 684, Muted, 1);
         _font.Draw(actionInProgress ? "ОТРЯД ДЕЙСТВУЕТ" : "ENTER: ЗАВЕРШИТЬ ХОД", 930, 701, Muted, 1);
     }
 

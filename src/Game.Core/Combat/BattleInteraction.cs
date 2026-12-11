@@ -40,7 +40,7 @@ public sealed class BattleInteraction
         {
             if (Battle.HasAttacked(active.Id) || !BattleRules.CanAttack(active, occupant, Battle.Map))
                 return BattleCellAction.Blocked;
-            return active.IsRanged || active.Ability == UnitAbility.RadiantModes && active.AttackMode == AttackMode.HolyFire
+            return BattleRules.IsRangedAttack(active, occupant.Position)
                 ? BattleCellAction.RangedAttack : BattleCellAction.Attack;
         }
         if (!Battle.HasMoved(active.Id))
@@ -80,8 +80,7 @@ public sealed class BattleInteraction
         return true;
     }
 
-    public bool TrySetAttackMode(AttackMode mode) => IsPlayerTurn &&
-        Battle.TrySetAttackMode(Battle.ActiveUnit!.Id, mode);
+    public bool TrySetAttackMode(AttackMode mode) => false;
 
     public bool TryHeal(string targetId)
     {
@@ -110,7 +109,6 @@ public sealed class BattleInteraction
             BattleActionType.Move when action.Destination is { } destination => Battle.Move(unit.Id, destination),
             BattleActionType.Attack when action.TargetId is { } target => Battle.Attack(unit.Id, target),
             BattleActionType.Heal when action.TargetId is { } ally => Battle.TryHeal(unit.Id, ally),
-            BattleActionType.SetAttackMode when action.Mode is { } mode => Battle.TrySetAttackMode(unit.Id, mode),
             _ => false
         };
         if (!applied)
