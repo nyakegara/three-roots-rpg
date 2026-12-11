@@ -31,6 +31,7 @@ public sealed class GameLaunchOptionsTests
     [InlineData("--screenshot-human-overview", true, false)]
     [InlineData("--screenshot-human-navigation", true, true)]
     [InlineData("--screenshot-human-dam", false, false)]
+    [InlineData("--screenshot-human-dialogue", false, false)]
     public void HumanMapCaptureLoadsHumanCampaignWithOptionalOverviewAndDiagnosticOutline(
         string mode, bool overview, bool navigation)
     {
@@ -215,6 +216,8 @@ public sealed class GameLaunchOptionsTests
     [InlineData("flora-01", "--screenshot-human-dam")]
     [InlineData("flora-01", "--screenshot-human-safety")]
     [InlineData("flora-01", "--screenshot-human-undead-battle")]
+    [InlineData("flora-01", "--screenshot-human-dialogue")]
+    [InlineData("flora-01", "--screenshot-human-journal")]
     public void CampaignSpecificCaptureRejectsIncompatibleExplicitCampaign(string campaignId, string mode)
     {
         var args = new[] { "--campaign", campaignId, mode, Path.Combine(Path.GetTempPath(), "campaign.png") };
@@ -273,6 +276,29 @@ public sealed class GameLaunchOptionsTests
 
         Assert.Equal(CampaignCaptureStage.HumanUndeadBattle, options.CampaignCapture);
         Assert.True(options.PreviewHumanCampaign);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Fact]
+    public void HumanDialogueCaptureOpensTheCustomsChoiceWithoutSaving()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-dialogue.png");
+        var options = GameLaunchOptions.Parse(["--campaign", "human-01", "--screenshot-human-dialogue", path]);
+
+        Assert.Equal(CampaignCaptureStage.HumanDialogue, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Fact]
+    public void HumanJournalCaptureShowsTheSelectedCustomsSummaryWithoutSaving()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-journal.png");
+        var options = GameLaunchOptions.Parse(["--campaign", "human-01", "--screenshot-human-journal", path]);
+
+        Assert.Equal(CampaignCaptureStage.HumanJournalSummary, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.True(options.PreviewJournalPanel);
         Assert.False(options.UseCampaignSave);
     }
 

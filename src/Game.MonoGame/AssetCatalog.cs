@@ -32,6 +32,10 @@ internal sealed class AssetCatalog : IDisposable
     public const string RootGreenhouse = "poi.flora.root-greenhouse";
     public const string SunnyClearing = "poi.flora.sunny-clearing";
     public const string SporeCircle = "poi.flora.spore-circle";
+    public const string HumanBellHouse = "poi.human.bell-house";
+    public const string HumanOldCustoms = "poi.human.old-customs";
+    public const string HumanOrderBarracks = "poi.human.order-barracks";
+    public const string UndeadBurialYard = "poi.undead.burial-yard";
     public const string BattlefieldForestDay = "battlefield.forest.day";
     public const string BattlefieldForestNight = "battlefield.forest.night";
     private readonly Dictionary<string, TextureAsset> _textures = new();
@@ -75,6 +79,7 @@ internal sealed class AssetCatalog : IDisposable
                      "unit.human.banner-knight.attack", "unit.human.order-hunter.attack",
                      "unit.human.inquisitor.attack", "unit.human.inquisitor.cast", "unit.human.longbow.released",
                      RootGreenhouse, SunnyClearing, SporeCircle,
+                     HumanBellHouse, HumanOldCustoms, HumanOrderBarracks, UndeadBurialYard,
                      BattlefieldForestDay, BattlefieldForestNight })
         {
             if (key is HumanBorderGround or HumanBorderDamEdit && !loadHumanBorder) continue;

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Game.MonoGame;
 
 public enum BattleCaptureStage { Opening, Healing, Result, Arrow, Magic, ArrowImpact, MagicImpact, Melee, Range, Target, RangedTarget, HolyFire, BlockedShot, AfterAttack, SpriteTarget, Initiative, HunterAttack, HunterRest, ActionLock, Outpost, Undead }
-public enum CampaignCaptureStage { None, EmptyEncounter, ReadyEncounter, Combat, Result, Returned, AfterChoice, HumanSafetyPreview, HumanUndeadBattle }
+public enum CampaignCaptureStage { None, EmptyEncounter, ReadyEncounter, Combat, Result, Returned, AfterChoice, HumanSafetyPreview, HumanUndeadBattle, HumanDialogue, HumanJournalSummary }
 
 /// <summary>Launch settings shared by interactive previews and reproducible screenshots.</summary>
 public sealed record GameLaunchOptions
@@ -98,6 +98,8 @@ public sealed record GameLaunchOptions
                 case "--screenshot-human-dam":
                 case "--screenshot-human-safety":
                 case "--screenshot-human-undead-battle":
+                case "--screenshot-human-dialogue":
+                case "--screenshot-human-journal":
                 case "--screenshot-navigation":
                 case "--screenshot-travel":
                 case "--screenshot-journal":
@@ -152,14 +154,16 @@ public sealed record GameLaunchOptions
             throw new ArgumentException("--campaign cannot be combined with the diagnostic --human-map mode.");
         var humanCapture = mode is "--screenshot-human-map" or "--screenshot-human-overview" or
             "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety" or
-            "--screenshot-human-undead-battle";
+            "--screenshot-human-undead-battle" or "--screenshot-human-dialogue" or
+            "--screenshot-human-journal";
         if (hasCampaignId && humanCapture && campaignId != "human-01")
             throw new ArgumentException("Human campaign screenshots cannot be combined with --campaign flora-01.");
         if (hasCampaignId && campaignId == "human-01" && mode is not null &&
             mode is not ("--screenshot-map" or "--screenshot-navigation" or "--screenshot-journal" or
                 "--screenshot-human-map" or "--screenshot-human-overview" or
                 "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety" or
-                "--screenshot-human-undead-battle"))
+                "--screenshot-human-undead-battle" or "--screenshot-human-dialogue" or
+                "--screenshot-human-journal"))
             throw new ArgumentException($"Launch fixture '{mode}' is not supported with --campaign human-01.");
         var combat = mode is "--screenshot-combat-outpost" or "--screenshot-combat-undead" or "--combat" or "--combat-undead" or "--screenshot-combat" or "--screenshot-combat-night"
             or "--screenshot-combat-heal" or "--screenshot-combat-result"
@@ -196,6 +200,8 @@ public sealed record GameLaunchOptions
                 "--screenshot-after-choice" or "--screenshot-map-after-choice" => CampaignCaptureStage.AfterChoice,
                 "--screenshot-human-safety" => CampaignCaptureStage.HumanSafetyPreview,
                 "--screenshot-human-undead-battle" => CampaignCaptureStage.HumanUndeadBattle,
+                "--screenshot-human-dialogue" => CampaignCaptureStage.HumanDialogue,
+                "--screenshot-human-journal" => CampaignCaptureStage.HumanJournalSummary,
                 _ => CampaignCaptureStage.None
             },
             CombatCapture = mode switch
@@ -231,10 +237,10 @@ public sealed record GameLaunchOptions
             PreviewNavigation = mode is "--screenshot-navigation" or "--screenshot-human-navigation",
             PreviewHumanCampaign = mode is "--human-map" or "--screenshot-human-map" or "--screenshot-human-overview"
                 or "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety"
-                or "--screenshot-human-undead-battle",
+                or "--screenshot-human-undead-battle" or "--screenshot-human-dialogue" or "--screenshot-human-journal",
             PreviewHumanDam = mode == "--screenshot-human-dam",
             PreviewFreeTravel = mode == "--screenshot-travel",
-            PreviewJournalPanel = mode == "--screenshot-journal",
+            PreviewJournalPanel = mode is "--screenshot-journal" or "--screenshot-human-journal",
             PreviewMapSiteId = mode switch
             {
                 "--screenshot-site-t1" => "starting-clearing",

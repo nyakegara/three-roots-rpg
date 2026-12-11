@@ -12,9 +12,9 @@ internal sealed class QuestChoiceScreen
     private const int PanelWidth = 948;
     private const int ChoiceX = 210;
     private const int ChoiceWidth = 860;
-    // PixelFont advances six pixels per character at scale 3. Keep each line within
-    // the parchment's ~840 px text area (840 / 18 = 46 whole characters).
-    private const int NarrativeColumns = 46;
+    // Keep expanded conversations readable while leaving room for the choices
+    // inside the fixed 720 px game window.
+    private const int NarrativeColumns = 70;
     private const int ChoiceColumns = 65;
     private static readonly Color Wood = new(44, 31, 22);
     private static readonly Color Bronze = new(148, 111, 57);
@@ -45,7 +45,7 @@ internal sealed class QuestChoiceScreen
         _previousKeyboard = initialKeyboard;
 
         var narrativeLineCount = Wrap(quest.Narrative, NarrativeColumns).Count;
-        var nextY = Math.Max(PanelY + 230, _narrativeY + narrativeLineCount * 30 + 18);
+        var nextY = Math.Max(PanelY + 230, _narrativeY + narrativeLineCount * 20 + 18);
         _choiceLayouts = quest.Choices.Take(4).Select((choice, index) =>
         {
             var lineCount = Wrap(choice.Description, ChoiceColumns).Count;
@@ -100,7 +100,7 @@ internal sealed class QuestChoiceScreen
         var title = _quest.IsOptional ? $"ПОБОЧНОЕ: {_quest.Title}" : _quest.Title;
         _font.Draw(title, PanelX + 42, PanelY + 28, Ink, 3);
         _canvas.Rect(PanelX + 38, PanelY + 61, PanelWidth - 76, 3, Bronze);
-        DrawWrapped(_quest.Narrative, PanelX + 44, _narrativeY, NarrativeColumns, 3, Ink, 3);
+        DrawWrapped(_quest.Narrative, PanelX + 44, _narrativeY, NarrativeColumns, 2, Ink, 2);
 
         for (var index = 0; index < _choiceLayouts.Length; index++)
         {

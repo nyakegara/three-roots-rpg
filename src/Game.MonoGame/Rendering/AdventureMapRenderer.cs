@@ -349,6 +349,13 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         }
         else if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase))
         {
+            var locationArt = HumanLocationArt.GetAssetKey(point.Id);
+            if (locationArt is not null)
+            {
+                var bounds = HumanLocationArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap);
+                ContactShadow.Draw(canvas, assets.GetVisibleDestination(locationArt, bounds));
+                if (assets.TryDraw(canvas, locationArt, bounds)) return;
+            }
             ContactShadow.Draw(canvas, new Rectangle((int)p.X - 12, (int)p.Y + 2, 24, 4));
             canvas.Rect((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(211, 168, 73));
             canvas.Frame((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(81, 56, 32), 2);
@@ -373,7 +380,8 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             var assetKey = RecruitmentPointArt.GetAssetKey(point.RecruitmentSiteId);
             if (assetKey is not null)
             {
-                var bounds = RecruitmentPointArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap);
+                var bounds = RecruitmentPointArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap,
+                    point.RecruitmentSiteId);
                 ContactShadow.Draw(canvas, assets.GetVisibleDestination(assetKey, bounds));
                 if (!assets.TryDraw(canvas, assetKey, bounds))
                     DrawRecruitmentFallback(p);
