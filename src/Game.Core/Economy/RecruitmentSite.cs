@@ -22,14 +22,17 @@ public sealed class RecruitmentSite
 
     public string Id { get; }
     public string? FactionId { get; }
+    public bool AllowForeignUnits { get; }
     public IReadOnlyList<RecruitmentOffer> Offers => _offerView;
 
-    public RecruitmentSite(string id, IEnumerable<RecruitmentOffer> offers, string? factionId = null)
+    public RecruitmentSite(string id, IEnumerable<RecruitmentOffer> offers, string? factionId = null,
+        bool allowForeignUnits = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(offers);
         Id = id;
         FactionId = string.IsNullOrWhiteSpace(factionId) ? null : factionId;
+        AllowForeignUnits = allowForeignUnits;
         _offers = new Dictionary<string, RecruitmentOffer>(StringComparer.Ordinal);
         foreach (var offer in offers)
         {

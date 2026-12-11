@@ -93,6 +93,32 @@ public sealed class EncounterTests
     }
 
     [Fact]
+    public void ApplyChoice_IsRejectedDuringBattleWithoutReplacingArmyOrFaction()
+    {
+        var hero = new HeroModel("edric", "Эдрик", 100, factionId: "human");
+        Recruit(hero, "human.militia", 4);
+        var startingGold = hero.Gold;
+        var quest = new Quest("archive", "Архив", [
+            new QuestChoice("raise-dead", "Поднять погибших", 0, -1, "undead",
+                [new EncounterTroop("undead.utburd", 3)])
+        ]);
+        var campaign = new Campaign(hero, [quest], encounters: [Encounter()]);
+        var startingArmy = hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)).ToArray();
+        var session = Start(campaign);
+
+        var choice = campaign.ApplyChoice(quest.Id, "raise-dead");
+
+        Assert.False(choice.Success);
+        Assert.Equal("human", hero.FactionId);
+        Assert.Equal(startingArmy, hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)));
+        Assert.Equal(startingGold, hero.Gold);
+        Assert.Equal(0, hero.Reputation);
+        Assert.Empty(campaign.CompletedQuestIds);
+        Win(session);
+        Assert.True(campaign.ResolveEncounter(session).Success);
+    }
+
+    [Fact]
     public void Start_UsesHiredCountsCatalogStatsAbilitiesAndSafeDistinctPositions()
     {
         var campaign = Create();

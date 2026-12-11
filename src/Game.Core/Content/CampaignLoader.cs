@@ -174,7 +174,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                 offers.Add(new CampaignRecruitmentOffer(unit.Id, offer.StartingStock.Value, unit.RecruitmentCost));
             }
             if (offers.Count > 0) recruitmentSites.Add(new CampaignRecruitmentSite(site.Id,
-                site.PointOfInterestId, offers, siteFactionId));
+                site.PointOfInterestId, offers, siteFactionId, site.AllowForeignUnits));
         }
         if (recruitment.Count == 0 && recruitmentSites.Count == 0)
             errors.Add(new ContentError(path, "Campaign must offer at least one recruitable unit."));
@@ -232,13 +232,53 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                     errors.Add(new ContentError(path, $"Quest '{quest.Id}' contains duplicate choice id '{choice.Id}'."));
                     continue;
                 }
-                choices.Add(new QuestChoice(choice.Id, choice.Description, choice.GoldChange, choice.ReputationChange));
+                var initialChoiceErrorCount = errors.Count;
+                var replacementArmy = new List<EncounterTroop>();
+                var replacementIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var troop in choice.ReplacementArmy ?? [])
+                {
+                    if (troop is null || string.IsNullOrWhiteSpace(troop.UnitId) || troop.Count is null or <= 0)
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacementArmy entries require unitId and positive count."));
+                        continue;
+                    }
+                    if (!replacementIds.Add(troop.UnitId))
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacementArmy contains duplicate unit '{troop.UnitId}'."));
+                        continue;
+                    }
+                    var unit = units.Get(troop.UnitId);
+                    if (unit is null || unit.FactionId != choice.FactionId)
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacement unit '{troop.UnitId}' must belong to faction '{choice.FactionId}'."));
+                        continue;
+                    }
+                    if ((long)troop.Count.Value * unit.HitPoints > int.MaxValue)
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacement stack '{troop.UnitId}' exceeds the battle hit-point limit."));
+                        continue;
+                    }
+                    replacementArmy.Add(new EncounterTroop(unit.Id, troop.Count.Value));
+                }
+                if (replacementArmy.Count > 5)
+                    errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacementArmy must contain at most five stacks."));
+                if (choice.FactionId is not null && !units.Factions.Contains(choice.FactionId, StringComparer.Ordinal))
+                    errors.Add(new ContentError(path, $"Choice '{choice.Id}' references unknown faction '{choice.FactionId}'."));
+                if (!string.IsNullOrWhiteSpace(choice.FactionId) && replacementArmy.Count == 0)
+                    errors.Add(new ContentError(path, $"Choice '{choice.Id}' faction change requires a non-empty replacementArmy."));
+                if (string.IsNullOrWhiteSpace(choice.FactionId) && replacementArmy.Count > 0)
+                    errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacementArmy requires factionId."));
+                if (errors.Count == initialChoiceErrorCount)
+                    choices.Add(new QuestChoice(choice.Id, choice.Description, choice.GoldChange,
+                        choice.ReputationChange, choice.FactionId, replacementArmy));
             }
             if (choices.Count > 0) quests.Add(new CampaignQuest(quest.PointOfInterestId,
                 new Quest(quest.Id, quest.Title, choices, quest.PointOfInterestId, quest.Narrative)));
         }
         if (document.Quests is null || document.Quests.Count == 0)
             errors.Add(new ContentError(path, "Campaign must define at least one quest."));
+        if (quests.Sum(entry => entry.Quest.Choices.Count(choice => choice.FactionId is not null)) > 1)
+            errors.Add(new ContentError(path, "A campaign may define only one faction-changing choice."));
         if (map is not null)
         {
             foreach (var point in map.PointsOfInterest.Where(point => point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase)))
@@ -317,6 +357,13 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         }
 
         var progression = BuildProgression(document.Progression, encounters, recruitmentSites, quests, path, errors);
+        if (map?.Navigation is { } navigation)
+            foreach (var gate in navigation.Gates.Where(gate => !IsDefinedUnlock(progression, gate.UnlockId)))
+                errors.Add(new ContentError(path, $"Map navigation gate references unknown unlock '{gate.UnlockId}'."));
+        if (map is not null)
+            foreach (var tile in map.Tiles.Where(tile => tile.RequiredUnlock is not null &&
+                         !IsDefinedUnlock(progression, tile.RequiredUnlock)))
+                errors.Add(new ContentError(path, $"Map tile references unknown unlock '{tile.RequiredUnlock}'."));
         var startingArmy = new List<EncounterTroop>();
         foreach (var troop in document.StartingArmy ?? [])
         {
@@ -360,10 +407,18 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
             unlockIds.UnionWith(definition.UnlockEncounterIds.Keys);
         if (definition.UnlockEncounterOptions is not null)
             unlockIds.UnionWith(definition.UnlockEncounterOptions.Keys);
+        if (definition.ChoiceUnlocks is not null)
+            unlockIds.UnionWith(definition.ChoiceUnlocks.Keys);
         var encounterRequirements = BuildRequirements(definition.Encounters, encounterIds, encounterIds, questIds, unlockIds,
             "encounter", path, errors);
         var recruitmentRequirements = BuildRequirements(definition.RecruitmentSites, siteIds, encounterIds, questIds, unlockIds,
             "recruitment site", path, errors);
+        var questRequirements = BuildRequirements(definition.Quests, questIds, encounterIds, questIds, unlockIds,
+            "quest", path, errors);
+        var choiceUnlockIds = (definition.ChoiceUnlocks ?? new Dictionary<string, AccessRequirementDocument?>())
+            .Keys.ToHashSet(StringComparer.Ordinal);
+        var choiceUnlockRequirements = BuildRequirements(definition.ChoiceUnlocks, choiceUnlockIds,
+            encounterIds, questIds, unlockIds, "choice unlock", path, errors, allowRequiredUnlocks: false);
         var unlocks = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (id, encounterId) in definition.UnlockEncounterIds ?? new Dictionary<string, string?>())
         {
@@ -389,31 +444,60 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         }
         if (definition.VictoryEncounterId is not null && !encounterIds.Contains(definition.VictoryEncounterId))
             errors.Add(new ContentError(path, $"Victory encounter '{definition.VictoryEncounterId}' is unknown."));
+        var victoryIds = definition.VictoryEncounterIds ?? [];
+        if (victoryIds.Distinct(StringComparer.Ordinal).Count() != victoryIds.Count)
+            errors.Add(new ContentError(path, "Victory encounter ids must be unique."));
+        foreach (var victoryId in victoryIds)
+            if (string.IsNullOrWhiteSpace(victoryId) || !encounterIds.Contains(victoryId))
+                errors.Add(new ContentError(path, $"Victory encounter '{victoryId}' is unknown."));
+        var validVictoryIds = victoryIds.Where(id => !string.IsNullOrWhiteSpace(id) && encounterIds.Contains(id))
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var validVictoryEncounterId = !string.IsNullOrWhiteSpace(definition.VictoryEncounterId) &&
+            encounterIds.Contains(definition.VictoryEncounterId) ? definition.VictoryEncounterId : null;
+
+        var allRequirements = encounterRequirements.Values.Concat(recruitmentRequirements.Values)
+            .Concat(questRequirements.Values).Concat(choiceUnlockRequirements.Values);
+        foreach (var requirement in allRequirements.Where(requirement => requirement.ChoiceId is not null))
+            if (requirement.QuestId is null || !quests.Any(entry => entry.Quest.Id == requirement.QuestId &&
+                    entry.Quest.GetChoice(requirement.ChoiceId!) is not null))
+                errors.Add(new ContentError(path, $"Progression references unknown choice '{requirement.QuestId}/{requirement.ChoiceId}'."));
+        foreach (var (id, requirement) in choiceUnlockRequirements)
+            if (requirement.QuestId is null || requirement.ChoiceId is null)
+                errors.Add(new ContentError(path, $"Choice unlock '{id}' must require a quest and choice id."));
         return new CampaignProgressionRules(encounterRequirements, recruitmentRequirements, unlocks, reputation,
-            definition.VictoryEncounterId, definition.DefeatOnArmyWipe, alternatives);
+            validVictoryEncounterId, definition.DefeatOnArmyWipe, alternatives,
+            questRequirements, choiceUnlockRequirements, validVictoryIds);
     }
+
+    private static bool IsDefinedUnlock(CampaignProgressionRules progression, string unlockId) =>
+        progression.UnlockEncounterIds.ContainsKey(unlockId) ||
+        progression.UnlockEncounterOptions.ContainsKey(unlockId) ||
+        progression.ChoiceUnlockRequirements.ContainsKey(unlockId);
 
     private static Dictionary<string, CampaignAccessRequirement> BuildRequirements(
         Dictionary<string, AccessRequirementDocument?>? source, HashSet<string> validActionIds,
         HashSet<string> validEncounterIds, HashSet<string> validQuestIds, HashSet<string> validUnlockIds,
-        string actionName, string path, ICollection<ContentError> errors)
+        string actionName, string path, ICollection<ContentError> errors, bool allowRequiredUnlocks = true)
     {
         var result = new Dictionary<string, CampaignAccessRequirement>(StringComparer.Ordinal);
         foreach (var (id, requirement) in source ?? new Dictionary<string, AccessRequirementDocument?>())
         {
-            if (!validActionIds.Contains(id) || requirement is null)
+            if (string.IsNullOrWhiteSpace(id) || !validActionIds.Contains(id) || requirement is null)
             {
                 errors.Add(new ContentError(path, $"Progression references an unknown {actionName} '{id}'."));
                 continue;
             }
             var required = requirement.RequiredEncounterIds ?? [];
             var requiredUnlocks = requirement.RequiredUnlockIds ?? [];
-            if (required.Any(id => string.IsNullOrWhiteSpace(id) || !validEncounterIds.Contains(id)) ||
+            if (!allowRequiredUnlocks && requiredUnlocks.Count > 0 ||
+                required.Any(id => string.IsNullOrWhiteSpace(id) || !validEncounterIds.Contains(id)) ||
                 requiredUnlocks.Any(id => string.IsNullOrWhiteSpace(id) || !validUnlockIds.Contains(id)) ||
                 requirement.QuestId is not null && !validQuestIds.Contains(requirement.QuestId) ||
                 requirement.ChoiceId is not null && string.IsNullOrWhiteSpace(requirement.QuestId))
             {
-                errors.Add(new ContentError(path, $"Progression requirement for '{id}' is invalid."));
+                errors.Add(new ContentError(path, !allowRequiredUnlocks && requiredUnlocks.Count > 0
+                    ? $"Choice unlock '{id}' cannot depend on another unlock."
+                    : $"Progression requirement for '{id}' is invalid."));
                 continue;
             }
             result.Add(id, new CampaignAccessRequirement(required, requirement.QuestId, requirement.ChoiceId,
@@ -483,15 +567,20 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public string? Description { get; init; }
         public int GoldChange { get; init; }
         public int ReputationChange { get; init; }
+        public string? FactionId { get; init; }
+        public List<EncounterTroopDocument?>? ReplacementArmy { get; init; }
     }
     private sealed class ProgressionDocument
     {
         public Dictionary<string, AccessRequirementDocument?>? Encounters { get; init; }
         public Dictionary<string, AccessRequirementDocument?>? RecruitmentSites { get; init; }
+        public Dictionary<string, AccessRequirementDocument?>? Quests { get; init; }
+        public Dictionary<string, AccessRequirementDocument?>? ChoiceUnlocks { get; init; }
         public Dictionary<string, string?>? UnlockEncounterIds { get; init; }
         public Dictionary<string, List<string>?>? UnlockEncounterOptions { get; init; }
         public Dictionary<string, int>? ReputationRewards { get; init; }
         public string? VictoryEncounterId { get; init; }
+        public List<string>? VictoryEncounterIds { get; init; }
         public bool DefeatOnArmyWipe { get; init; }
     }
     private sealed class AccessRequirementDocument

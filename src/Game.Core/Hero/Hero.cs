@@ -17,7 +17,7 @@ public sealed class Hero
 
     public string Id { get; }
     public string Name { get; }
-    public string? FactionId { get; }
+    public string? FactionId { get; private set; }
     public int Gold { get; private set; }
     public int Reputation { get; private set; }
     public int Level { get; private set; } = 1;
@@ -83,9 +83,10 @@ public sealed class Hero
     }
 
     internal bool TryRestoreCampaignState(int gold, int reputation, int experience, int level, int skillPoints,
-        IReadOnlyList<SavedTroopStack> army)
+        IReadOnlyList<SavedTroopStack> army, string? factionId = null)
     {
         if (gold < 0 || reputation is < -3 or > 3 || experience < 0 || level < 1 || skillPoints < 0 ||
+            factionId is not null && string.IsNullOrWhiteSpace(factionId) ||
             (long)experience >= (long)level * 100 || army is null || army.Count > Army.MaximumStacks ||
             army.Any(stack => stack is null || string.IsNullOrWhiteSpace(stack.UnitId) || stack.Count <= 0) ||
             army.Select(stack => stack.UnitId).Distinct(StringComparer.Ordinal).Count() != army.Count)
@@ -98,6 +99,22 @@ public sealed class Hero
         _experience = experience;
         Level = level;
         SkillPoints = skillPoints;
+        if (factionId is not null) FactionId = factionId;
+        return true;
+    }
+
+    internal bool CanChangeFactionAndArmy(string factionId, IReadOnlyList<Game.Core.Campaigns.EncounterTroop> army) =>
+        !string.IsNullOrWhiteSpace(factionId) && army is { Count: > 0 and <= Army.MaximumStacks } &&
+        army.All(troop => troop is not null && !string.IsNullOrWhiteSpace(troop.UnitTypeId) && troop.Count > 0) &&
+        army.Select(troop => troop.UnitTypeId).Distinct(StringComparer.Ordinal).Count() == army.Count;
+
+    internal bool TryChangeFactionAndArmy(string factionId,
+        IReadOnlyList<Game.Core.Campaigns.EncounterTroop> army)
+    {
+        if (!CanChangeFactionAndArmy(factionId, army) || !Army.TryReplace(army.Select(troop =>
+                new TroopStack(troop.UnitTypeId, troop.Count))))
+            return false;
+        FactionId = factionId;
         return true;
     }
 
@@ -133,15 +150,13 @@ public sealed class Hero
 
     internal bool TryChangeGold(int amount)
     {
-        var newGold = (long)Gold + amount;
-        if (newGold < 0 || newGold > int.MaxValue)
-        {
-            return false;
-        }
-
-        Gold = (int)newGold;
+        if (!CanChangeGold(amount)) return false;
+        Gold = (int)((long)Gold + amount);
         return true;
     }
+
+    internal bool CanChangeGold(int amount) =>
+        (long)Gold + amount is >= 0 and <= int.MaxValue;
 
     private int CalculateStat(int baseValue, Func<StatBonus, int> selectBonus)
     {

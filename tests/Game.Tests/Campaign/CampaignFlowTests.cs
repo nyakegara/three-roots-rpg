@@ -1,8 +1,11 @@
 using Game.Core.Campaigns;
+using Game.Core.Characters;
 using Game.Core.Combat;
 using Game.Core.Content;
+using Game.Core.Economy;
 using Game.Core.Persistence;
 using Game.MonoGame;
+using HeroModel = Game.Core.Characters.Hero;
 using Xunit;
 
 namespace Game.Tests.Campaigns;
@@ -144,6 +147,93 @@ public sealed class CampaignFlowTests
     }
 
     [Fact]
+    public void FactionTransitionSave_RoundTripsNewArmyAndRejectsTamperedOrEmptyArmyAtomically()
+    {
+        var (definition, units) = Load();
+        var position = definition.Map.StartPosition!.Value;
+        var source = CreateTransitionCampaign(startingHumanArmy: true);
+        Assert.True(source.ApplyChoice("archive", "raise-dead").Success);
+        Assert.False(source.CanAccessRecruitmentSite("human-mixed"));
+        Assert.False(source.CanAccessRecruitmentSite("undead-mixed"));
+        Assert.True(source.CanAccessRecruitmentSite("undead-pure"));
+        var save = source.CreateSave("human-fixture", definition.Map.Id, position);
+
+        var restored = CreateTransitionCampaign(startingHumanArmy: true);
+        Assert.True(restored.TryRestoreSave(save, "human-fixture", "human", definition.Map, units, out var error), error);
+        Assert.Equal("undead", restored.Hero.FactionId);
+        Assert.Equal(new[] { ("undead.utburd", 3) },
+            restored.Hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)));
+
+        var tampered = save with { Army = [new SavedTroopStack("human.militia", 2)] };
+        var rejected = CreateTransitionCampaign(startingHumanArmy: true);
+        var originalArmy = rejected.Hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)).ToArray();
+        Assert.False(rejected.TryRestoreSave(tampered, "human-fixture", "human", definition.Map, units, out _));
+        Assert.Equal("human", rejected.Hero.FactionId);
+        Assert.Equal(originalArmy, rejected.Hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)));
+        Assert.Empty(rejected.CompletedQuestIds);
+
+        var empty = save with { Army = [] };
+        var emptyRejected = CreateTransitionCampaign(startingHumanArmy: true);
+        Assert.False(emptyRejected.TryRestoreSave(empty, "human-fixture", "human", definition.Map, units, out _));
+        Assert.Equal("human", emptyRejected.Hero.FactionId);
+        Assert.Equal(originalArmy, emptyRejected.Hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)));
+    }
+
+    [Fact]
+    public void EmptyStartingArmySave_RemainsValidBeforeOptionalFactionTransition()
+    {
+        var (definition, units) = Load();
+        var source = CreateTransitionCampaign(startingHumanArmy: false);
+        var save = source.CreateSave("human-fixture", definition.Map.Id, definition.Map.StartPosition!.Value);
+
+        var restored = CreateTransitionCampaign(startingHumanArmy: false);
+
+        Assert.True(restored.TryRestoreSave(save, "human-fixture", "human", definition.Map, units, out var error), error);
+        Assert.Empty(restored.Hero.Army.Stacks);
+        Assert.False(restored.IsDefeated);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CampaignSave_RejectsEventsThatRequireACompletedFinale(bool eventIsQuest)
+    {
+        var (definition, units) = Load();
+        var laterQuest = new Quest("after-finale", "После финала", [
+            new QuestChoice("continue", "Продолжить", 0, 0)
+        ]);
+        var encounters = new List<CampaignEncounter>
+        {
+            new("finale", "finale-point", "Финал", 1, [new("undead.utburd", 1)], 0, 0, "undead")
+        };
+        var encounterRequirements = new Dictionary<string, CampaignAccessRequirement>();
+        var questRequirements = new Dictionary<string, CampaignAccessRequirement>();
+        if (eventIsQuest)
+            questRequirements[laterQuest.Id] = new(["finale"]);
+        else
+        {
+            encounters.Add(new CampaignEncounter("after-finale-battle", "after-finale-point", "После финала", 2,
+                [new("human.militia", 1)], 0, 0, "human"));
+            encounterRequirements["after-finale-battle"] = new(["finale"]);
+        }
+        var campaign = CreateHistoryCampaign(laterQuest, encounters, encounterRequirements, questRequirements);
+        var save = campaign.CreateSave("history-fixture", definition.Map.Id,
+            definition.Map.StartPosition!.Value) with
+        {
+            CompletedEncounterIds = eventIsQuest ? ["finale"] : ["finale", "after-finale-battle"],
+            CompletedBattleCount = eventIsQuest ? 1 : 2,
+            CompletedQuestIds = eventIsQuest ? [laterQuest.Id] : [],
+            SelectedChoices = eventIsQuest ? [new SavedQuestChoice(laterQuest.Id, "continue")] : []
+        };
+        var restored = CreateHistoryCampaign(laterQuest, encounters, encounterRequirements, questRequirements);
+
+        Assert.False(restored.TryRestoreSave(save, "history-fixture", "human", definition.Map, units, out var error));
+        Assert.Contains("progression", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(restored.CompletedEncounterIds);
+        Assert.Empty(restored.CompletedQuestIds);
+    }
+
+    [Fact]
     public void SporeArtifactUsesTheMushroomRouteUnlock()
     {
         var (definition, _) = Load();
@@ -161,4 +251,30 @@ public sealed class CampaignFlowTests
         var units = UnitCatalog.Load(Path.Combine(root, "units", "units.json")).Catalog!;
         return (new CampaignLoader(units).Load(Path.Combine(root, "campaigns", "flora-01.json")).Definition!, units);
     }
+
+    private static Campaign CreateTransitionCampaign(bool startingHumanArmy)
+    {
+        var hero = new HeroModel("edric", "Эдрик", startingGold: 100, factionId: "human");
+        if (startingHumanArmy)
+            Assert.True(new EconomyRules().TryRecruit(hero,
+                new RecruitmentSite("fixture", [new RecruitmentOffer("human.militia", 1, 4)], "human"),
+                "human.militia", 4).Success);
+        return new Campaign(hero, [new Quest("archive", "Архив", [
+            new QuestChoice("raise-dead", "Поднять погибших", 0, -1, "undead",
+                [new EncounterTroop("undead.utburd", 3)])
+        ])], [
+            new RecruitmentSite("human-mixed", [new RecruitmentOffer("human.militia", 1, 4),
+                new RecruitmentOffer("undead.utburd", 1, 4)], "human", allowForeignUnits: true),
+            new RecruitmentSite("undead-mixed", [new RecruitmentOffer("undead.utburd", 1, 4),
+                new RecruitmentOffer("human.militia", 1, 4)], "undead", allowForeignUnits: true),
+            new RecruitmentSite("undead-pure", [new RecruitmentOffer("undead.utburd", 1, 4)], "undead")
+        ], progression: new CampaignProgressionRules(defeatOnArmyWipe: true));
+    }
+
+    private static Campaign CreateHistoryCampaign(Quest quest, IReadOnlyList<CampaignEncounter> encounters,
+        IReadOnlyDictionary<string, CampaignAccessRequirement> encounterRequirements,
+        IReadOnlyDictionary<string, CampaignAccessRequirement> questRequirements) => new(
+        new HeroModel("edric", "Эдрик", factionId: "human"), [quest], encounters: encounters,
+        progression: new CampaignProgressionRules(encounterRequirements: encounterRequirements,
+            questRequirements: questRequirements, victoryEncounterId: "finale"));
 }
