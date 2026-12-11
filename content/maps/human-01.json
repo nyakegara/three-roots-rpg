@@ -403,6 +403,22 @@
   ],
   "pointsOfInterest": [
     {
+      "id": "human-order-recruitment",
+      "type": "recruitment",
+      "name": "Походная застава Ордена",
+      "q": 5,
+      "r": 1,
+      "recruitmentSiteId": "human-order-recruitment"
+    },
+    {
+      "id": "undead-nachzehrer-recruitment",
+      "type": "recruitment",
+      "name": "Погребальный двор",
+      "q": 2,
+      "r": 6,
+      "recruitmentSiteId": "undead-nachzehrer-recruitment"
+    },
+    {
       "id": "citadel-recruitment",
       "type": "recruitment",
       "name": "Гарнизон цитадели",
@@ -3042,6 +3058,14 @@
       }
     ],
     "points": {
+      "human-order-recruitment": {
+        "x": 1175,
+        "y": 265
+      },
+      "undead-nachzehrer-recruitment": {
+        "x": 714,
+        "y": 690
+      },
       "citadel-recruitment": {
         "x": 1365,
         "y": 430
@@ -3055,8 +3079,8 @@
         "y": 266
       },
       "bell-house": {
-        "x": 506,
-        "y": 353
+        "x": 1088,
+        "y": 272
       },
       "refugee-roll": {
         "x": 720,

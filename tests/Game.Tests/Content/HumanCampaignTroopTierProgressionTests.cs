@@ -12,6 +12,47 @@ public sealed class HumanCampaignTroopTierProgressionTests
     private static readonly string[] FinalEncounterIds = ["citadel-archive", "western-necropolis"];
 
     [Fact]
+    public void TierTwoRecruitsArriveAfterTheNorthernBattleAndBeforeTheDamBattle()
+    {
+        var (definition, _) = LoadHumanCampaign();
+        var navigation = definition.Map.Navigation!;
+        var human = definition.CreateGameState();
+        Assert.Contains(definition.StartingArmy, stack => stack.UnitTypeId == "human.banner-knight" && stack.Count == 2);
+        Assert.Equal(new[] { "human.militia", "human.longbow" },
+            definition.RecruitmentSites.Single(site => site.Id == "citadel-recruitment").Offers.Select(offer => offer.UnitId));
+        Assert.False(human.CanAccessRecruitmentSite("human-order-recruitment"));
+        Assert.True(human.ApplyChoice("citadel-briefing", "begin").Success);
+        Assert.True(human.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
+        Assert.True(human.CanAccessRecruitmentSite("human-order-recruitment"));
+        Assert.Equal(new[] { "human.banner-knight", "human.order-hunter" },
+            definition.RecruitmentSites.Single(site => site.Id == "human-order-recruitment").Offers.Select(offer => offer.UnitId));
+        AssertRoutePointReachable(human, navigation, "silent-ford", "human-order-recruitment");
+
+        var undead = definition.CreateGameState();
+        StartBranch(undead, "raise-watch");
+        Assert.False(undead.CanAccessRecruitmentSite("human-order-recruitment"));
+        Assert.True(undead.CanAccessRecruitmentSite("undead-nachzehrer-recruitment"));
+        Assert.Single(definition.RecruitmentSites.Single(site => site.Id == "undead-nachzehrer-recruitment")
+            .Offers, offer => offer.UnitId == "undead.nachzehrer");
+        AssertRoutePointReachable(undead, navigation, "old-customs", "undead-nachzehrer-recruitment");
+        Assert.True(undead.ApplyChoice("dam-approach", "mark-crossing").Success);
+        Assert.True(undead.CanAccessEncounter("dam-guard"));
+        AssertRoutePointReachable(undead, navigation, "undead-nachzehrer-recruitment", "dam-guard");
+    }
+
+    [Fact]
+    public void NorthernBattleHasTwentyTwoEnemiesInFiveStacksAndOnlyTierOneSafetyReinforcements()
+    {
+        var (definition, _) = LoadHumanCampaign();
+        var encounter = definition.Encounters.Single(encounter => encounter.Id == "silent-ford");
+        Assert.Equal(new[] { ("undead.utburd", 6), ("undead.utburd", 5), ("undead.utburd", 5),
+            ("undead.silat", 3), ("undead.silat", 3) },
+            encounter.EnemyArmy.Select(stack => (stack.UnitTypeId, stack.Count)));
+        Assert.All(encounter.SafetyArmy, stack =>
+            Assert.Contains(stack.UnitTypeId, new[] { "human.militia", "human.longbow" }));
+    }
+
+    [Fact]
     public void HumanChapterUsesTierThreeEnemiesOnlyInTheTwoRouteFinales()
     {
         var (definition, _) = LoadHumanCampaign();

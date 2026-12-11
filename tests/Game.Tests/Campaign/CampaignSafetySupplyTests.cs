@@ -12,6 +12,23 @@ namespace Game.Tests.Campaigns;
 
 public sealed class CampaignSafetySupplyTests
 {
+    [Fact]
+    public void StartingEscortWinsTheFiveStackNorthernBattleWithoutFreeReinforcements()
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var campaign = definition.CreateGameState();
+        Apply(campaign, "citadel-briefing", "begin");
+        var point = definition.Map.PointsOfInterest.Single(point => point.Id == "silent-ford");
+        var before = campaign.Hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)).ToArray();
+
+        var start = campaign.TryStartEncounter(point, point.Coordinate, units);
+
+        Assert.True(start.Success, start.Message);
+        Assert.Equal(before, campaign.Hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)));
+        SimulateBattle(start.Session!.Battle);
+        Assert.Equal(BattleSide.Player, start.Session.Battle.Winner);
+    }
+
     public static IEnumerable<object[]> MandatoryBattleScenarios()
     {
         string[] humanUnits = ["human.militia", "human.longbow", "human.banner-knight", "human.order-hunter",
@@ -100,7 +117,7 @@ public sealed class CampaignSafetySupplyTests
         {
             "silent-ford" => new[]
             {
-                ("human.militia", 7), ("human.longbow", 1), ("human.banner-knight", 1)
+                ("human.militia", 20), ("human.longbow", 10)
             },
             "western-necropolis" => new[]
             {
@@ -285,7 +302,6 @@ public sealed class CampaignSafetySupplyTests
                 BattleActionType.Move => battle.Move(active.Id, action.Destination!.Value),
                 BattleActionType.Attack => battle.Attack(active.Id, action.TargetId!),
                 BattleActionType.Heal => battle.TryHeal(active.Id, action.TargetId!),
-                BattleActionType.SetAttackMode => battle.TrySetAttackMode(active.Id, action.Mode!.Value),
                 _ => EndActivation()
             };
             Assert.True(applied, $"AI action {action.Type} was rejected for {active.Id}.");

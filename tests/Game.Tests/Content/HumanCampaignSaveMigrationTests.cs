@@ -13,6 +13,117 @@ public sealed class HumanCampaignSaveMigrationTests
 {
     private static readonly HashSet<string> NewTierThreeSites =
         ["western-inquisitor-recruitment", "dam-asura-recruitment"];
+    private static readonly HashSet<string> NewTierTwoSites =
+        ["human-order-recruitment", "undead-nachzehrer-recruitment"];
+
+    [Theory]
+    [InlineData(0, 0, 2)]
+    [InlineData(0, 1, 0)]
+    [InlineData(0, 3, 3)]
+    [InlineData(1, 0, 1)]
+    [InlineData(1, 2, 2)]
+    [InlineData(1, 3, 0)]
+    public void MovingKnightOfferPreservesLegacyStockTimerAndAlreadyRecruitedKnights(
+        int contentVersion, int remainingKnights, int battlesUntilRestock)
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var campaign = definition.CreateGameState();
+        var save = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
+        SavedTroopStack[] legacyArmy = [new("human.militia", 7), new("human.longbow", 4), new("human.banner-knight", 5)];
+        var legacyStocks = save.RecruitmentStocks.Where(stock => !NewTierTwoSites.Contains(stock.SiteId) &&
+                (contentVersion > 0 || !NewTierThreeSites.Contains(stock.SiteId)))
+            .Select(stock => stock.SiteId == "citadel-recruitment"
+                ? stock with { BattlesUntilRestock = battlesUntilRestock }
+                : stock)
+            .Append(new SavedRecruitmentStock("citadel-recruitment", "human.banner-knight", remainingKnights,
+                battlesUntilRestock)).ToArray();
+        var legacy = save with { CampaignContentVersion = contentVersion, Army = legacyArmy, RecruitmentStocks = legacyStocks };
+        var restored = definition.CreateGameState();
+
+        Assert.True(restored.TryRestoreSave(legacy, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out var error), error);
+
+        var migrated = restored.CreateSave(definition.Id, definition.Map.Id, legacy.HeroPosition);
+        Assert.Equal(2, migrated.CampaignContentVersion);
+        Assert.Equal(legacyArmy, migrated.Army);
+        Assert.DoesNotContain(migrated.RecruitmentStocks, stock => stock.SiteId == "citadel-recruitment" &&
+            stock.UnitId == "human.banner-knight");
+        Assert.Equal(new SavedRecruitmentStock("human-order-recruitment", "human.banner-knight", remainingKnights,
+            battlesUntilRestock), Assert.Single(migrated.RecruitmentStocks, stock =>
+            stock.SiteId == "human-order-recruitment" && stock.UnitId == "human.banner-knight"));
+        Assert.Equal(battlesUntilRestock, Assert.Single(migrated.RecruitmentStocks, stock =>
+            stock.SiteId == "human-order-recruitment" && stock.UnitId == "human.order-hunter").BattlesUntilRestock);
+        Assert.Equal(2, Assert.Single(migrated.RecruitmentStocks, stock =>
+            stock.SiteId == "undead-nachzehrer-recruitment" && stock.UnitId == "undead.nachzehrer").RemainingStock);
+        Assert.True(definition.CreateGameState().TryRestoreSave(migrated, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out error), error);
+    }
+
+    [Fact]
+    public void MissingLegacyBattleClockDoesNotResetTheExistingMovedKnightCountdown()
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var legacy = CreateLegacySave(definition.CreateGameState(), definition, removeExistingStock: false);
+        legacy = legacy with
+        {
+            CompletedBattleCount = null,
+            RecruitmentStocks = legacy.RecruitmentStocks.Select(stock => stock.SiteId == "citadel-recruitment"
+                ? stock with { RemainingStock = stock.UnitId == "human.banner-knight" ? 1 : stock.RemainingStock,
+                    BattlesUntilRestock = 2 }
+                : stock).ToArray()
+        };
+        var restored = definition.CreateGameState();
+
+        Assert.True(restored.TryRestoreSave(legacy, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out var error), error);
+
+        Assert.Equal(2, restored.RecruitmentSites.Single(site => site.Id == "human-order-recruitment").BattlesUntilRestock);
+        Assert.Equal(1, restored.RecruitmentSites.Single(site => site.Id == "human-order-recruitment")
+            .GetOffer("human.banner-knight")!.RemainingStock);
+    }
+
+    [Fact]
+    public void CurrentVersionCannotRestoreTheRemovedCitadelKnightOffer()
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var campaign = definition.CreateGameState();
+        var save = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
+        save = save with { RecruitmentStocks = save.RecruitmentStocks.Append(
+            new SavedRecruitmentStock("citadel-recruitment", "human.banner-knight", 3)).ToArray() };
+
+        Assert.False(definition.CreateGameState().TryRestoreSave(save, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out _));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("duplicate")]
+    [InlineData("excess")]
+    [InlineData("partial-new-site")]
+    public void InvalidLegacyKnightRelocationIsRejectedWithoutCampaignMutation(string invalidKind)
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var campaign = definition.CreateGameState();
+        var legacy = CreateLegacySave(campaign, definition, removeExistingStock: false);
+        var stocks = legacy.RecruitmentStocks.ToList();
+        var index = stocks.FindIndex(stock => stock.SiteId == "citadel-recruitment" && stock.UnitId == "human.banner-knight");
+        switch (invalidKind)
+        {
+            case "missing": stocks.RemoveAt(index); break;
+            case "duplicate": stocks.Add(stocks[index]); break;
+            case "excess": stocks[index] = stocks[index] with { RemainingStock = 4 }; break;
+            default: stocks.Add(new SavedRecruitmentStock("human-order-recruitment", "human.order-hunter", 1)); break;
+        }
+        var before = campaign.CreateSave(definition.Id, definition.Map.Id, legacy.HeroPosition);
+
+        Assert.False(campaign.TryRestoreSave(legacy with { Gold = 777, RecruitmentStocks = stocks },
+            definition.Id, definition.PlayerFactionId, definition.Map, units, out _));
+
+        var after = campaign.CreateSave(definition.Id, definition.Map.Id, legacy.HeroPosition);
+        Assert.Equal(before.Gold, after.Gold);
+        Assert.Equal(before.Army, after.Army);
+        Assert.Equal(before.RecruitmentStocks, after.RecruitmentStocks);
+    }
 
     [Theory]
     [InlineData("start")]
@@ -106,12 +217,14 @@ public sealed class HumanCampaignSaveMigrationTests
         CampaignDefinition definition, bool removeExistingStock)
     {
         var save = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
-        var oldStocks = save.RecruitmentStocks.Where(stock => !NewTierThreeSites.Contains(stock.SiteId))
+        var oldStocks = save.RecruitmentStocks.Where(stock => !NewTierThreeSites.Contains(stock.SiteId) &&
+                !NewTierTwoSites.Contains(stock.SiteId))
             .Select(stock => stock.SiteId == "citadel-recruitment" && stock.UnitId == "human.militia"
                 ? stock with { RemainingStock = 4 }
                 : stock)
             .Where(stock => !removeExistingStock || stock.SiteId != "citadel-recruitment" ||
                             stock.UnitId != "human.militia")
+            .Append(new SavedRecruitmentStock("citadel-recruitment", "human.banner-knight", 3))
             .ToArray();
         var node = JsonSerializer.SerializeToNode(save)!.AsObject();
         node[nameof(CampaignSave.CompletedBattleCount)] = save.CompletedEncounterIds.Count;

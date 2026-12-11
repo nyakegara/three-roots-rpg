@@ -1,6 +1,6 @@
 {
   "id": "human-01",
-  "contentVersion": 1,
+  "contentVersion": 2,
   "name": "Граница рассвета",
   "description": "Капитан Эдрик ведёт отряд через затопленную долину. Ему предстоит остановить нападения и выяснить, кто приказал закрыть затвор.",
   "playerFactionId": "human",
@@ -19,8 +19,17 @@
       "factionId": "human",
       "offers": [
         { "unitId": "human.militia", "startingStock": 10 },
-        { "unitId": "human.longbow", "startingStock": 7 },
-        { "unitId": "human.banner-knight", "startingStock": 3 }
+        { "unitId": "human.longbow", "startingStock": 7 }
+      ]
+    },
+    {
+      "id": "human-order-recruitment",
+      "pointOfInterestId": "human-order-recruitment",
+      "factionId": "human",
+      "introducedInContentVersion": 2,
+      "offers": [
+        { "unitId": "human.banner-knight", "startingStock": 3 },
+        { "unitId": "human.order-hunter", "startingStock": 3 }
       ]
     },
     {
@@ -41,6 +50,15 @@
         { "unitId": "undead.utburd", "startingStock": 6 },
         { "unitId": "undead.silat", "startingStock": 5 },
         { "unitId": "undead.vetala", "startingStock": 3 }
+      ]
+    },
+    {
+      "id": "undead-nachzehrer-recruitment",
+      "pointOfInterestId": "undead-nachzehrer-recruitment",
+      "factionId": "undead",
+      "introducedInContentVersion": 2,
+      "offers": [
+        { "unitId": "undead.nachzehrer", "startingStock": 2 }
       ]
     },
     {
@@ -79,11 +97,11 @@
       "id": "bell-house",
       "title": "Дом колокола",
       "pointOfInterestId": "bell-house",
-      "narrative": "Смотрительница: Детей подняли на чердак. Вода пришла после закрытия затвора, но звонить уже было некому. Ночью мёртвые напали на лодку и утащили кормчего. Она не вернулась. Эдрик: Проверю таможенную опись. Там должны быть имена команды.",
+      "narrative": "Дом колокола стал убежищем для жителей верхних дворов. Смотрительница: Детей подняли на чердак. Вода дошла до дверей после закрытия затвора. Эдрик: Почему не ударили в колокол? Смотрительница: Когда вода поднялась, улицы уже отрезало. Звонаря отправили к переправе, лодка не вернулась. Ночью мёртвые напали на неё и увели кормчего. Эдрик: А семьи? Смотрительница: В старой таможне список вывоза. Наших дворов там нет. Эдрик: Запишу ваши показания и сверю список.",
       "choices": [
         {
           "id": "take-testimony",
-          "description": "Записать показания и идти к таможне.",
+          "description": "Записать показания смотрительницы. В старой таможне проверить приказ о затворе и список вывоза.",
           "reputationChange": 1
         }
       ]
@@ -92,16 +110,16 @@
       "id": "old-customs",
       "title": "Приказ о затворе",
       "pointOfInterestId": "old-customs",
-      "narrative": "Эдрик: Затвор закрыли ради нижних посёлков? Смотрительница: Так записано. Верхние дворы не попали в список вывоза. Морвен: В цитадели осталась вторая опись. Идём, пока её не сожгли. Эдрик: С кем идти? С живыми остановлю нападения и выведу людей. С тобой узнаю, кого вычеркнули.",
+      "narrative": "В старой таможне лежит приказ о затворе и список вывоза. Смотрительница: Нижним посёлкам отвели лодки. Верхних дворов в списке нет. Эдрик: Значит, закрыли затвор, чтобы спасти низину, и бросили вас. Смотрительница: Я хочу знать, кто решил, что нас можно не считать. В дверях появляется Морвен, собирательница забытых имён. Морвен: Я пришла за второй описью. В цитадели записаны погибшие у затвора. Эдрик: Мёртвые нападали на лодки. Морвен: Да. Я не прошу тебя считать их невиновными. Но могу поднять павших пограничников. Эдрик: Тогда мой отряд уйдёт с беженцами? Морвен: Да. Гарнизон закроет мосты. К архиву пойдём через плотину. Эдрик: А если я останусь с людьми? Смотрительница: Поможешь остановить нападения и вывести жителей. Эдрик: Решение за мной. И отвечать за него тоже мне.",
       "choices": [
         {
           "id": "stand-with-living",
-          "description": "Оставить живой отряд при себе. Идти к некрополю, остановить нападения и вывести жителей.",
+          "description": "Сохранить человеческий отряд. Идти к западному некрополю, остановить нападения и вывести жителей. +1 репутация.",
           "reputationChange": 1
         },
         {
           "id": "raise-watch",
-          "description": "Живой отряд уйдёт с беженцами. Гарнизон закроет оба северных моста. Поднять 8 утбурдов, 7 силатов и 4 ветал. Открыть две точки найма нежити и путь через плотину. Сохранение закрепит этот выбор.",
+          "description": "Принять помощь Морвен и идти за второй описью через плотину. Живой отряд уйдёт сопровождать беженцев. Гарнизон закроет оба северных моста. Вместо прежнего войска: 8 утбурдов, 7 силатов и 4 веталы. Откроются две точки найма нежити. −2 репутации. Сохранение закрепит выбор.",
           "reputationChange": -2,
           "factionId": "undead",
           "replacementArmy": [
@@ -116,7 +134,7 @@
       "id": "dam-approach",
       "title": "Дорога к затвору",
       "pointOfInterestId": "dam-approach",
-      "narrative": "Морвен: У восточного пролома стоит стража. Журнал смены пуст, зато в цитадели осталась вторая опись. Эдрик: Нас пропустят? Морвен: Нет. Отметь нижнюю тропу и не трогай камни у затвора. Сначала пройдём пост, потом сверим список.",
+      "narrative": "Морвен: У восточного пролома стоит стража. Дальше — дорога к архиву цитадели. Эдрик: Нас пропустят? Морвен: Нет. Отметь нижнюю тропу и не трогай камни у затвора. Эдрик: Сначала пройдём пост. Потом заберём вторую опись и сверим имена.",
       "choices": [
         {
           "id": "mark-crossing",
@@ -190,13 +208,15 @@
       "name": "Нежить у северной переправы",
       "seed": 50311,
       "enemyArmy": [
-        { "unitId": "undead.utburd", "count": 8 },
+        { "unitId": "undead.utburd", "count": 6 },
+        { "unitId": "undead.utburd", "count": 5 },
+        { "unitId": "undead.utburd", "count": 5 },
+        { "unitId": "undead.silat", "count": 3 },
         { "unitId": "undead.silat", "count": 3 }
       ],
       "safetyArmy": [
-        { "unitId": "human.militia", "count": 7 },
-        { "unitId": "human.longbow", "count": 1 },
-        { "unitId": "human.banner-knight", "count": 1 }
+        { "unitId": "human.militia", "count": 20 },
+        { "unitId": "human.longbow", "count": 10 }
       ],
       "goldReward": 65,
       "experienceReward": 85
@@ -330,6 +350,9 @@
       }
     },
     "recruitmentSites": {
+      "human-order-recruitment": {
+        "requiredEncounterIds": ["silent-ford"]
+      },
       "west-bank-recruitment": {
         "questId": "old-customs",
         "choiceId": "raise-watch"
@@ -342,6 +365,10 @@
         "questId": "old-customs",
         "choiceId": "raise-watch",
         "requiredEncounterIds": ["dam-guard"]
+      },
+      "undead-nachzehrer-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
       },
       "western-inquisitor-recruitment": {
         "questId": "old-customs",
