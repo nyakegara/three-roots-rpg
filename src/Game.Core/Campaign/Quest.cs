@@ -11,10 +11,11 @@ public sealed class Quest
     public string Title { get; }
     public string? PointOfInterestId { get; }
     public string Narrative { get; }
+    public bool IsOptional { get; }
     public IReadOnlyList<QuestChoice> Choices => _choiceView;
 
     public Quest(string id, string title, IEnumerable<QuestChoice> choices, string? pointOfInterestId = null,
-        string? narrative = null)
+        string? narrative = null, bool isOptional = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -23,6 +24,7 @@ public sealed class Quest
         Title = title;
         PointOfInterestId = string.IsNullOrWhiteSpace(pointOfInterestId) ? null : pointOfInterestId;
         Narrative = narrative?.Trim() ?? string.Empty;
+        IsOptional = isOptional;
         _choices = new Dictionary<string, QuestChoice>(StringComparer.Ordinal);
         foreach (var choice in choices)
         {

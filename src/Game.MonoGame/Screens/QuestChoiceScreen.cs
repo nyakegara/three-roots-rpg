@@ -97,7 +97,8 @@ internal sealed class QuestChoiceScreen
         _canvas.Rect(PanelX + 10, PanelY + 10, PanelWidth - 20, _panelHeight - 20, Parchment);
         _canvas.Frame(PanelX + 10, PanelY + 10, PanelWidth - 20, _panelHeight - 20,
             new Color(85, 61, 33), 2);
-        _font.Draw(_quest.Title, PanelX + 42, PanelY + 28, Ink, 3);
+        var title = _quest.IsOptional ? $"ПОБОЧНОЕ: {_quest.Title}" : _quest.Title;
+        _font.Draw(title, PanelX + 42, PanelY + 28, Ink, 3);
         _canvas.Rect(PanelX + 38, PanelY + 61, PanelWidth - 76, 3, Bronze);
         DrawWrapped(_quest.Narrative, PanelX + 44, _narrativeY, NarrativeColumns, 3, Ink, 3);
 

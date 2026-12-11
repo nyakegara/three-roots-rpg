@@ -432,11 +432,25 @@
       "r": 2
     },
     {
+      "id": "refugee-roll",
+      "type": "quest",
+      "name": "Список эвакуации",
+      "q": 3,
+      "r": 3
+    },
+    {
       "id": "old-customs",
       "type": "quest",
       "name": "Старая таможня",
       "q": 4,
       "r": 5
+    },
+    {
+      "id": "boat-manifest",
+      "type": "quest",
+      "name": "Манифест лодки",
+      "q": 4,
+      "r": 4
     },
     {
       "id": "supply-cache",
@@ -457,6 +471,13 @@
       "type": "quest",
       "name": "Подход к плотине",
       "q": 5,
+      "r": 6
+    },
+    {
+      "id": "sluice-register",
+      "type": "quest",
+      "name": "Каменные отметки",
+      "q": 4,
       "r": 6
     },
     {
@@ -3021,9 +3042,17 @@
         "x": 506,
         "y": 353
       },
+      "refugee-roll": {
+        "x": 720,
+        "y": 390
+      },
       "old-customs": {
         "x": 650,
         "y": 535
+      },
+      "boat-manifest": {
+        "x": 740,
+        "y": 510
       },
       "supply-cache": {
         "x": 840,
@@ -3036,6 +3065,10 @@
       "dam-approach": {
         "x": 716,
         "y": 626
+      },
+      "sluice-register": {
+        "x": 760,
+        "y": 620
       },
       "dam-guard": {
         "x": 850,

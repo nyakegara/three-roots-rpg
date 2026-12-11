@@ -112,11 +112,14 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
         canvas.Rect(634, 129, 2, 450, Bronze);
         _font.Draw("РЕШЕНИЯ", 144, 137, Ink, 2);
         _font.Draw("СРАЖЕНИЯ", 666, 137, Ink, 2);
-        for (var index = 0; index < Math.Min(5, campaign.Quests.Count); index++)
+        var questCount = Math.Min(7, campaign.Quests.Count);
+        var questSpacing = questCount > 5 ? 56 : 77;
+        for (var index = 0; index < questCount; index++)
         {
             var quest = campaign.Quests[index];
-            var y = 181 + index * 77;
-            _font.Draw(Short(quest.Title, 36), 144, y, Ink, 2);
+            var y = 181 + index * questSpacing;
+            var title = quest.IsOptional ? $"ПОБОЧНОЕ: {quest.Title}" : quest.Title;
+            _font.Draw(Short(title, 36), 144, y, Ink, 2);
             if (campaign.SelectedChoiceIds.TryGetValue(quest.Id, out var choiceId))
             {
                 var choice = quest.GetChoice(choiceId);

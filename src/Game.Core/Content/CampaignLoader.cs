@@ -621,6 +621,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public string? Title { get; init; }
         public string? PointOfInterestId { get; init; }
         public string? Narrative { get; init; }
+        public bool IsOptional { get; init; }
         public List<ChoiceDocument?>? Choices { get; init; }
     }
     private sealed class ChoiceDocument

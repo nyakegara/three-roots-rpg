@@ -160,11 +160,14 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal(4, campaigns[0].Definition!.Quests.Count);
         var human = campaigns[1].Definition!;
         var undead = campaigns[2].Definition!;
-        Assert.Equal(4, human.Quests.Count);
+        Assert.Equal(7, human.Quests.Count);
+        Assert.Equal(3, human.Quests.Count(quest => quest.Quest.IsOptional));
         Assert.Equal(3, undead.Quests.Count);
         Assert.Equal(2, human.Quests.Single(quest => quest.Quest.Id == "old-customs").Quest.Choices.Count);
-        Assert.All(human.Quests.Where(quest => quest.Quest.Id != "old-customs"),
+        Assert.All(human.Quests.Where(quest => !quest.Quest.IsOptional && quest.Quest.Id != "old-customs"),
             quest => Assert.Single(quest.Quest.Choices));
+        Assert.All(human.Quests.Where(quest => quest.Quest.IsOptional),
+            quest => Assert.Equal(2, quest.Quest.Choices.Count));
         Assert.All(undead.Quests, quest => Assert.Equal(2, quest.Quest.Choices.Count));
         Assert.Empty(campaigns[0].Definition!.Recruitment);
         Assert.Equal(3, human.RecruitmentSites.Count);
