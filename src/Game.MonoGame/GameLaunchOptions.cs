@@ -3,11 +3,12 @@ using System.Globalization;
 namespace Game.MonoGame;
 
 public enum BattleCaptureStage { Opening, Healing, Result, Arrow, Magic, ArrowImpact, MagicImpact, Melee, Range, Target, RangedTarget, HolyFire, BlockedShot, AfterAttack, SpriteTarget, Initiative, HunterAttack, HunterRest, ActionLock, Outpost, Undead }
-public enum CampaignCaptureStage { None, EmptyEncounter, ReadyEncounter, Combat, Result, Returned, AfterChoice }
+public enum CampaignCaptureStage { None, EmptyEncounter, ReadyEncounter, Combat, Result, Returned, AfterChoice, HumanSafetyPreview, HumanUndeadBattle }
 
 /// <summary>Launch settings shared by interactive previews and reproducible screenshots.</summary>
 public sealed record GameLaunchOptions
 {
+    public string CampaignId { get; init; } = "flora-01";
     public string? ScreenshotPath { get; init; }
     public bool BattlePreview { get; init; }
     public bool PlayableCombat { get; init; }
@@ -41,11 +42,20 @@ public sealed record GameLaunchOptions
         var night = false;
         var mapPixelSize = 0;
         var mapDetailStyle = "original";
+        var campaignId = "flora-01";
+        var hasCampaignId = false;
         for (var index = 0; index < args.Length; index++)
         {
             var argument = args[index];
             switch (argument)
             {
+                case "--campaign":
+                    if (hasCampaignId || ++index >= args.Length ||
+                        args[index] is not ("flora-01" or "human-01"))
+                        throw new ArgumentException("--campaign requires flora-01 or human-01 and must not be repeated.");
+                    campaignId = args[index];
+                    hasCampaignId = true;
+                    break;
                 case "--map-detail":
                     if (mapDetailStyle != "original" || ++index >= args.Length ||
                         args[index] is not ("sharpen" or "pixel"))
@@ -86,6 +96,8 @@ public sealed record GameLaunchOptions
                 case "--screenshot-human-overview":
                 case "--screenshot-human-navigation":
                 case "--screenshot-human-dam":
+                case "--screenshot-human-safety":
+                case "--screenshot-human-undead-battle":
                 case "--screenshot-navigation":
                 case "--screenshot-travel":
                 case "--screenshot-journal":
@@ -136,6 +148,19 @@ public sealed record GameLaunchOptions
         var battle = mode is "--battle" or "--screenshot-grid" or "--screenshot-grid-descent";
         if (mapPixelSize > 0 && mapDetailStyle != "original")
             throw new ArgumentException("Choose --map-pixels or --map-detail, not both.");
+        if (hasCampaignId && mode == "--human-map")
+            throw new ArgumentException("--campaign cannot be combined with the diagnostic --human-map mode.");
+        var humanCapture = mode is "--screenshot-human-map" or "--screenshot-human-overview" or
+            "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety" or
+            "--screenshot-human-undead-battle";
+        if (hasCampaignId && humanCapture && campaignId != "human-01")
+            throw new ArgumentException("Human campaign screenshots cannot be combined with --campaign flora-01.");
+        if (hasCampaignId && campaignId == "human-01" && mode is not null &&
+            mode is not ("--screenshot-map" or "--screenshot-navigation" or "--screenshot-journal" or
+                "--screenshot-human-map" or "--screenshot-human-overview" or
+                "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety" or
+                "--screenshot-human-undead-battle"))
+            throw new ArgumentException($"Launch fixture '{mode}' is not supported with --campaign human-01.");
         var combat = mode is "--screenshot-combat-outpost" or "--screenshot-combat-undead" or "--combat" or "--combat-undead" or "--screenshot-combat" or "--screenshot-combat-night"
             or "--screenshot-combat-heal" or "--screenshot-combat-result"
             or "--screenshot-combat-arrow" or "--screenshot-combat-magic"
@@ -155,6 +180,7 @@ public sealed record GameLaunchOptions
 
         return new GameLaunchOptions
         {
+            CampaignId = campaignId,
             ScreenshotPath = screenshot,
             MapPixelSize = mapPixelSize,
             MapDetailStyle = mapDetailStyle,
@@ -168,6 +194,8 @@ public sealed record GameLaunchOptions
                 "--screenshot-campaign-result" => CampaignCaptureStage.Result,
                 "--screenshot-after-encounter" => CampaignCaptureStage.Returned,
                 "--screenshot-after-choice" or "--screenshot-map-after-choice" => CampaignCaptureStage.AfterChoice,
+                "--screenshot-human-safety" => CampaignCaptureStage.HumanSafetyPreview,
+                "--screenshot-human-undead-battle" => CampaignCaptureStage.HumanUndeadBattle,
                 _ => CampaignCaptureStage.None
             },
             CombatCapture = mode switch
@@ -202,7 +230,8 @@ public sealed record GameLaunchOptions
                 or "--screenshot-human-overview" or "--screenshot-human-navigation",
             PreviewNavigation = mode is "--screenshot-navigation" or "--screenshot-human-navigation",
             PreviewHumanCampaign = mode is "--human-map" or "--screenshot-human-map" or "--screenshot-human-overview"
-                or "--screenshot-human-navigation" or "--screenshot-human-dam",
+                or "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety"
+                or "--screenshot-human-undead-battle",
             PreviewHumanDam = mode == "--screenshot-human-dam",
             PreviewFreeTravel = mode == "--screenshot-travel",
             PreviewJournalPanel = mode == "--screenshot-journal",

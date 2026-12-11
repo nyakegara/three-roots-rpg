@@ -35,9 +35,15 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
     }
 
     internal static bool IsPointVisible(WorldPointOfInterest point, bool compactMap,
-        IReadOnlyDictionary<string, string> idleActors, IReadOnlySet<string>? activeQuestPoints)
+        IReadOnlyDictionary<string, string> idleActors, IReadOnlySet<string>? activeQuestPoints,
+        IReadOnlySet<string>? activeEncounterPoints = null,
+        IReadOnlySet<string>? activeRecruitmentPoints = null)
     {
         if (point.Type.Equals("gate", StringComparison.OrdinalIgnoreCase)) return false;
+        if (point.Type.Equals("encounter", StringComparison.OrdinalIgnoreCase) &&
+            activeEncounterPoints is not null && !activeEncounterPoints.Contains(point.Id)) return false;
+        if (point.Type.Equals("recruitment", StringComparison.OrdinalIgnoreCase) &&
+            activeRecruitmentPoints is not null && !activeRecruitmentPoints.Contains(point.Id)) return false;
         if (compactMap && point.Type.Equals("encounter", StringComparison.OrdinalIgnoreCase))
             return idleActors.ContainsKey(point.Id);
         if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase) && activeQuestPoints is not null)
@@ -49,7 +55,9 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         HexCoord heroPosition, IReadOnlyList<HexCoord> route, HexCoord? hoveredTile,
         IReadOnlyDictionary<string, string> idleActors, float idleSeconds, bool drawHero = true,
         AdventureTravel? travel = null, MapPosition? hoverPosition = null, bool showNavigation = false,
-        IReadOnlySet<string>? activeQuestPoints = null)
+        IReadOnlySet<string>? activeQuestPoints = null,
+        IReadOnlySet<string>? activeEncounterPoints = null,
+        IReadOnlySet<string>? activeRecruitmentPoints = null)
     {
         _compactMap = map.Id == "flora-01";
         _heroId = map.Id switch { "human-01" => "edric", "undead-01" => "morven", _ => "flora" };
@@ -87,7 +95,8 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         foreach (var point in map.PointsOfInterest)
         {
             if (map.GetTile(point.Coordinate) is not { } tile) continue;
-            if (!IsPointVisible(point, _compactMap, idleActors, activeQuestPoints)) continue;
+            if (!IsPointVisible(point, _compactMap, idleActors, activeQuestPoints,
+                    activeEncounterPoints, activeRecruitmentPoints)) continue;
             var screen = camera.ToScreen(projection.ProjectPoint(point));
             if (idleActors.TryGetValue(point.Id, out var idleKey))
                 objects.Add((screen.Y, () => DrawIdleActor(point, idleKey, screen, idleSeconds)));

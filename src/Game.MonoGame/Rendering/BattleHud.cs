@@ -8,6 +8,14 @@ namespace Game.MonoGame.Rendering;
 internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCatalog units)
 {
     public string HeroId { get; set; } = "flora";
+    public string HeroFactionId { get; set; } = "flora";
+
+    internal static string FactionLabel(string? factionId) => factionId switch
+    {
+        "human" => "ЛЮДИ",
+        "undead" => "НЕЖИТЬ",
+        _ => "ФЛОРА"
+    };
     internal static bool CanIssueCommands(Battle battle, bool actionInProgress) =>
         !actionInProgress && !battle.IsFinished && battle.ActiveUnit is { IsAlive: true, Side: BattleSide.Player };
 
@@ -95,7 +103,7 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
         var portrait = new Rectangle(18, 612, 70, 86);
         if (!assets.TryDraw(canvas, AssetCatalog.PortraitKey(HeroId), portrait))
             FantasyArt.DrawPortrait(canvas, portrait, true);
-        _font.Draw(HeroId switch { "edric" => "ЛЮДИ", "morven" => "НЕЖИТЬ", _ => "ФЛОРА" }, 29, 706, Gold, 1);
+        _font.Draw(FactionLabel(HeroFactionId), 29, 706, Gold, 1);
     }
 
     private void DrawInitiative(Battle battle, BattleUnit? active)

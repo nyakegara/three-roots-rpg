@@ -6,6 +6,7 @@ using Game.Core.Combat.AI;
 using Game.Core.Content;
 using Game.Core.Economy;
 using Game.Core.Navigation;
+using Game.Core.Persistence;
 using Game.Core.World;
 using Game.MonoGame;
 using Game.MonoGame.Screens;
@@ -16,6 +17,92 @@ namespace Game.Tests;
 
 public sealed class CampaignScreenFlowTests
 {
+    [Fact]
+    public void MorwenBattle_UsesUndeadFactionWithEdricPortrait()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "content");
+        var units = UnitCatalog.Load(Path.Combine(root, "units", "units.json")).Catalog!;
+        var definition = new CampaignLoader(units).Load(Path.Combine(root, "campaigns", "human-01.json")).Definition!;
+        var campaign = definition.CreateGameState();
+        Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
+        Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.ApplyChoice("old-customs", "raise-watch").Success);
+        Assert.True(campaign.ApplyChoice("dam-approach", "mark-crossing").Success);
+        var point = definition.Map.PointsOfInterest.Single(candidate => candidate.Id == "dam-guard");
+        var start = campaign.TryStartEncounter(point, point.Coordinate, units);
+        Assert.True(start.Success, start.Message);
+        var session = start.Session!;
+        Assert.Equal("edric", session.HeroId);
+        Assert.All(session.Battle.Units.Where(unit => unit.Side == BattleSide.Player), unit =>
+            Assert.StartsWith("undead.", unit.UnitTypeId, StringComparison.Ordinal));
+
+        var battleScreen = new BattleScreen(
+            (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
+            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)), units, session,
+            () => campaign.ResolveEncounter(session), () => { }, default, default);
+        var hud = typeof(BattleScreen).GetField("_hud", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(battleScreen)!;
+        Assert.Equal("edric", hud.GetType().GetProperty("HeroId")!.GetValue(hud));
+        var factionProperty = hud.GetType().GetProperty("HeroFactionId");
+        Assert.NotNull(factionProperty);
+        Assert.Equal("undead", factionProperty!.GetValue(hud));
+    }
+
+    [Fact]
+    public void MorwenChoice_RefreshesCurrentTravelSurfaceAndPreservesPosition()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "content");
+        var units = UnitCatalog.Load(Path.Combine(root, "units", "units.json")).Catalog!;
+        var definition = new CampaignLoader(units).Load(Path.Combine(root, "campaigns", "human-01.json")).Definition!;
+        var screen = new ExplorationScreen(
+            (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
+            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)), definition, units);
+        var campaign = Field<Campaign>(screen, "_campaign");
+        Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
+        Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+
+        var map = Field<WorldMap>(screen, "_map");
+        var navigation = map.Navigation!;
+        var position = navigation.Points["old-customs"];
+        var surface = new AdventureSurface(navigation, campaign.IsUnlocked);
+        var travel = new AdventureTravel(surface, position);
+        SetField(screen, "_surface", surface);
+        SetField(screen, "_travel", travel);
+        var citadel = navigation.Points["citadel-archive"];
+        var northernGate = surface.IsSegmentWalkable(new(850, 539), new(960, 539));
+        var southernGate = surface.IsSegmentWalkable(new(770, 691), new(880, 694));
+        Assert.True(campaign.IsUnlocked("northern-crossing"));
+        Assert.False(campaign.IsUnlocked("southern-dam"));
+        Assert.True(northernGate);
+        Assert.False(southernGate);
+        Assert.False(travel.Select(citadel));
+        Assert.True(travel.Preview.IsReachable);
+        Assert.True(travel.Select(citadel));
+        Assert.True(travel.IsMoving);
+
+        var quest = campaign.Quests.Single(candidate => candidate.Id == "old-customs");
+        typeof(ExplorationScreen).GetMethod("ResolveQuestChoice", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(screen, [quest, "raise-watch"]);
+
+        Assert.True(campaign.IsUnlocked("southern-dam"));
+        Assert.False(campaign.IsUnlocked("northern-crossing"));
+        Assert.Equal(position, travel.Position);
+        Assert.Same(travel, Field<AdventureTravel>(screen, "_travel"));
+        Assert.False(travel.IsMoving);
+        Assert.Null(travel.Destination);
+        Assert.False(surface.IsSegmentWalkable(new(850, 539), new(960, 539)));
+        Assert.True(surface.IsSegmentWalkable(new(770, 691), new(880, 694)));
+        Assert.False(travel.Select(citadel));
+        Assert.True(travel.Preview.IsReachable);
+        Assert.All(travel.Preview.Points.Zip(travel.Preview.Points.Skip(1)), segment =>
+            Assert.True(surface.IsSegmentWalkable(segment.First, segment.Second)));
+        Assert.True(travel.Select(citadel));
+        Assert.True(travel.Advance(10000));
+        Assert.Equal(citadel, travel.Position);
+    }
+
     [Theory]
     [InlineData("help", "plants-pasture-battle")]
     [InlineData("refuse", "farmers-pasture-battle")]
@@ -94,6 +181,9 @@ public sealed class CampaignScreenFlowTests
 
     private static T Field<T>(object target, string name) =>
         (T)target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(target)!;
+
+    private static void SetField(object target, string name, object value) =>
+        target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
 
     private static void SimulateBattle(Battle battle)
     {

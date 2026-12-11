@@ -18,8 +18,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     private AssetCatalog _assets = null!;
     private IGameScreen _screen = null!;
     private RenderTarget2D _frame = null!;
-    private CampaignDefinition? _floraCampaign;
-    private UnitCatalog? _floraUnits;
+    private CampaignDefinition? _campaignDefinition;
+    private UnitCatalog? _campaignUnits;
     private CampaignProgressWriter? _progressWriter;
 
     public Game1(GameLaunchOptions options)
@@ -42,7 +42,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _canvas = new PixelCanvas(GraphicsDevice, _spriteBatch);
         _assets = new AssetCatalog(GraphicsDevice, _options.MapPixelSize, _options.MapDetailStyle,
-            _options.PreviewHumanCampaign);
+            _options.PreviewHumanCampaign || _options.CampaignId == "human-01");
         if (_options.PlayableCombat)
         {
             var units = LoadUnitCatalog();
@@ -54,13 +54,14 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         }
         else
         {
-            var (campaign, units) = LoadCampaign(_options.PreviewHumanCampaign ? "human-01" : "flora-01");
-            _floraCampaign = campaign;
-            _floraUnits = units;
+            var campaignId = _options.PreviewHumanCampaign ? "human-01" : _options.CampaignId;
+            var (campaign, units) = LoadCampaign(campaignId);
+            _campaignDefinition = campaign;
+            _campaignUnits = units;
             CampaignSave? restoreSave = null;
             string? saveWarning = null;
             var canWriteSave = true;
-            var savePath = CampaignSavePath();
+            var savePath = CampaignSavePath(campaign.Id);
             if (_options.UseCampaignSave && File.Exists(savePath))
             {
                 var load = CampaignSerializer.Load(savePath);
@@ -129,14 +130,15 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         return unitsResult.Catalog;
     }
 
-    private static string CampaignSavePath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "saves", "flora-01.json");
+    private static string CampaignSavePath(string campaignId) => CampaignSavePaths.GetCampaignSavePath(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "saves"),
+        campaignId);
 
     private static string LeaderboardPath() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "leaderboard.json");
 
     private static CampaignProgressWriter NewProgressWriter(CampaignDefinition campaign, string? runId = null) =>
-        new(CampaignSavePath(), LeaderboardPath(), campaign.Id, campaign.Map.Id, runId);
+        new(CampaignSavePath(campaign.Id), LeaderboardPath(), campaign.Id, campaign.Map.Id, runId);
 
     private static bool PreserveInvalidSave(string savePath)
     {
@@ -168,10 +170,10 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         if (_screen is ExplorationScreen exploration &&
             (exploration.IsCampaignDefeated || exploration.IsCampaignVictory) &&
             keyboard.IsKeyDown(Keys.R) && !_previousKeyboard.IsKeyDown(Keys.R) &&
-            _floraCampaign is not null && _floraUnits is not null)
+            _campaignDefinition is not null && _campaignUnits is not null)
         {
-            if (_progressWriter is not null) _progressWriter = NewProgressWriter(_floraCampaign);
-            _screen = new ExplorationScreen(_canvas, _assets, _floraCampaign, _floraUnits,
+            if (_progressWriter is not null) _progressWriter = NewProgressWriter(_campaignDefinition);
+            _screen = new ExplorationScreen(_canvas, _assets, _campaignDefinition, _campaignUnits,
                 exit: Exit, saveProgress: _progressWriter is not null ? SaveCampaignProgress : null);
         }
         if (keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape) &&

@@ -70,6 +70,7 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
         }
         var completedQuests = campaign?.CompletedQuestIds;
         var activeQuestPoints = campaign?.Quests.Where(quest => !completedQuests!.Contains(quest.Id))
+            .Where(quest => campaign!.CanAccessQuest(quest.Id))
             .Select(quest => quest.PointOfInterestId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var point in map.PointsOfInterest)
         {
@@ -122,7 +123,8 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
                 _font.Draw(Short(choice?.Description ?? "ВЫБОР СДЕЛАН", 38), 145, y + 24,
                     new Color(77, 92, 49), 2);
             }
-            else _font.Draw("ОЖИДАЕТ РЕШЕНИЯ", 145, y + 24, new Color(124, 91, 53), 2);
+            else _font.Draw(campaign.CanAccessQuest(quest.Id) ? "ОЖИДАЕТ РЕШЕНИЯ" : "УСЛОВИЯ НЕ ВЫПОЛНЕНЫ",
+                145, y + 24, campaign.CanAccessQuest(quest.Id) ? new Color(124, 91, 53) : new Color(132, 116, 88), 2);
         }
 
         for (var index = 0; index < Math.Min(10, campaign.Encounters.Count); index++)
@@ -131,8 +133,10 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
             var y = 182 + index * 40;
             var finished = campaign.CompletedEncounterIds.Contains(encounter.Id);
             var available = campaign.CanAccessEncounter(encounter.Id);
-            _font.Draw(Short(encounter.Name, 29), 666, y, Ink, 2);
-            _font.Draw(finished ? "ПОБЕДА" : available ? "ОТКРЫТО" : "ЗАКРЫТО", 1060, y + 3,
+            _font.Draw(Short(encounter.Name, 23), 666, y, Ink, 2);
+            var status = finished ? "ПОБЕДА" : available ? "ОТКРЫТО" :
+                campaign.IsEncounterBlockedByChoice(encounter.Id) ? "ДРУГАЯ ВЕТКА" : "ЗАКРЫТО";
+            _font.Draw(status, 962, y + 3,
                 finished ? new Color(76, 113, 55) : available ? new Color(158, 74, 49) :
                 new Color(132, 116, 88), 2);
             canvas.Rect(664, y + 26, 472, 1, Bronze * 0.44f);

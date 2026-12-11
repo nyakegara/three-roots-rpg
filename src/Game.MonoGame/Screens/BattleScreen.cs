@@ -213,6 +213,7 @@ internal sealed class BattleScreen : IGameScreen
         : this(canvas, assets, catalog, exit, session.IsNight)
     {
         _hud.HeroId = session.HeroId;
+        _hud.HeroFactionId = session.PlayerFactionId;
         _seed = session.Encounter.Seed;
         _campaignBattle = session;
         _returnToMap = returnToMap;
