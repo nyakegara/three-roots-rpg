@@ -31,6 +31,8 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         if (document is null) return Failed(path, "Campaign JSON must contain an object.");
 
         var errors = new List<ContentError>();
+        if (document.ContentVersion < 0)
+            errors.Add(new ContentError(path, "Campaign contentVersion must be zero or a positive integer."));
         Require(document.Id, "id", path, errors);
         Require(document.Name, "name", path, errors);
         Require(document.Description, "description", path, errors);
@@ -128,6 +130,11 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
             }
             if (!sitePointIds.Add(site.PointOfInterestId))
                 errors.Add(new ContentError(path, $"Recruitment point '{site.PointOfInterestId}' is linked by multiple sites."));
+            if (site.IntroducedInContentVersion < 0 || site.IntroducedInContentVersion > document.ContentVersion)
+            {
+                errors.Add(new ContentError(path, $"Recruitment site '{site.Id}' has an invalid introducedInContentVersion."));
+                continue;
+            }
             if (map is not null && !map.PointsOfInterest.Any(point => point.Id == site.PointOfInterestId &&
                     point.Type.Equals("recruitment", StringComparison.OrdinalIgnoreCase) &&
                     point.RecruitmentSiteId == site.Id))
@@ -174,7 +181,8 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                 offers.Add(new CampaignRecruitmentOffer(unit.Id, offer.StartingStock.Value, unit.RecruitmentCost));
             }
             if (offers.Count > 0) recruitmentSites.Add(new CampaignRecruitmentSite(site.Id,
-                site.PointOfInterestId, offers, siteFactionId, site.AllowForeignUnits));
+                site.PointOfInterestId, offers, siteFactionId, site.AllowForeignUnits,
+                site.IntroducedInContentVersion));
         }
         if (recruitment.Count == 0 && recruitmentSites.Count == 0)
             errors.Add(new ContentError(path, "Campaign must offer at least one recruitable unit."));
@@ -273,7 +281,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                         choice.ReputationChange, choice.FactionId, replacementArmy));
             }
             if (choices.Count > 0) quests.Add(new CampaignQuest(quest.PointOfInterestId,
-                new Quest(quest.Id, quest.Title, choices, quest.PointOfInterestId, quest.Narrative)));
+                new Quest(quest.Id, quest.Title, choices, quest.PointOfInterestId, quest.Narrative, quest.IsOptional)));
         }
         if (document.Quests is null || document.Quests.Count == 0)
             errors.Add(new ContentError(path, "Campaign must define at least one quest."));
@@ -421,7 +429,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         return new CampaignLoadResult(true, new CampaignDefinition(document.Id!, document.Name!, document.Description!,
             document.PlayerFactionId!, document.EnemyFactionId!, mapPath, map, document.Hero.Id!, document.Hero.Name!,
             document.Hero.StartingGold!.Value, recruitment, recruitmentSites, quests, encounters,
-            startingArmy, progression), Array.Empty<ContentError>());
+            startingArmy, progression, document.ContentVersion), Array.Empty<ContentError>());
     }
 
     private static CampaignProgressionRules BuildProgression(ProgressionDocument? definition,
@@ -578,6 +586,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
     private sealed class CampaignDocument
     {
         public string? Id { get; init; }
+        public int ContentVersion { get; init; }
         public string? Name { get; init; }
         public string? Description { get; init; }
         public string? PlayerFactionId { get; init; }
@@ -613,6 +622,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public string? PointOfInterestId { get; init; }
         public string? FactionId { get; init; }
         public bool AllowForeignUnits { get; init; }
+        public int IntroducedInContentVersion { get; init; }
         public List<RecruitmentDocument?>? Offers { get; init; }
     }
     private sealed class QuestDocument

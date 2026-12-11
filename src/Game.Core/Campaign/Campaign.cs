@@ -26,6 +26,7 @@ public sealed class Campaign
     private readonly string? _startingFactionId;
     private readonly bool _hasNonEmptyStartingArmy;
     private readonly WorldMap? _worldMap;
+    private readonly int _contentVersion;
     private CampaignBattle? _activeEncounter;
 
     public int CompletedBattleCount { get; private set; }
@@ -117,10 +118,12 @@ public sealed class Campaign
 
     public Campaign(Hero hero, IEnumerable<Quest> quests, IEnumerable<RecruitmentSite>? recruitmentSites = null,
         IEnumerable<CampaignEncounter>? encounters = null, CampaignProgressionRules? progression = null,
-        WorldMap? worldMap = null)
+        WorldMap? worldMap = null, int contentVersion = 0)
     {
         ArgumentNullException.ThrowIfNull(hero);
         ArgumentNullException.ThrowIfNull(quests);
+        if (contentVersion < 0) throw new ArgumentOutOfRangeException(nameof(contentVersion));
+        _contentVersion = contentVersion;
         Hero = hero;
         _quests = new Dictionary<string, Quest>(StringComparer.Ordinal);
         foreach (var quest in quests)
@@ -456,6 +459,7 @@ public sealed class Campaign
                 .Select(pair => new SavedQuestChoice(pair.Key, pair.Value)).ToArray(),
             Hero.Skills.Select(skill => skill.Id).ToArray(), Hero.Artifacts.Select(artifact => artifact.Id).ToArray())
         {
+            CampaignContentVersion = _contentVersion,
             RecruitmentStocks = GetRecruitmentStockSnapshot(),
             CompletedEncounterIds = _completedEncounterIds.Order(StringComparer.Ordinal).ToArray(),
             IsDefeated = IsDefeated,
@@ -472,6 +476,7 @@ public sealed class Campaign
         if (save is null || save.CompletedEncounterIds is null || save.CompletedQuestIds is null ||
             save.SelectedChoices is null || save.RecruitmentStocks is null || save.Army is null ||
             save.SkillIds is null || save.ArtifactIds is null ||
+            save.CampaignContentVersion < 0 || save.CampaignContentVersion > _contentVersion ||
             save.CampaignId != campaignId || save.HeroId != Hero.Id ||
             save.HeroName != Hero.Name || save.MapId != map.Id || save.SkillIds.Count != 0 || save.ArtifactIds.Count != 0)
             return Fail(out error, "Save belongs to another campaign or contains unsupported hero items.");
@@ -539,10 +544,41 @@ public sealed class Campaign
         var savedStocks = save.RecruitmentStocks.GroupBy(stock => (stock.SiteId, stock.UnitId))
             .ToDictionary(group => group.Key, group => group.First().RemainingStock);
         var expectedStocks = _recruitmentSites.Values.SelectMany(site => site.Offers.Select(offer =>
-            (Key: (site.Id, offer.UnitTypeId), offer.StartingStock))).ToArray();
-        if (savedStocks.Count != save.RecruitmentStocks.Count || savedStocks.Count != expectedStocks.Length ||
-            expectedStocks.Any(stock => !savedStocks.TryGetValue(stock.Key, out var count) ||
-                                        count < 0 || count > stock.StartingStock))
+            (Key: (site.Id, offer.UnitTypeId), Site: site, Offer: offer))).ToArray();
+        var expectedStockKeys = expectedStocks.Select(stock => stock.Key).ToHashSet();
+        if (savedStocks.Count != save.RecruitmentStocks.Count ||
+            savedStocks.Keys.Any(key => !expectedStockKeys.Contains(key)))
+            return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+        foreach (var stock in expectedStocks)
+            if (savedStocks.TryGetValue(stock.Key, out var remaining) &&
+                (remaining < 0 || remaining > stock.Offer.StartingStock))
+                return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+
+        var stocksForRestore = new List<SavedRecruitmentStock>(expectedStocks.Length);
+        foreach (var site in _recruitmentSites.Values)
+        {
+            var siteOffers = site.Offers.Select(offer =>
+                (Key: (site.Id, offer.UnitTypeId), Offer: offer)).ToArray();
+            if (save.CampaignContentVersion < site.IntroducedInContentVersion)
+            {
+                if (save.RecruitmentStocks.Any(stock => stock.SiteId == site.Id))
+                    return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+                stocksForRestore.AddRange(siteOffers.Select(stock =>
+                    new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId, stock.Offer.StartingStock)));
+            }
+            else
+            {
+                foreach (var stock in siteOffers)
+                {
+                    if (!save.RecruitmentStocks.Any(saved => saved.SiteId == stock.Key.Id &&
+                            saved.UnitId == stock.Key.UnitTypeId))
+                        return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+                    stocksForRestore.Add(save.RecruitmentStocks.Single(saved => saved.SiteId == stock.Key.Id &&
+                        saved.UnitId == stock.Key.UnitTypeId));
+                }
+            }
+        }
+        if (!ValidRestockTimers(stocksForRestore))
             return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
 
         if (save.IsDefeated && save.Army.Count != 0)
@@ -559,7 +595,7 @@ public sealed class Campaign
             return Fail(out error, "Saved hero resources or army are invalid.");
         if (!TryRestoreChoices(save.SelectedChoices) ||
             !TryRestoreProgress(new CampaignProgressSnapshot(save.CompletedEncounterIds, save.IsDefeated)) ||
-            !TryRestoreRecruitmentStock(save.RecruitmentStocks).Success)
+            !TryRestoreRecruitmentStock(stocksForRestore).Success)
             return Fail(out error, "Campaign progress could not be restored.");
 
         CompletedBattleCount = save.CompletedBattleCount ?? save.CompletedEncounterIds.Count;

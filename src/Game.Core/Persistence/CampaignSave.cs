@@ -23,6 +23,7 @@ public sealed record CampaignSave(
     public const int CurrentSchemaVersion = 1;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+    public int CampaignContentVersion { get; init; }
     public IReadOnlyList<SavedRecruitmentStock> RecruitmentStocks { get; init; } = [];
     public IReadOnlyList<string> CompletedEncounterIds { get; init; } = [];
     public bool IsDefeated { get; init; }

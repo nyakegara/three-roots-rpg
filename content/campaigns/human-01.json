@@ -1,5 +1,6 @@
 {
   "id": "human-01",
+  "contentVersion": 1,
   "name": "Граница рассвета",
   "description": "Капитан Эдрик ведёт отряд через затопленную долину. Ему предстоит остановить нападения и выяснить, кто приказал закрыть затвор.",
   "playerFactionId": "human",
@@ -40,6 +41,24 @@
         { "unitId": "undead.utburd", "startingStock": 6 },
         { "unitId": "undead.silat", "startingStock": 5 },
         { "unitId": "undead.vetala", "startingStock": 3 }
+      ]
+    },
+    {
+      "id": "dam-asura-recruitment",
+      "pointOfInterestId": "dam-asura-recruitment",
+      "factionId": "undead",
+      "introducedInContentVersion": 1,
+      "offers": [
+        { "unitId": "undead.asura-preta", "startingStock": 1 }
+      ]
+    },
+    {
+      "id": "western-inquisitor-recruitment",
+      "pointOfInterestId": "western-inquisitor-recruitment",
+      "factionId": "human",
+      "introducedInContentVersion": 1,
+      "offers": [
+        { "unitId": "human.inquisitor", "startingStock": 1 }
       ]
     }
   ],
@@ -222,7 +241,8 @@
       "enemyFactionId": "human",
       "enemyArmy": [
         { "unitId": "human.militia", "count": 9 },
-        { "unitId": "human.longbow", "count": 3 }
+        { "unitId": "human.longbow", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 1 }
       ],
       "safetyArmy": [
         { "unitId": "undead.utburd", "count": 2 },
@@ -239,14 +259,16 @@
       "seed": 50314,
       "enemyFactionId": "human",
       "enemyArmy": [
-        { "unitId": "human.militia", "count": 8 },
+        { "unitId": "human.militia", "count": 7 },
         { "unitId": "human.longbow", "count": 4 },
-        { "unitId": "human.banner-knight", "count": 2 }
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.inquisitor", "count": 1 }
       ],
       "safetyArmy": [
         { "unitId": "undead.utburd", "count": 4 },
-        { "unitId": "undead.silat", "count": 1 },
-        { "unitId": "undead.vetala", "count": 6 }
+        { "unitId": "undead.silat", "count": 2 },
+        { "unitId": "undead.vetala", "count": 7 },
+        { "unitId": "undead.asura-preta", "count": 1 }
       ],
       "goldReward": 0,
       "experienceReward": 200
@@ -315,6 +337,15 @@
       "dam-recruitment": {
         "questId": "old-customs",
         "choiceId": "raise-watch"
+      },
+      "dam-asura-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch",
+        "requiredEncounterIds": ["dam-guard"]
+      },
+      "western-inquisitor-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "stand-with-living"
       }
     },
     "unlockEncounterIds": {

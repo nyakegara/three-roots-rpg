@@ -467,6 +467,14 @@
       "r": 6
     },
     {
+      "id": "western-inquisitor-recruitment",
+      "type": "recruitment",
+      "name": "Застава Ордена",
+      "q": 1,
+      "r": 6,
+      "recruitmentSiteId": "western-inquisitor-recruitment"
+    },
+    {
       "id": "dam-approach",
       "type": "quest",
       "name": "Подход к плотине",
@@ -502,6 +510,14 @@
       "q": 7,
       "r": 6,
       "recruitmentSiteId": "dam-recruitment"
+    },
+    {
+      "id": "dam-asura-recruitment",
+      "type": "recruitment",
+      "name": "Старший страж",
+      "q": 6,
+      "r": 6,
+      "recruitmentSiteId": "dam-asura-recruitment"
     },
     {
       "id": "citadel-archive",
@@ -3062,6 +3078,10 @@
         "x": 242,
         "y": 572
       },
+      "western-inquisitor-recruitment": {
+        "x": 330,
+        "y": 590
+      },
       "dam-approach": {
         "x": 716,
         "y": 626
@@ -3081,6 +3101,10 @@
       "dam-recruitment": {
         "x": 1080,
         "y": 710
+      },
+      "dam-asura-recruitment": {
+        "x": 1000,
+        "y": 700
       },
       "citadel-archive": {
         "x": 1530,

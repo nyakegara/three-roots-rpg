@@ -86,18 +86,38 @@ public sealed class CampaignSafetySupplyTests
     }
 
     [Theory]
-    [InlineData("silent-ford", "human", "human.militia", 7, "human.longbow", 1, "human.banner-knight", 1)]
-    [InlineData("western-necropolis", "human", "human.militia", 14, "human.longbow", 4, "human.banner-knight", 1)]
-    [InlineData("dam-guard", "undead", "undead.utburd", 2, "undead.silat", 1, "undead.vetala", 4)]
-    [InlineData("citadel-archive", "undead", "undead.utburd", 4, "undead.silat", 1, "undead.vetala", 6)]
+    [InlineData("silent-ford")]
+    [InlineData("western-necropolis")]
+    [InlineData("dam-guard")]
+    [InlineData("citadel-archive")]
     public void HumanCampaignDeclaresAndAppliesMinimumSafetyArmyWhenRecruitmentIsUnaffordable(
-        string encounterId, string factionId,
-        string firstUnitId, int firstCount, string secondUnitId, int secondCount,
-        string thirdUnitId, int thirdCount)
+        string encounterId)
     {
         var (definition, units) = LoadHumanCampaign();
         var encounter = Assert.Single(definition.Encounters, candidate => candidate.Id == encounterId);
-        Assert.Equal(new[] { (firstUnitId, firstCount), (secondUnitId, secondCount), (thirdUnitId, thirdCount) },
+        var factionId = encounterId is "silent-ford" or "western-necropolis" ? "human" : "undead";
+        var expectedArmy = encounterId switch
+        {
+            "silent-ford" => new[]
+            {
+                ("human.militia", 7), ("human.longbow", 1), ("human.banner-knight", 1)
+            },
+            "western-necropolis" => new[]
+            {
+                ("human.militia", 14), ("human.longbow", 4), ("human.banner-knight", 1)
+            },
+            "dam-guard" => new[]
+            {
+                ("undead.utburd", 2), ("undead.silat", 1), ("undead.vetala", 4)
+            },
+            "citadel-archive" => new[]
+            {
+                ("undead.utburd", 4), ("undead.silat", 2), ("undead.vetala", 7),
+                ("undead.asura-preta", 1)
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(encounterId), encounterId, null)
+        };
+        Assert.Equal(expectedArmy,
             encounter.SafetyArmy.Select(troop => (troop.UnitTypeId, troop.Count)));
 
         var hero = new HeroModel("edric", "Эдрик", startingGold: 1, factionId: factionId);

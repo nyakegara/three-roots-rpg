@@ -75,6 +75,24 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Contains(result.Errors, error => error.Message.Contains("duplicate recruitment site", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public void Load_NegativeRecruitmentSiteContentVersionReturnsDiagnosticInsteadOfThrowing()
+    {
+        var folder = WriteSiteContent("site-point", "site-one", "flora.scout");
+        var campaignPath = Path.Combine(folder, "content", "campaigns", "campaign.json");
+        var campaign = File.ReadAllText(campaignPath).Replace(
+            "\"pointOfInterestId\":\"site-point\",\"offers\":",
+            "\"pointOfInterestId\":\"site-point\",\"introducedInContentVersion\":-1,\"offers\":",
+            StringComparison.Ordinal);
+        File.WriteAllText(campaignPath, campaign);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("introducedInContentVersion",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
     [Theory]
     [InlineData("[]", "at least one offer")]
     [InlineData("[{\"unitId\":\"flora.scout\",\"startingStock\":0}]", "positive startingStock")]
@@ -170,7 +188,7 @@ public sealed class CampaignLoaderTests : IDisposable
             quest => Assert.Equal(2, quest.Quest.Choices.Count));
         Assert.All(undead.Quests, quest => Assert.Equal(2, quest.Quest.Choices.Count));
         Assert.Empty(campaigns[0].Definition!.Recruitment);
-        Assert.Equal(3, human.RecruitmentSites.Count);
+        Assert.Equal(5, human.RecruitmentSites.Count);
         Assert.Equal(5, undead.Recruitment.Count);
         Assert.Equal(3, campaigns.Select(result => result.Definition!.Map.Id).Distinct().Count());
         Assert.Equal(new[] { "flora", "human", "undead" }, campaigns
@@ -201,7 +219,7 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal("north-gate", first.Map.Tiles.Single(tile => tile.Coordinate == new Game.Core.Geometry.HexCoord(10, -16)).RequiredUnlock);
         Assert.Equal(new Game.Core.Geometry.HexCoord(12, -12),
             first.Map.PointsOfInterest.Single(point => point.Id == "north-gate").Coordinate);
-        Assert.Equal(3, human.RecruitmentSites.Count);
+        Assert.Equal(5, human.RecruitmentSites.Count);
         Assert.Empty(campaigns[2].Definition!.RecruitmentSites);
         Assert.Equal(10, first.Encounters.Count);
         Assert.Contains(first.Encounters, encounter => encounter.Id == "mountain-outpost" &&

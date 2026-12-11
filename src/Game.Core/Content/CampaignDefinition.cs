@@ -14,10 +14,12 @@ public sealed class CampaignRecruitmentSite
     public string PointOfInterestId { get; }
     public string FactionId { get; }
     public bool AllowForeignUnits { get; }
+    public int IntroducedInContentVersion { get; }
     public IReadOnlyList<CampaignRecruitmentOffer> Offers { get; }
 
     public CampaignRecruitmentSite(string id, string pointOfInterestId,
-        IEnumerable<CampaignRecruitmentOffer> offers, string factionId, bool allowForeignUnits = false)
+        IEnumerable<CampaignRecruitmentOffer> offers, string factionId, bool allowForeignUnits = false,
+        int introducedInContentVersion = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(pointOfInterestId);
@@ -28,6 +30,9 @@ public sealed class CampaignRecruitmentSite
         FactionId = factionId;
         AllowForeignUnits = allowForeignUnits;
         Offers = Array.AsReadOnly(offers.ToArray());
+        if (introducedInContentVersion < 0)
+            throw new ArgumentOutOfRangeException(nameof(introducedInContentVersion));
+        IntroducedInContentVersion = introducedInContentVersion;
     }
 }
 
@@ -52,13 +57,14 @@ public sealed class CampaignDefinition
     public IReadOnlyList<CampaignEncounter> Encounters { get; }
     public IReadOnlyList<EncounterTroop> StartingArmy { get; }
     public CampaignProgressionRules Progression { get; }
+    public int ContentVersion { get; }
 
     internal CampaignDefinition(string id, string name, string description, string playerFactionId,
         string enemyFactionId, string mapFile, WorldMap map, string heroId, string heroName,
         int startingGold, IEnumerable<CampaignRecruitment> recruitment,
         IEnumerable<CampaignRecruitmentSite> recruitmentSites, IEnumerable<CampaignQuest> quests,
         IEnumerable<CampaignEncounter> encounters, IEnumerable<EncounterTroop>? startingArmy = null,
-        CampaignProgressionRules? progression = null)
+        CampaignProgressionRules? progression = null, int contentVersion = 0)
     {
         Id = id;
         Name = name;
@@ -76,6 +82,8 @@ public sealed class CampaignDefinition
         Encounters = Array.AsReadOnly(encounters.ToArray());
         StartingArmy = Array.AsReadOnly((startingArmy ?? []).ToArray());
         Progression = progression ?? new CampaignProgressionRules();
+        if (contentVersion < 0) throw new ArgumentOutOfRangeException(nameof(contentVersion));
+        ContentVersion = contentVersion;
     }
 
     public Campaign CreateGameState()
@@ -86,7 +94,7 @@ public sealed class CampaignDefinition
                 throw new InvalidOperationException($"Could not add starting army stack '{troop.UnitTypeId}'.");
         return new Campaign(hero, Quests.Select(entry => entry.Quest), RecruitmentSites.Select(site => new Game.Core.Economy.RecruitmentSite(
             site.Id, site.Offers.Select(offer => new Game.Core.Economy.RecruitmentOffer(
-                offer.UnitId, offer.UnitCost, offer.StartingStock)), site.FactionId, site.AllowForeignUnits)),
-            Encounters, Progression, Map);
+                offer.UnitId, offer.UnitCost, offer.StartingStock)), site.FactionId, site.AllowForeignUnits,
+            site.IntroducedInContentVersion)), Encounters, Progression, Map, ContentVersion);
     }
 }
