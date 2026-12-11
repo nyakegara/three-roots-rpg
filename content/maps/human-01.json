@@ -403,8 +403,23 @@
   ],
   "pointsOfInterest": [
     {
-      "id": "silent-ford",
+      "id": "citadel-recruitment",
+      "type": "recruitment",
+      "name": "Гарнизон цитадели",
+      "q": 7,
+      "r": 3,
+      "recruitmentSiteId": "citadel-recruitment"
+    },
+    {
+      "id": "citadel-briefing",
       "type": "quest",
+      "name": "Приказ у цитадели",
+      "q": 6,
+      "r": 2
+    },
+    {
+      "id": "silent-ford",
+      "type": "encounter",
       "name": "Безмолвный брод",
       "q": 2,
       "r": 1
@@ -417,18 +432,62 @@
       "r": 2
     },
     {
-      "id": "last-watch",
+      "id": "old-customs",
       "type": "quest",
-      "name": "Последняя стража",
-      "q": 6,
+      "name": "Старая таможня",
+      "q": 4,
       "r": 5
     },
     {
       "id": "supply-cache",
-      "type": "treasure",
-      "name": "Склад провианта",
+      "type": "encounter",
+      "name": "Мародёры у склада",
       "q": 1,
       "r": 5
+    },
+    {
+      "id": "western-necropolis",
+      "type": "encounter",
+      "name": "Западный некрополь",
+      "q": 0,
+      "r": 6
+    },
+    {
+      "id": "dam-approach",
+      "type": "quest",
+      "name": "Подход к плотине",
+      "q": 5,
+      "r": 6
+    },
+    {
+      "id": "dam-guard",
+      "type": "encounter",
+      "name": "Стража затвора",
+      "q": 6,
+      "r": 5
+    },
+    {
+      "id": "west-bank-recruitment",
+      "type": "recruitment",
+      "name": "Имена западного берега",
+      "q": 3,
+      "r": 5,
+      "recruitmentSiteId": "west-bank-recruitment"
+    },
+    {
+      "id": "dam-recruitment",
+      "type": "recruitment",
+      "name": "Погибшие у затвора",
+      "q": 7,
+      "r": 6,
+      "recruitmentSiteId": "dam-recruitment"
+    },
+    {
+      "id": "citadel-archive",
+      "type": "encounter",
+      "name": "Архив цитадели",
+      "q": 7,
+      "r": 2
     }
   ],
   "navigation": {
@@ -2916,23 +2975,83 @@
         ]
       }
     ],
-    "gates": [],
+    "gates": [
+      {
+        "unlockId": "northern-crossing",
+        "points": [
+          { "x": 901, "y": 245 },
+          { "x": 920, "y": 245 },
+          { "x": 920, "y": 296 },
+          { "x": 901, "y": 296 }
+        ]
+      },
+      {
+        "unlockId": "northern-crossing",
+        "points": [
+          { "x": 920, "y": 515 },
+          { "x": 940, "y": 515 },
+          { "x": 940, "y": 563 },
+          { "x": 920, "y": 563 }
+        ]
+      },
+      {
+        "unlockId": "southern-dam",
+        "points": [
+          { "x": 873, "y": 662 },
+          { "x": 891, "y": 662 },
+          { "x": 891, "y": 729 },
+          { "x": 873, "y": 729 }
+        ]
+      }
+    ],
     "points": {
+      "citadel-recruitment": {
+        "x": 1365,
+        "y": 430
+      },
+      "citadel-briefing": {
+        "x": 1450,
+        "y": 375
+      },
       "silent-ford": {
         "x": 1058,
         "y": 266
       },
       "bell-house": {
-        "x": 1078,
-        "y": 252
+        "x": 506,
+        "y": 353
       },
-      "last-watch": {
-        "x": 1562,
-        "y": 447
+      "old-customs": {
+        "x": 650,
+        "y": 535
       },
       "supply-cache": {
-        "x": 484,
-        "y": 562
+        "x": 840,
+        "y": 537
+      },
+      "western-necropolis": {
+        "x": 242,
+        "y": 572
+      },
+      "dam-approach": {
+        "x": 716,
+        "y": 626
+      },
+      "dam-guard": {
+        "x": 850,
+        "y": 695
+      },
+      "west-bank-recruitment": {
+        "x": 458,
+        "y": 604
+      },
+      "dam-recruitment": {
+        "x": 1080,
+        "y": 710
+      },
+      "citadel-archive": {
+        "x": 1530,
+        "y": 430
       }
     }
   }

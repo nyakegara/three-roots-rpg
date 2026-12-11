@@ -90,6 +90,70 @@ public sealed class AdventureMapContentTests
         Assert.All(westernRoad.Points, point => Assert.InRange(point.Y, 470f, 570f));
     }
 
+    [Fact]
+    public void HumanBorder_StoryGatesRequireTheNorthBattleAndNecromancyForTheDam()
+    {
+        var navigation = new MapLoader().Load(Path.Combine(AppContext.BaseDirectory,
+            "content", "maps", "human-01.json")).Map!.Navigation!;
+        var north = new AdventurePathfinder(new(navigation, id => id == "northern-crossing"));
+        var bellHouse = navigation.Points["bell-house"];
+        var supplyCache = navigation.Points["supply-cache"];
+        var westBank = navigation.Points["west-bank-recruitment"];
+
+        Assert.True(new AdventurePathfinder(new(navigation)).FindPath(navigation.Start,
+            navigation.Points["silent-ford"]).IsReachable);
+        Assert.False(new AdventurePathfinder(new(navigation)).FindPath(navigation.Start, bellHouse).IsReachable);
+        Assert.False(new AdventurePathfinder(new(navigation)).FindPath(navigation.Start, supplyCache).IsReachable);
+        Assert.True(north.FindPath(navigation.Start, bellHouse).IsReachable);
+        Assert.True(north.FindPath(navigation.Start, supplyCache).IsReachable);
+        Assert.True(north.FindPath(navigation.Start, westBank).IsReachable);
+        Assert.False(new AdventureSurface(navigation, id => id == "northern-crossing")
+            .IsSegmentWalkable(new(770, 691), new(880, 694)));
+        Assert.True(new AdventureSurface(navigation, id => id is "northern-crossing" or "southern-dam")
+            .IsSegmentWalkable(new(770, 691), new(880, 694)));
+    }
+
+    [Fact]
+    public void NecromancyRouteClosesNorthernShortcutAndRequiresPassingTheDam()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "content");
+        var units = UnitCatalog.Load(Path.Combine(root, "units", "units.json")).Catalog!;
+        var definition = new CampaignLoader(units).Load(Path.Combine(root, "campaigns", "human-01.json")).Definition!;
+        var campaign = definition.CreateGameState();
+        Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
+        Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(["silent-ford"], false)));
+        Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.ApplyChoice("old-customs", "raise-watch").Success);
+
+        Assert.False(campaign.IsUnlocked("northern-crossing"));
+        Assert.True(campaign.IsUnlocked("southern-dam"));
+        Assert.True(campaign.IsEncounterBlockedByChoice("western-necropolis"));
+        var navigation = definition.Map.Navigation!;
+        var path = new AdventurePathfinder(new AdventureSurface(navigation, campaign.IsUnlocked));
+        var westBank = navigation.Points["old-customs"];
+        var citadel = navigation.Points["citadel-archive"];
+        Assert.True(path.FindPath(westBank, citadel).IsReachable);
+        var withoutDam = new AdventurePathfinder(new AdventureSurface(navigation,
+            id => id != "southern-dam" && campaign.IsUnlocked(id)));
+        Assert.False(withoutDam.FindPath(westBank, citadel).IsReachable);
+        Assert.True(path.FindPath(westBank, navigation.Points["west-bank-recruitment"]).IsReachable);
+
+        var save = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
+        var restored = definition.CreateGameState();
+        Assert.True(restored.TryRestoreSave(save, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out var error), error);
+        Assert.False(restored.IsUnlocked("northern-crossing"));
+        Assert.True(restored.IsUnlocked("southern-dam"));
+
+        var livingRoute = definition.CreateGameState();
+        Assert.True(livingRoute.ApplyChoice("citadel-briefing", "begin").Success);
+        Assert.True(livingRoute.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(["silent-ford"], false)));
+        Assert.True(livingRoute.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(livingRoute.ApplyChoice("old-customs", "stand-with-living").Success);
+        Assert.True(livingRoute.IsUnlocked("northern-crossing"));
+        Assert.True(livingRoute.CanAccessEncounter("western-necropolis"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
