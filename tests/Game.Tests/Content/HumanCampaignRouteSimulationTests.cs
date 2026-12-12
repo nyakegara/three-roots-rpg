@@ -2,8 +2,10 @@ using Game.Core.Campaigns;
 using Game.Core.Characters;
 using Game.Core.Combat;
 using Game.Core.Combat.AI;
+using Game.Core.Combat.Pathfinding;
 using Game.Core.Content;
 using Game.Core.Economy;
+using Game.Core.Geometry;
 using Game.Core.World;
 using Xunit;
 
@@ -14,7 +16,7 @@ public sealed class HumanCampaignRouteSimulationTests
     [Theory]
     [InlineData("stand-with-living")]
     [InlineData("raise-watch")]
-    public void FullRouteWinsMandatoryBattlesWithRecruitmentAndCarriedArmy(string routeChoice)
+    public void TacticalPlayerWinsMandatoryBattlesWithRecruitmentAndCarriedArmy(string routeChoice)
     {
         var (definition, units) = LoadHumanCampaign();
         var campaign = definition.CreateGameState();
@@ -115,7 +117,7 @@ public sealed class HumanCampaignRouteSimulationTests
             }
             else Assert.Equal(startingArmy.OrderBy(stack => stack.UnitTypeId, StringComparer.Ordinal)
                 .Select(stack => (UnitId: stack.UnitTypeId, stack.Count)), actualStartingArmy);
-            SimulateBattle(session.Battle);
+            SimulateBattle(session.Battle, BattleSide.Player);
             var survivingPlayers = session.Battle.GetOutcome().SurvivingPlayerStacks;
             var survivingEnemies = session.Battle.Units
                 .Where(unit => unit.IsAlive && unit.OriginalSide == BattleSide.Enemy)
@@ -143,7 +145,7 @@ public sealed class HumanCampaignRouteSimulationTests
         return (campaign.Definition!, units.Catalog!);
     }
 
-    private static void SimulateBattle(Battle battle)
+    private static void SimulateBattle(Battle battle, BattleSide controlledSide)
     {
         var ai = new BattleAi();
         battle.StartRound();
@@ -154,7 +156,9 @@ public sealed class HumanCampaignRouteSimulationTests
                 battle.StartRound();
                 continue;
             }
-            var action = ai.ChooseAction(battle, active.Id);
+            var action = active.Side == controlledSide
+                ? ChooseTacticalAction(battle, active, ai)
+                : ai.ChooseAction(battle, active.Id);
             var applied = action.Type switch
             {
                 BattleActionType.Move => battle.Move(active.Id, action.Destination!.Value),
@@ -172,4 +176,96 @@ public sealed class HumanCampaignRouteSimulationTests
         }
         Assert.True(battle.IsFinished, "The battle did not finish within 10,000 AI actions.");
     }
+
+    private static BattleAction ChooseTacticalAction(Battle battle, BattleUnit active, BattleAi movementAi)
+    {
+        // Model a capable player with focused attacks and firing-lane repositioning;
+        // the opposing faction keeps the production BattleAi for a conservative baseline.
+        if (active.Ability == UnitAbility.HealAlly)
+        {
+            var heal = movementAi.ChooseAction(battle, active.Id);
+            if (heal.Type == BattleActionType.Heal) return heal;
+        }
+
+        if (active.IsRanged && !battle.HasMoved(active.Id) &&
+            TryImproveRangedPosition(battle, active) is { } rangedMove)
+            return rangedMove;
+
+        if (!battle.HasAttacked(active.Id))
+        {
+            var target = battle.GetEnemies(active.Side)
+                .Where(enemy => BattleRules.CanAttack(active, enemy, battle.Map))
+                .Select(enemy =>
+                {
+                    var damage = BattleRules.GetAttackDamage(active, enemy);
+                    var appliedDamage = Math.Min(damage, enemy.RemainingHitPoints);
+                    var priority = ThreatPriority(enemy.UnitTypeId);
+                    var progress = (double)appliedDamage / enemy.RemainingHitPoints;
+                    return (Enemy: enemy, Score: priority * progress + (damage >= enemy.RemainingHitPoints
+                        ? priority * 1.5 : 0));
+                })
+                .OrderByDescending(candidate => candidate.Score)
+                .ThenBy(candidate => candidate.Enemy.Id, StringComparer.Ordinal)
+                .FirstOrDefault();
+            if (target.Enemy is not null) return BattleAction.Attack(target.Enemy.Id);
+        }
+
+        return movementAi.ChooseAction(battle, active.Id);
+    }
+
+    private static BattleAction? TryImproveRangedPosition(Battle battle, BattleUnit active)
+    {
+        var enemies = battle.GetEnemies(active.Side);
+        if (enemies.Count == 0) return null;
+
+        var occupied = battle.Units.Where(unit => unit.IsAlive && unit.Id != active.Id)
+            .Select(unit => unit.Position).ToHashSet();
+        var pathfinder = new AStarPathfinder();
+        var positions = battle.Map.Tiles
+            .Where(tile => tile.IsPassable && !occupied.Contains(tile.Coordinate))
+            .Select(tile => (Tile: tile, Path: pathfinder.FindPath(battle.Map, active.Position, tile.Coordinate, occupied)))
+            .Where(candidate => candidate.Path.IsReachable && candidate.Path.Cost <= active.Movement)
+            .Select(candidate => (candidate.Tile, candidate.Path,
+                Score: RangedPositionScore(active, candidate.Tile.Coordinate, candidate.Tile.Height, enemies, battle.Map)))
+            .Where(candidate => candidate.Score > 0)
+            .OrderByDescending(candidate => candidate.Score - candidate.Path.Cost * 0.25)
+            .ThenBy(candidate => candidate.Path.Cost)
+            .ThenByDescending(candidate => candidate.Tile.Height)
+            .ThenBy(candidate => candidate.Tile.Coordinate.Q)
+            .ThenBy(candidate => candidate.Tile.Coordinate.R)
+            .FirstOrDefault();
+
+        if (positions.Tile is null || positions.Tile.Coordinate == active.Position) return null;
+        var currentTile = battle.Map.GetTile(active.Position)!;
+        var currentScore = RangedPositionScore(active, active.Position, currentTile.Height, enemies, battle.Map);
+        if (positions.Score - positions.Path.Cost * 0.25 <= currentScore + 0.5) return null;
+        return BattleAction.MoveTo(positions.Path.Coordinates[^1]);
+    }
+
+    private static double RangedPositionScore(BattleUnit shooter, HexCoord position, int height,
+        IReadOnlyList<BattleUnit> enemies, BattleMap map)
+    {
+        var visibleTargets = enemies
+            .Where(enemy =>
+            {
+                var distance = position.DistanceTo(enemy.Position);
+                return distance > 0 && distance <= shooter.Range + (height > enemy.Height ? 2 : 0) &&
+                       BattleRules.HasLineOfSight(position, height, enemy.Position, enemy.Height, map);
+            })
+            .Select(enemy => ThreatPriority(enemy.UnitTypeId) + (height > enemy.Height ? 1 : 0))
+            .ToArray();
+        if (visibleTargets.Length == 0) return 0;
+
+        var nearestEnemy = enemies.Min(enemy => position.DistanceTo(enemy.Position));
+        return visibleTargets.Max() + Math.Min(nearestEnemy, 5) * 0.15;
+    }
+
+    private static int ThreatPriority(string unitTypeId) => unitTypeId switch
+    {
+        "undead.asura-preta" or "human.inquisitor" or "undead.nachzehrer" => 30,
+        "undead.silat" or "human.longbow" or "human.order-hunter" => 22,
+        "undead.vetala" or "human.banner-knight" => 15,
+        "undead.utburd" => 12,
+        _ => 10
+    };
 }

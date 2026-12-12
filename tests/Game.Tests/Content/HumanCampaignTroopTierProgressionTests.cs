@@ -41,15 +41,37 @@ public sealed class HumanCampaignTroopTierProgressionTests
     }
 
     [Fact]
-    public void NorthernBattleHasTwentyTwoEnemiesInFiveStacksAndOnlyTierOneSafetyReinforcements()
+    public void NorthernBattleHasTwentySixEnemiesInFiveStacksAndOnlyTierOneSafetyReinforcements()
     {
         var (definition, _) = LoadHumanCampaign();
         var encounter = definition.Encounters.Single(encounter => encounter.Id == "silent-ford");
-        Assert.Equal(new[] { ("undead.utburd", 6), ("undead.utburd", 5), ("undead.utburd", 5),
-            ("undead.silat", 3), ("undead.silat", 3) },
+        Assert.Equal(new[] { ("undead.utburd", 6), ("undead.utburd", 6), ("undead.utburd", 6),
+            ("undead.silat", 4), ("undead.silat", 4) },
             encounter.EnemyArmy.Select(stack => (stack.UnitTypeId, stack.Count)));
+        Assert.Equal(26, encounter.EnemyArmy.Sum(stack => stack.Count));
         Assert.All(encounter.SafetyArmy, stack =>
             Assert.Contains(stack.UnitTypeId, new[] { "human.militia", "human.longbow" }));
+    }
+
+    [Fact]
+    public void OptionalSupplyCacheAndRouteFinalesUseMoreCompleteExistingArmies()
+    {
+        var (definition, _) = LoadHumanCampaign();
+        var cache = definition.Encounters.Single(encounter => encounter.Id == "supply-cache");
+        Assert.Equal(new[] { ("human.militia", 7), ("human.longbow", 4), ("human.banner-knight", 1) },
+            cache.EnemyArmy.Select(stack => (stack.UnitTypeId, stack.Count)));
+
+        var humanFinal = definition.Encounters.Single(encounter => encounter.Id == "western-necropolis");
+        Assert.Contains(humanFinal.EnemyArmy,
+            stack => stack.UnitTypeId == "undead.vetala" && stack.Count == 5);
+        Assert.Contains(humanFinal.EnemyArmy,
+            stack => stack.UnitTypeId == "undead.asura-preta" && stack.Count == 1);
+
+        var undeadFinal = definition.Encounters.Single(encounter => encounter.Id == "citadel-archive");
+        Assert.Contains(undeadFinal.EnemyArmy,
+            stack => stack.UnitTypeId == "human.longbow" && stack.Count == 7);
+        Assert.Contains(undeadFinal.EnemyArmy,
+            stack => stack.UnitTypeId == "human.inquisitor" && stack.Count == 1);
     }
 
     [Fact]
