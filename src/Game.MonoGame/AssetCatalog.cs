@@ -82,6 +82,13 @@ internal sealed class AssetCatalog : IDisposable
                      HumanCitadelScene, HumanBellHouseScene, HumanOldCustomsScene,
                      HumanDamApproachScene, HumanRefugeeRollScene, HumanBoatManifestScene,
                      HumanSluiceRegisterScene,
+                     "vn.scene.human.citadel", "vn.scene.human.bell-house", "vn.scene.human.old-customs",
+                     "vn.scene.human.dam-approach", "vn.scene.human.refugee-roll",
+                     "vn.scene.human.boat-manifest", "vn.scene.human.sluice-register",
+                     "vn.actor.edric", "vn.actor.morwen", "vn.actor.commander", "vn.actor.caretaker",
+                     "vn.actor.scribe", "vn.actor.pilot", "vn.actor.keeper",
+                     "vn.avatar.edric", "vn.avatar.morwen", "vn.avatar.commander", "vn.avatar.caretaker",
+                     "vn.avatar.scribe", "vn.avatar.pilot", "vn.avatar.keeper",
                      AncientOak, ForestTree, Treasure, AdventureGround, FloraIslandGround,
                      HumanBorderGround, HumanBorderDamEdit,
                      FloraIslandNorthWest, FloraIslandNorthEast,
@@ -319,6 +326,19 @@ internal sealed class AssetCatalog : IDisposable
             return false;
 
         canvas.Texture(asset.Texture, destination, opacity);
+        return true;
+    }
+
+    public bool TryDrawIntegerScaled(PixelCanvas canvas, string key, Rectangle destination, int scale = 2)
+    {
+        if (scale <= 0) throw new ArgumentOutOfRangeException(nameof(scale));
+        if (!_textures.TryGetValue(key, out var asset) ||
+            asset.Texture.Width * scale != destination.Width ||
+            asset.Texture.Height * scale != destination.Height ||
+            destination.X % scale != 0 || destination.Y % scale != 0)
+            return false;
+
+        canvas.Texture(asset.Texture, destination);
         return true;
     }
 

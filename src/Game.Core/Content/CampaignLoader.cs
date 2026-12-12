@@ -622,13 +622,21 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
             }
             participantArrivalLines.Add(participantId, participant.VisibleFromLine);
             participants.Add(new DialogueParticipant(participantId, participant.Name,
-                participant.PortraitKey, participant.VisibleFromLine));
+                participant.PortraitKey, participant.VisibleFromLine, participant.ActorSpriteKey ?? string.Empty,
+                participant.AvatarKey ?? string.Empty));
         }
         if ((document.Participants?.Count ?? 0) > MaxDialogueParticipants)
             errors.Add(new ContentError(path,
                 $"Quest '{questId}' dialogue supports at most {MaxDialogueParticipants} participants."));
         if (participants.Count == 0)
             errors.Add(new ContentError(path, $"Quest '{questId}' dialogue must define at least one participant."));
+        var stageSpriteCount = participants.Count(participant => !string.IsNullOrWhiteSpace(participant.ActorSpriteKey));
+        if (stageSpriteCount > 0 && stageSpriteCount != participants.Count)
+            errors.Add(new ContentError(path,
+                $"Quest '{questId}' dialogue must define actorSpriteKey for every participant or omit it for all."));
+        if (stageSpriteCount > 0 && participants.Count > 3)
+            errors.Add(new ContentError(path,
+                $"Quest '{questId}' visual-novel actor sprites support at most 3 participants."));
 
         var lines = new List<DialogueLine>();
         var lineIndex = 0;
@@ -665,7 +673,8 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         if (errors.Count != initialErrorCount || string.IsNullOrWhiteSpace(document.BackgroundKey) ||
             participants.Count == 0 || lines.Count == 0)
             return null;
-        return new QuestDialogue(document.BackgroundKey, participants, lines);
+        return new QuestDialogue(document.BackgroundKey, participants, lines,
+            document.StageBackgroundKey ?? string.Empty);
     }
 
     private static void Require(string? value, string field, string path, ICollection<ContentError> errors)
@@ -731,6 +740,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
     private sealed class DialogueDocument
     {
         public string? BackgroundKey { get; init; }
+        public string? StageBackgroundKey { get; init; }
         public List<DialogueParticipantDocument?>? Participants { get; init; }
         public List<DialogueLineDocument?>? Lines { get; init; }
     }
@@ -739,6 +749,8 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public string? Id { get; init; }
         public string? Name { get; init; }
         public string? PortraitKey { get; init; }
+        public string? ActorSpriteKey { get; init; }
+        public string? AvatarKey { get; init; }
         public int VisibleFromLine { get; init; }
     }
     private sealed class DialogueLineDocument

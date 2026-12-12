@@ -162,6 +162,23 @@ public sealed class QuestDialoguePlaybackTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 0, 528)]
+    [InlineData(2, 0, 320)]
+    [InlineData(2, 1, 736)]
+    [InlineData(3, 0, 160)]
+    [InlineData(3, 1, 528)]
+    [InlineData(3, 2, 896)]
+    public void ChapterTwoActorSlotsUseOnePixelScaleAndSharedPanelBaseline(int count, int index, int x)
+    {
+        var actorBounds = typeof(QuestChoiceScreen).GetMethod("ActorBounds",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var bounds = (Microsoft.Xna.Framework.Rectangle)actorBounds.Invoke(null, [index, count])!;
+
+        Assert.Equal(new Microsoft.Xna.Framework.Rectangle(x, 140, 224, 288), bounds);
+        Assert.Equal(428, bounds.Bottom);
+    }
+
     private static Quest CreateQuest(int choiceCount) => new("quest", "Scene",
         Enumerable.Range(0, choiceCount).Select(index =>
             new QuestChoice($"choice-{index}", $"Choice {index}", 0, 0)));

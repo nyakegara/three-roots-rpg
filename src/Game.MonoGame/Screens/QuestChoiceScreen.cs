@@ -17,6 +17,10 @@ internal sealed class QuestChoiceScreen
     private const int MaxDialogueLinesPerPage = 8;
     private const int MaxCastMembers = 9;
     private const int DialogueColumns = 82;
+    private const int ActorDisplayScale = 2;
+    private const int ActorDisplayWidth = 224;
+    private const int ActorDisplayHeight = 288;
+    private const int ActorBaseline = 428;
     private static readonly Color Wood = new(44, 31, 22);
     private static readonly Color Bronze = new(148, 111, 57);
     private static readonly Color Gold = new(226, 196, 125);
@@ -59,6 +63,14 @@ internal sealed class QuestChoiceScreen
         if (dialogue.Participants.Count > MaxCastMembers)
             throw new ArgumentException($"A dialogue scene supports at most {MaxCastMembers} participants.",
                 nameof(quest));
+        var actorSpriteCount = dialogue.Participants.Count(participant =>
+            !string.IsNullOrWhiteSpace(participant.ActorSpriteKey));
+        if (actorSpriteCount > 0 && actorSpriteCount != dialogue.Participants.Count)
+            throw new ArgumentException("A visual-novel scene must define actor sprites for its full cast.",
+                nameof(quest));
+        if (actorSpriteCount > 0 && dialogue.Participants.Count > 3)
+            throw new ArgumentException("Visual-novel actor sprites support at most 3 participants per scene.",
+                nameof(quest));
         _playback = new QuestDialoguePlayback(quest, dialogue);
         _choiceLayouts = quest.Choices.Select((choice, index) =>
         {
@@ -71,6 +83,12 @@ internal sealed class QuestChoiceScreen
     }
 
     internal void PrepareChoicePreview() => _playback.FastForwardToChoices();
+    internal void PrepareDialogueLinePreview(int lineIndex)
+    {
+        if ((uint)lineIndex >= _playback.Dialogue.Lines.Count)
+            throw new ArgumentOutOfRangeException(nameof(lineIndex));
+        while (_playback.LineIndex < lineIndex) _playback.Advance();
+    }
     internal int DialoguePageIndex => _dialoguePageIndex;
     internal bool ChoicesVisible => _playback.ChoicesVisible;
     internal int ChoiceOffset => _choiceOffset;
@@ -153,8 +171,19 @@ internal sealed class QuestChoiceScreen
     private void DrawBackground()
     {
         var backgroundKey = _playback.Dialogue.BackgroundKey;
-        var hasSceneBackground = _assets.TryDraw(_canvas, backgroundKey, new Rectangle(0, 0, 1280, 720));
-        _canvas.Rect(0, 0, 1280, 720, Color.Black * (hasSceneBackground ? 0.16f : 0.46f));
+        var backgroundBounds = new Rectangle(0, 0, 1280, 720);
+        var stageBackgroundKey = _playback.Dialogue.StageBackgroundKey;
+        var hasSceneBackground = false;
+        if (!string.IsNullOrWhiteSpace(stageBackgroundKey))
+        {
+            hasSceneBackground = _assets.TryDrawIntegerScaled(_canvas, stageBackgroundKey, backgroundBounds,
+                ActorDisplayScale);
+            if (!hasSceneBackground && !_assets.HasAsset(stageBackgroundKey))
+                hasSceneBackground = _assets.TryDraw(_canvas, backgroundKey, backgroundBounds);
+        }
+        else
+            hasSceneBackground = _assets.TryDraw(_canvas, backgroundKey, backgroundBounds);
+        _canvas.Rect(0, 0, 1280, 720, Color.Black * (hasSceneBackground ? 0.08f : 0.46f));
         _canvas.Rect(0, 0, 1280, 70, new Color(29, 22, 18) * 0.86f);
         _canvas.Rect(28, 62, 1224, 2, Bronze);
     }
@@ -184,28 +213,73 @@ internal sealed class QuestChoiceScreen
     {
         var visibleLine = Math.Min(_playback.LineIndex, _playback.Dialogue.Lines.Count - 1);
         var currentSpeaker = _playback.Dialogue.Lines[visibleLine].SpeakerId;
-        var cast = _playback.Dialogue.Participants
-            .Where(participant => participant.VisibleFromLine <= visibleLine)
-            .ToArray();
-        for (var index = 0; index < cast.Length; index++)
+        var participants = _playback.Dialogue.Participants;
+        var hasStageSprites = participants.Any(participant =>
+            !string.IsNullOrWhiteSpace(participant.ActorSpriteKey));
+        if (hasStageSprites)
         {
-            var participant = cast[index];
-            if (string.IsNullOrWhiteSpace(participant.PortraitKey)) continue;
-            var bounds = ActorBounds(index, cast.Length);
-            if (participant.Id != currentSpeaker)
+            for (var index = 0; index < participants.Count; index++)
             {
-                using (_canvas.PushTint(new Color(168, 160, 142)))
-                    _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
+                var participant = participants[index];
+                if (participant.VisibleFromLine > visibleLine) continue;
+                var bounds = ActorBounds(index, participants.Count);
+                if (participant.Id == currentSpeaker)
+                {
+                    var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
+                        ActorDisplayScale);
+                    if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
+                        !string.IsNullOrWhiteSpace(participant.PortraitKey))
+                        _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
+                }
+                else
+                {
+                    using (_canvas.PushTint(new Color(154, 154, 170)))
+                    {
+                        var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
+                            ActorDisplayScale);
+                        if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
+                            !string.IsNullOrWhiteSpace(participant.PortraitKey))
+                            _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
+                    }
+                }
             }
-            else
+            return;
+        }
+
+        // Legacy dialogues keep their established portrait grid until they receive a coordinated cast set.
+        var legacyCast = participants.Where(participant => participant.VisibleFromLine <= visibleLine).ToArray();
+        for (var index = 0; index < legacyCast.Length; index++)
+        {
+            var participant = legacyCast[index];
+            if (string.IsNullOrWhiteSpace(participant.PortraitKey)) continue;
+            var bounds = LegacyActorBounds(index, legacyCast.Length);
+            if (participant.Id == currentSpeaker)
             {
                 _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
-                _canvas.Rect(bounds.X + 26, bounds.Bottom - 14, bounds.Width - 52, 3, Gold * 0.85f);
             }
+            else
+                using (_canvas.PushTint(new Color(154, 154, 170)))
+                    _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
         }
     }
 
     private static Rectangle ActorBounds(int index, int count)
+    {
+        if (count is >= 1 and <= 3)
+        {
+            var slotX = count switch
+            {
+                1 => 528,
+                2 => index == 0 ? 320 : 736,
+                _ => index switch { 0 => 160, 1 => 528, _ => 896 }
+            };
+            return new Rectangle(slotX, ActorBaseline - ActorDisplayHeight, ActorDisplayWidth, ActorDisplayHeight);
+        }
+
+        return LegacyActorBounds(index, count);
+    }
+
+    private static Rectangle LegacyActorBounds(int index, int count)
     {
         const int areaX = 30;
         const int areaY = 76;
@@ -249,7 +323,17 @@ internal sealed class QuestChoiceScreen
         _canvas.Frame(avatar.X, avatar.Y, avatar.Width, avatar.Height, Bronze, 2);
         if (speaker is not null)
         {
-            if (!string.IsNullOrWhiteSpace(speaker.PortraitKey))
+            var portraitBounds = new Rectangle(62, 464, 128, 128);
+            if (!string.IsNullOrWhiteSpace(speaker.AvatarKey))
+            {
+                var drewAvatar = _assets.TryDrawIntegerScaled(_canvas, speaker.AvatarKey, portraitBounds,
+                    ActorDisplayScale);
+                if (!drewAvatar && !_assets.HasAsset(speaker.AvatarKey) &&
+                    !string.IsNullOrWhiteSpace(speaker.PortraitKey))
+                    _assets.TryDrawCropped(_canvas, speaker.PortraitKey,
+                        new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34));
+            }
+            else if (!string.IsNullOrWhiteSpace(speaker.PortraitKey))
                 _assets.TryDrawCropped(_canvas, speaker.PortraitKey,
                     new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34));
             var name = speaker.Name.ToUpperInvariant();

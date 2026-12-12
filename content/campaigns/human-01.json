@@ -88,9 +88,10 @@
       "narrative": "Комендант: Северный брод отбили, семьи за рекой. Нижним поселениям выделили места для эвакуации, о верхних дворах в ведомости пусто. Эдрик: Приказ о затворе был? Комендант: Пришёл после смены. Сначала выведи людей — потом найди, кто его подписал.",
       "dialogue": {
         "backgroundKey": "scene.human.citadel",
+        "stageBackgroundKey": "vn.scene.human.citadel",
         "participants": [
-          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human" },
-          { "id": "commander", "name": "Комендант", "portraitKey": "portrait.human.commander" }
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "commander", "name": "Комендант", "portraitKey": "portrait.human.commander", "actorSpriteKey": "vn.actor.commander", "avatarKey": "vn.avatar.commander" }
         ],
         "lines": [
           { "speakerId": "commander", "text": "Северный брод отбили. Семьи за рекой. Нижним поселениям отвели места для эвакуации." },
@@ -113,9 +114,10 @@
       "narrative": "Дом колокола стал убежищем для жителей верхних дворов. Смотрительница: Детей подняли на чердак. Вода дошла до дверей после закрытия затвора. Эдрик: Почему не ударили в колокол? Смотрительница: Когда вода поднялась, улицы уже отрезало. Звонаря отправили к переправе, лодка не вернулась. Ночью мёртвые напали на неё и увели кормчего. Эдрик: А семьи? Смотрительница: В старой таможне список вывоза. Наших дворов там нет. Эдрик: Запишу ваши показания и сверю список.",
       "dialogue": {
         "backgroundKey": "scene.human.bell-house",
+        "stageBackgroundKey": "vn.scene.human.bell-house",
         "participants": [
-          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human" },
-          { "id": "caretaker", "name": "Смотрительница", "portraitKey": "portrait.human.caretaker" }
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "caretaker", "name": "Смотрительница", "portraitKey": "portrait.human.caretaker", "actorSpriteKey": "vn.actor.caretaker", "avatarKey": "vn.avatar.caretaker" }
         ],
         "lines": [
           { "speakerId": "caretaker", "text": "Дом колокола стал убежищем. Детей подняли на чердак, когда вода дошла до дверей." },
@@ -143,10 +145,11 @@
       "narrative": "В старой таможне лежит приказ о затворе и список вывоза. Смотрительница: Нижним посёлкам отвели лодки. Верхних дворов в списке нет. Эдрик: Значит, закрыли затвор, чтобы спасти низину, и бросили вас. Смотрительница: Я хочу знать, кто решил, что нас можно не считать. В дверях появляется Морвен, собирательница забытых имён. Морвен: Я пришла за второй описью. В цитадели записаны погибшие у затвора. Эдрик: Мёртвые нападали на лодки. Морвен: Да. Я не прошу тебя считать их невиновными. Но могу поднять павших пограничников. Эдрик: Тогда мой отряд уйдёт с беженцами? Морвен: Да. Гарнизон закроет мосты. К архиву пойдём через плотину. Эдрик: А если я останусь с людьми? Смотрительница: Поможешь остановить нападения и вывести жителей. Эдрик: Решение за мной. И отвечать за него тоже мне.",
       "dialogue": {
         "backgroundKey": "scene.human.old-customs",
+        "stageBackgroundKey": "vn.scene.human.old-customs",
         "participants": [
-          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human" },
-          { "id": "caretaker", "name": "Смотрительница", "portraitKey": "portrait.human.caretaker" },
-          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "visibleFromLine": 3 }
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "caretaker", "name": "Смотрительница", "portraitKey": "portrait.human.caretaker", "actorSpriteKey": "vn.actor.caretaker", "avatarKey": "vn.avatar.caretaker" },
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen", "visibleFromLine": 3 }
         ],
         "lines": [
           { "speakerId": "caretaker", "text": "Нижним посёлкам отвели лодки. Верхних дворов в списке нет." },
@@ -188,9 +191,10 @@
       "narrative": "Морвен: У восточного пролома стоит стража. Дальше — дорога к архиву цитадели. Эдрик: Нас пропустят? Морвен: Нет. Отметь нижнюю тропу и не трогай камни у затвора. Эдрик: Сначала пройдём пост. Потом заберём вторую опись и сверим имена.",
       "dialogue": {
         "backgroundKey": "scene.human.dam-approach",
+        "stageBackgroundKey": "vn.scene.human.dam-approach",
         "participants": [
-          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human" },
-          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead" }
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" }
         ],
         "lines": [
           { "speakerId": "morwen", "text": "У восточного пролома стоит стража. За ним дорога к архиву цитадели." },
@@ -215,9 +219,10 @@
       "narrative": "Писарь: Ведомость считает дома, не людей. Внизу приготовили койки, но никто не спросил, кто там будет спать. Эдрик: Сверим имена с семьями. Писарь: Оставьте исправленную копию здесь или помогите мне сверить списки. За работу заплачу из канцелярских денег.",
       "dialogue": {
         "backgroundKey": "scene.human.refugee-roll",
+        "stageBackgroundKey": "vn.scene.human.refugee-roll",
         "participants": [
-          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human" },
-          { "id": "scribe", "name": "Писарь", "portraitKey": "portrait.human.scribe" }
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "scribe", "name": "Писарь", "portraitKey": "portrait.human.scribe", "actorSpriteKey": "vn.actor.scribe", "avatarKey": "vn.avatar.scribe" }
         ],
         "lines": [
           { "speakerId": "scribe", "text": "Ведомость считает дома, не людей. Внизу приготовили койки, но никто не спросил, кто там будет спать." },
@@ -246,9 +251,10 @@
       "narrative": "Лоцман: Оригинал манифеста пропал до звона. Я успел переписать его в судовой журнал. Ночью мёртвые напали на лодку и утащили кормчего. Корпус выбросило на нижнюю косу. Я снял скобы для ремонта пристани. Снабженец платит за уцелевшее железо. Эдрик: Копия пригодится семьям.",
       "dialogue": {
         "backgroundKey": "scene.human.boat-manifest",
+        "stageBackgroundKey": "vn.scene.human.boat-manifest",
         "participants": [
-          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human" },
-          { "id": "pilot", "name": "Лоцман", "portraitKey": "portrait.human.pilot" }
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "pilot", "name": "Лоцман", "portraitKey": "portrait.human.pilot", "actorSpriteKey": "vn.actor.pilot", "avatarKey": "vn.avatar.pilot" }
         ],
         "lines": [
           { "speakerId": "pilot", "text": "Оригинал манифеста пропал до звона. Я успел переписать его в судовой журнал." },
@@ -279,9 +285,10 @@
       "narrative": "Смотритель: На камне уровень воды отмечен на час раньше записи о закрытии затвора. Шкала треснула во время эвакуации. Эдрик: Это доказывает, что воду пустили раньше приказа? Смотритель: Нет, но показывает расхождение. Оставить копию свидетелям или сдать шкалу на металл?",
       "dialogue": {
         "backgroundKey": "scene.human.sluice-register",
+        "stageBackgroundKey": "vn.scene.human.sluice-register",
         "participants": [
-          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human" },
-          { "id": "keeper", "name": "Смотритель", "portraitKey": "portrait.human.keeper" }
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "keeper", "name": "Смотритель", "portraitKey": "portrait.human.keeper", "actorSpriteKey": "vn.actor.keeper", "avatarKey": "vn.avatar.keeper" }
         ],
         "lines": [
           { "speakerId": "keeper", "text": "На камне уровень воды отмечен на час раньше записи о закрытии затвора." },

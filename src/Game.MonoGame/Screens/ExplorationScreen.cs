@@ -211,7 +211,8 @@ internal sealed class ExplorationScreen : IGameScreen
             _hover = point.Coordinate;
             VisitPoint(point);
         }
-        else if (capture == CampaignCaptureStage.HumanDialogue && campaign is not null &&
+        else if ((capture is CampaignCaptureStage.HumanDialogue or CampaignCaptureStage.HumanDialogueBeforeMorwen or
+            CampaignCaptureStage.HumanDialogueAfterMorwen or CampaignCaptureStage.HumanDialogueChoices) && campaign is not null &&
             units is not null && campaignId == "human-01")
         {
             if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
@@ -221,7 +222,12 @@ internal sealed class ExplorationScreen : IGameScreen
             var point = map.PointsOfInterest.Single(candidate => candidate.Id == "old-customs");
             _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
             VisitPoint(point);
-            _questScreen?.PrepareChoicePreview();
+            if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen)
+                _questScreen?.PrepareDialogueLinePreview(0);
+            else if (capture == CampaignCaptureStage.HumanDialogueAfterMorwen)
+                _questScreen?.PrepareDialogueLinePreview(3);
+            else
+                _questScreen?.PrepareChoicePreview();
         }
         else if (capture == CampaignCaptureStage.HumanJournalSummary && campaign is not null &&
             campaignId == "human-01")

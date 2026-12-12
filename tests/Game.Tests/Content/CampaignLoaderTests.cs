@@ -30,7 +30,7 @@ public sealed class CampaignLoaderTests : IDisposable
     [Fact]
     public void Load_ValidQuestDialogueRetainsStructuredSceneAndCast()
     {
-        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human"},{"id":"witness","name":"Witness","portraitKey":"portrait.human.caretaker","visibleFromLine":1}],"lines":[{"speakerId":"hero","text":"First line."},{"speakerId":"witness","text":"Second line."}]}""";
+        var dialogue = """{"backgroundKey":"scene.fixture","stageBackgroundKey":"vn.scene.human.old-customs","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human","actorSpriteKey":"vn.actor.edric","avatarKey":"vn.avatar.edric"},{"id":"witness","name":"Witness","portraitKey":"portrait.human.caretaker","actorSpriteKey":"vn.actor.caretaker","avatarKey":"vn.avatar.caretaker","visibleFromLine":1}],"lines":[{"speakerId":"hero","text":"First line."},{"speakerId":"witness","text":"Second line."}]}""";
         var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
 
         var result = LoadTemporaryCampaign(folder);
@@ -38,9 +38,34 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
         var scene = result.Definition!.Quests.Single().Quest.Dialogue!;
         Assert.Equal("scene.fixture", scene.BackgroundKey);
+        Assert.Equal("vn.scene.human.old-customs", scene.StageBackgroundKey);
         Assert.Equal("Witness", scene.GetParticipant("witness")!.Name);
         Assert.Equal(1, scene.GetParticipant("witness")!.VisibleFromLine);
+        Assert.Equal("vn.actor.caretaker", scene.GetParticipant("witness")!.ActorSpriteKey);
+        Assert.Equal("vn.avatar.caretaker", scene.GetParticipant("witness")!.AvatarKey);
         Assert.Equal("Second line.", scene.Lines[1].Text);
+    }
+
+    [Fact]
+    public void Load_VisualNovelActorSpritesRequireCompleteCastAndAtMostThreeParticipants()
+    {
+        var mixedCast = """{"backgroundKey":"scene.fixture","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human","actorSpriteKey":"vn.actor.hero"},{"id":"witness","name":"Witness","portraitKey":"portrait.human.caretaker"}],"lines":[{"speakerId":"hero","text":"Line."}]}""";
+        var mixedFolder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: mixedCast);
+        var mixedResult = LoadTemporaryCampaign(mixedFolder);
+
+        Assert.False(mixedResult.Success);
+        Assert.Contains(mixedResult.Errors, error => error.Message.Contains(
+            "actorSpriteKey for every participant or omit it for all", StringComparison.Ordinal));
+
+        var fourActors = string.Join(",", Enumerable.Range(0, 4).Select(index =>
+            $"{{\"id\":\"speaker-{index}\",\"name\":\"Speaker {index}\",\"portraitKey\":\"portrait.human\",\"actorSpriteKey\":\"vn.actor.{index}\"}}"));
+        var tooMany = $"{{\"backgroundKey\":\"scene.fixture\",\"participants\":[{fourActors}],\"lines\":[{{\"speakerId\":\"speaker-0\",\"text\":\"Line.\"}}]}}";
+        var tooManyFolder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: tooMany);
+        var tooManyResult = LoadTemporaryCampaign(tooManyFolder);
+
+        Assert.False(tooManyResult.Success);
+        Assert.Contains(tooManyResult.Errors, error => error.Message.Contains(
+            "visual-novel actor sprites support at most 3 participants", StringComparison.Ordinal));
     }
 
     [Fact]

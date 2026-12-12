@@ -10,15 +10,17 @@ public sealed class QuestDialogue
     private readonly ReadOnlyCollection<DialogueLine> _lineView;
 
     public string BackgroundKey { get; }
+    public string StageBackgroundKey { get; }
     public IReadOnlyList<DialogueParticipant> Participants => _participantView;
     public IReadOnlyList<DialogueLine> Lines => _lineView;
 
     public QuestDialogue(string backgroundKey, IEnumerable<DialogueParticipant> participants,
-        IEnumerable<DialogueLine> lines)
+        IEnumerable<DialogueLine> lines, string stageBackgroundKey = "")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(backgroundKey);
         ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(stageBackgroundKey);
 
         var participantList = participants.ToArray();
         if (participantList.Length == 0 || participantList.Any(participant => participant is null))
@@ -47,6 +49,7 @@ public sealed class QuestDialogue
         }
 
         BackgroundKey = backgroundKey.Trim();
+        StageBackgroundKey = stageBackgroundKey.Trim();
         _participantView = Array.AsReadOnly(participantList);
         _lineView = Array.AsReadOnly(lineList);
     }
@@ -60,17 +63,24 @@ public sealed record DialogueParticipant
     public string Id { get; }
     public string Name { get; }
     public string PortraitKey { get; }
+    public string ActorSpriteKey { get; }
+    public string AvatarKey { get; }
     public int VisibleFromLine { get; }
 
-    public DialogueParticipant(string id, string name, string portraitKey, int visibleFromLine = 0)
+    public DialogueParticipant(string id, string name, string portraitKey, int visibleFromLine = 0,
+        string actorSpriteKey = "", string avatarKey = "")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(portraitKey);
+        ArgumentNullException.ThrowIfNull(actorSpriteKey);
+        ArgumentNullException.ThrowIfNull(avatarKey);
         ArgumentOutOfRangeException.ThrowIfNegative(visibleFromLine);
         Id = id.Trim();
         Name = name.Trim();
         PortraitKey = portraitKey.Trim();
+        ActorSpriteKey = actorSpriteKey.Trim();
+        AvatarKey = avatarKey.Trim();
         VisibleFromLine = visibleFromLine;
     }
 }

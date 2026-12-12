@@ -217,6 +217,9 @@ public sealed class GameLaunchOptionsTests
     [InlineData("flora-01", "--screenshot-human-safety")]
     [InlineData("flora-01", "--screenshot-human-undead-battle")]
     [InlineData("flora-01", "--screenshot-human-dialogue")]
+    [InlineData("flora-01", "--screenshot-human-dialogue-before")]
+    [InlineData("flora-01", "--screenshot-human-dialogue-after")]
+    [InlineData("flora-01", "--screenshot-human-dialogue-choice")]
     [InlineData("flora-01", "--screenshot-human-journal")]
     public void CampaignSpecificCaptureRejectsIncompatibleExplicitCampaign(string campaignId, string mode)
     {
@@ -286,6 +289,21 @@ public sealed class GameLaunchOptionsTests
         var options = GameLaunchOptions.Parse(["--campaign", "human-01", "--screenshot-human-dialogue", path]);
 
         Assert.Equal(CampaignCaptureStage.HumanDialogue, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Theory]
+    [InlineData("--screenshot-human-dialogue-before", CampaignCaptureStage.HumanDialogueBeforeMorwen)]
+    [InlineData("--screenshot-human-dialogue-after", CampaignCaptureStage.HumanDialogueAfterMorwen)]
+    [InlineData("--screenshot-human-dialogue-choice", CampaignCaptureStage.HumanDialogueChoices)]
+    public void HumanDialogueStageCapturesUseTheHumanCampaignWithoutSaving(string mode,
+        CampaignCaptureStage expectedStage)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-dialogue.png");
+        var options = GameLaunchOptions.Parse([mode, path]);
+
+        Assert.Equal(expectedStage, options.CampaignCapture);
         Assert.True(options.PreviewHumanCampaign);
         Assert.False(options.UseCampaignSave);
     }
