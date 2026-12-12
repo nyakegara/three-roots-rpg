@@ -40,7 +40,7 @@
 
 ![Бой на ветке Морвен: подпись меняется на нежить, портрет остаётся портретом Эдрика](docs/screenshots/chapter2-undead-battle-current.png)
 
-![VN-сцена старой таможни с участниками и вариантами выбора](docs/screenshots/human-ch2-vn-dialogue-choice.png)
+![VN-сцена старой таможни: полнофигурные участники, аватар Морвен и реплика](docs/screenshots/human-ch2-vn-morwen-speaks-imagegen.png)
 
 ## Бои и армия
 

@@ -20,7 +20,7 @@ internal sealed class QuestChoiceScreen
     private const int ActorDisplayScale = 2;
     private const int ActorDisplayWidth = 224;
     private const int ActorDisplayHeight = 288;
-    private const int ActorBaseline = 428;
+    private const int ActorBaseline = PanelY;
     private static readonly Color Wood = new(44, 31, 22);
     private static readonly Color Bronze = new(148, 111, 57);
     private static readonly Color Gold = new(226, 196, 125);

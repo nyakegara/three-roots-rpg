@@ -175,8 +175,8 @@ public sealed class QuestDialoguePlaybackTests
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         var bounds = (Microsoft.Xna.Framework.Rectangle)actorBounds.Invoke(null, [index, count])!;
 
-        Assert.Equal(new Microsoft.Xna.Framework.Rectangle(x, 140, 224, 288), bounds);
-        Assert.Equal(428, bounds.Bottom);
+        Assert.Equal(new Microsoft.Xna.Framework.Rectangle(x, 138, 224, 288), bounds);
+        Assert.Equal(426, bounds.Bottom);
     }
 
     private static Quest CreateQuest(int choiceCount) => new("quest", "Scene",
