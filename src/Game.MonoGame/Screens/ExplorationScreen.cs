@@ -174,7 +174,83 @@ internal sealed class ExplorationScreen : IGameScreen
                 VisitPoint(recruitmentPoint);
             }
         }
-        if (capture == CampaignCaptureStage.AfterChoice && campaign is not null)
+        if (capture == CampaignCaptureStage.HumanUndeadBattle && campaign is not null &&
+            units is not null && campaignId == "human-01")
+        {
+            if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
+                !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)) ||
+                !campaign.ApplyChoice("old-customs", "raise-watch").Success ||
+                !campaign.ApplyChoice("dam-approach", "mark-crossing").Success)
+                throw new InvalidOperationException("Cannot prepare the undead branch battle capture.");
+            var point = map.PointsOfInterest.Single(candidate => candidate.Id == "dam-guard");
+            _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
+            if (StartEncounter(point) is null)
+                throw new InvalidOperationException("Cannot start the undead branch battle capture.");
+        }
+        else if (capture == CampaignCaptureStage.HumanSafetyPreview && campaign is not null &&
+            units is not null && campaignId == "human-01")
+        {
+            if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
+                !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)) ||
+                !campaign.ApplyChoice("old-customs", "stand-with-living").Success)
+                throw new InvalidOperationException("Cannot prepare the human campaign safety preview.");
+            if (!campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road", "western-raiders", "necropolis-approach"], false)))
+                throw new InvalidOperationException("Cannot prepare the human campaign final battle preview.");
+            var point = map.PointsOfInterest.Single(candidate => candidate.Id == "western-necropolis");
+            var previewSave = campaign.CreateSave(campaignId, map.Id, point.Coordinate) with
+            {
+                Gold = 0,
+                Army = [new SavedTroopStack("human.militia", 1)]
+            };
+            if (!campaign.TryRestoreSave(previewSave, campaignId, campaign.Hero.FactionId!, map, units, out var error))
+                throw new InvalidOperationException("Cannot prepare the human campaign safety army: " + error);
+            _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
+            var position = _projection.Project(point.Coordinate, map.GetTile(point.Coordinate)!.Height);
+            _camera = new AdventureMapCamera(new NumericsVector2(1280, MapViewportHeight), _projection.WorldSize,
+                new NumericsVector2(position.X - 640, position.Y - 300));
+            _hover = point.Coordinate;
+            VisitPoint(point);
+        }
+        else if ((capture is CampaignCaptureStage.HumanDialogue or CampaignCaptureStage.HumanDialogueBeforeMorwen or
+            CampaignCaptureStage.HumanDialogueAfterMorwen or CampaignCaptureStage.HumanDialogueChoices) && campaign is not null &&
+            units is not null && campaignId == "human-01")
+        {
+            if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
+                !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)))
+                throw new InvalidOperationException("Cannot prepare the human dialogue capture.");
+            var point = map.PointsOfInterest.Single(candidate => candidate.Id == "old-customs");
+            _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
+            VisitPoint(point);
+            if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen)
+                _questScreen?.PrepareDialogueLinePreview(0);
+            else if (capture == CampaignCaptureStage.HumanDialogueAfterMorwen)
+                _questScreen?.PrepareDialogueLinePreview(3);
+            else
+                _questScreen?.PrepareChoicePreview();
+        }
+        else if (capture == CampaignCaptureStage.HumanJournalSummary && campaign is not null &&
+            campaignId == "human-01")
+        {
+            if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
+                !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)) ||
+                !campaign.ApplyChoice("old-customs", "raise-watch").Success)
+                throw new InvalidOperationException("Cannot prepare the human journal summary capture.");
+            _panels.SelectQuestDetails("old-customs");
+        }
+        else if (capture == CampaignCaptureStage.AfterChoice && campaign is not null)
         {
             if (!campaign.ApplyChoice("guide-introduction", "begin").Success ||
                 !campaign.ApplyChoice("pasture-choice", "help").Success)
@@ -254,6 +330,13 @@ internal sealed class ExplorationScreen : IGameScreen
         _camera.CenterOn(_projection.FromArt(anchor) + new NumericsVector2(0, -40));
     }
 
+    internal void PrepareHumanDamPreview()
+    {
+        _questScreen = null;
+        _encounterScreen = null;
+        _camera.CenterOn(_projection.FromArt(new MapPosition(770, 690)));
+    }
+
     internal void CaptureRecruitmentPurchasePreview() => _recruitmentScreen?.CapturePurchasePreview();
 
     private float _nightBlend;
@@ -288,14 +371,21 @@ internal sealed class ExplorationScreen : IGameScreen
         if (IsPressed(keyboard, _previousKeyboard, Keys.F3)) ShowNavigation = !ShowNavigation;
         if (_openPanel != ExplorationPanelKind.None)
         {
-            if (IsPressed(keyboard, _previousKeyboard, Keys.Escape) ||
-                IsPressed(keyboard, _previousKeyboard, Keys.Back) ||
+            var escapePressed = IsPressed(keyboard, _previousKeyboard, Keys.Escape) ||
+                                IsPressed(keyboard, _previousKeyboard, Keys.Back);
+            if (_openPanel == ExplorationPanelKind.Journal && _panels.HasQuestDetails && escapePressed)
+            {
+                _panels.CloseQuestDetails();
+            }
+            else if (escapePressed ||
                 clicked && ExplorationPanels.CloseButton.Contains(mouse.Position) ||
                 _openPanel == ExplorationPanelKind.Map && IsPressed(keyboard, _previousKeyboard, Keys.M) ||
                 _openPanel == ExplorationPanelKind.Journal && IsPressed(keyboard, _previousKeyboard, Keys.J))
                 _openPanel = ExplorationPanelKind.None;
             else if (IsPressed(keyboard, _previousKeyboard, Keys.M)) _openPanel = ExplorationPanelKind.Map;
             else if (IsPressed(keyboard, _previousKeyboard, Keys.J)) _openPanel = ExplorationPanelKind.Journal;
+            if (_openPanel == ExplorationPanelKind.Journal)
+                _panels.UpdateJournalInput(_campaign, mouse.Position, mouse.ScrollWheelValue, clicked);
             _previousMouse = mouse;
             _previousKeyboard = keyboard;
             return;
@@ -379,7 +469,19 @@ internal sealed class ExplorationScreen : IGameScreen
                 var quest = _campaign.Quests.FirstOrDefault(candidate => candidate.PointOfInterestId == point.Id);
                 if (quest is not null && !_campaign.CompletedQuestIds.Contains(quest.Id))
                 {
-                    _questScreen = new QuestChoiceScreen(_canvas, quest, choiceId => ResolveQuestChoice(quest, choiceId),
+                    if (!_campaign.CanAccessQuest(quest.Id))
+                    {
+                        _interactionMessage = quest.Id switch
+                        {
+                            "bell-house" => "СНАЧАЛА НУЖНО ПРОЙТИ СЕВЕРНУЮ ПЕРЕПРАВУ.",
+                            "old-customs" => "СНАЧАЛА ЗАПИШИТЕ ПОКАЗАНИЯ В ДОМЕ КОЛОКОЛА.",
+                            "dam-approach" => "ПЛОТИНА ОТКРОЕТСЯ ТОЛЬКО ПОСЛЕ ВЫБОРА В ТАМОЖНЕ.",
+                            _ => "СНАЧАЛА ВЫПОЛНИТЕ ПРЕДЫДУЩЕЕ УСЛОВИЕ КАМПАНИИ."
+                        };
+                        return;
+                    }
+                    _questScreen = new QuestChoiceScreen(_canvas, _assets, quest,
+                        choiceId => ResolveQuestChoice(quest, choiceId),
                         () => _questScreen = null, _currentMouse, _currentKeyboard);
                     return;
                 }
@@ -392,7 +494,13 @@ internal sealed class ExplorationScreen : IGameScreen
             }
             if (encounter is not null && _campaign.CanAccessEncounter(encounter.Id))
             {
-                _encounterScreen = new EncounterScreen(_canvas, _assets, _units, _hero, encounter,
+                var safetyPreview = _campaign.PreviewEncounterSafetySupply(encounter.Id, _units, _movement.Position);
+                if (!safetyPreview.Success)
+                {
+                    _interactionMessage = safetyPreview.Message;
+                    return;
+                }
+                _encounterScreen = new EncounterScreen(_canvas, _assets, _units, safetyPreview, encounter,
                     () => StartEncounter(point), () => _encounterScreen = null, _currentMouse, _currentKeyboard);
                 return;
             }
@@ -437,6 +545,7 @@ internal sealed class ExplorationScreen : IGameScreen
             _interactionMessage = result.Message;
             return;
         }
+        RefreshCampaignNavigation();
         SaveProgress();
         var branchBattle = _campaign.Encounters.FirstOrDefault(encounter =>
             _campaign.CanAccessEncounter(encounter.Id) &&
@@ -449,6 +558,10 @@ internal sealed class ExplorationScreen : IGameScreen
         }
         else if (quest.Id == "guide-introduction")
             _interactionMessage = "КРЕСТЬЯНСКОЕ ПАСТБИЩЕ — К ЮГУ ПО ТРОПЕ.";
+        else if (_map.Id == "human-01" && quest.Id == "old-customs")
+            _interactionMessage = choiceId == "raise-watch"
+                ? "ЖИВЫЕ УШЛИ С БЕЖЕНЦАМИ. ЭДРИК ОСТАЛСЯ С ПОГИБШИМ ДОЗОРОМ."
+                : "ЭДРИК СОХРАНИЛ ОТРЯД. ДО НЕКРОПОЛЯ ЕЩЁ ПРЕДСТОИТ ДОЙТИ.";
         else
             _interactionMessage = "РЕШЕНИЕ ПРИНЯТО.";
     }
@@ -476,13 +589,7 @@ internal sealed class ExplorationScreen : IGameScreen
         var result = _campaign!.ResolveEncounter(session);
         if (!result.Success) return result;
         _battleScreen = null;
-        _movement = new MovementSelection(CreateMovementMap(_movement.Position), _movement.Position);
-        if (_travel is not null && _map.Navigation is { } navigation)
-        {
-            _surface = new(navigation, _campaign.IsUnlocked);
-            _travel = new(_surface, _travel.Position);
-            _travelPoint = null;
-        }
+        RefreshCampaignNavigation();
         _interactionMessage = result.Victory
             ? $"ПОБЕДА: +{result.GoldAwarded} ЗОЛОТА, +{result.ExperienceAwarded} ОПЫТА. ПОТЕРИ СОХРАНЕНЫ."
             : _campaign.IsDefeated
@@ -490,6 +597,16 @@ internal sealed class ExplorationScreen : IGameScreen
                 : "ПОРАЖЕНИЕ. ПОТЕРИ СОХРАНЕНЫ. МОЖНО ВЕРНУТЬСЯ К ПОСЕЛЕНИЮ И ПОПОЛНИТЬ ОТРЯД.";
         SaveProgress();
         return result;
+    }
+
+    private void RefreshCampaignNavigation()
+    {
+        var movementPosition = _movement.Position;
+        _movement = new MovementSelection(CreateMovementMap(movementPosition), movementPosition);
+        if (_travel is null) return;
+        _travel.RefreshNavigation();
+        _surface = _travel.Surface;
+        _travelPoint = null;
     }
 
     private void SaveProgress()
@@ -515,7 +632,8 @@ internal sealed class ExplorationScreen : IGameScreen
             _movement.Path.IsReachable ? _movement.Path.Coordinates : Array.Empty<HexCoord>(), _hover,
             VisibleIdleActors(), _idleSeconds,
             drawHero: !_previewNorthTrail, travel: _travel, hoverPosition: _hoverPosition, showNavigation: ShowNavigation,
-            activeQuestPoints: ActiveQuestPoints());
+            activeQuestPoints: ActiveQuestPoints(), activeEncounterPoints: ActiveEncounterPoints(),
+            activeRecruitmentPoints: ActiveRecruitmentPoints());
         DrawMapPlaque();
         var hoveredPoint = _travel is not null ? _hoverPoint : _hover is { } coordinate && _pointsByCoordinate.TryGetValue(coordinate, out var points)
             ? points.FirstOrDefault() : null;
@@ -526,28 +644,28 @@ internal sealed class ExplorationScreen : IGameScreen
         if (_openPanel == ExplorationPanelKind.Map)
             _panels.DrawMap(_map, _projection, _campaign, _movement.Position, _travel?.Position, ShowNavigation, _nightBlend);
         else if (_openPanel == ExplorationPanelKind.Journal)
-            _panels.DrawJournal(_campaign);
+            _panels.DrawJournal(_campaign, _map);
     }
 
     private IReadOnlyDictionary<string, string> VisibleIdleActors()
     {
         var actors = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (_map.Id != "flora-01") return actors;
-        actors["guide-dialogue"] = "unit.flora.thorn-guard.idle";
-        if (_campaign is null) return actors;
-        if (!_campaign.CompletedQuestIds.Contains("pasture-choice"))
-            actors["pasture-request"] = "unit.human.militia.idle";
-        if (_campaign.CanAccessRecruitmentSite("peasant-recruitment"))
-            actors["peasant-recruitment"] = "unit.human.militia.idle";
+        if (_map.Id == "flora-01")
+        {
+            actors["guide-dialogue"] = "unit.flora.thorn-guard.idle";
+            if (_campaign is null) return actors;
+            if (!_campaign.CompletedQuestIds.Contains("pasture-choice"))
+                actors["pasture-request"] = "unit.human.militia.idle";
+            if (_campaign.CanAccessRecruitmentSite("peasant-recruitment"))
+                actors["peasant-recruitment"] = "unit.human.militia.idle";
+        }
+        if (_campaign is null || _units is null) return actors;
 
         foreach (var encounter in _campaign.Encounters.Where(encounter => _campaign.CanAccessEncounter(encounter.Id)))
         {
-            var unitIds = encounter.EnemyArmy.Select(troop => troop.UnitTypeId).ToHashSet(StringComparer.Ordinal);
-            actors[encounter.PointOfInterestId] = unitIds.Contains("human.inquisitor")
-                ? "unit.human.inquisitor.idle"
-                : unitIds.Contains("human.banner-knight") ? "unit.human.banner-knight.idle"
-                : unitIds.Contains("human.militia") ? "unit.human.militia.idle"
-                : "unit.flora.thorn-guard.idle";
+            var representative = encounter.EnemyArmy.FirstOrDefault();
+            var unit = representative is null ? null : _units.Get(representative.UnitTypeId);
+            if (unit is not null) actors[encounter.PointOfInterestId] = unit.ArtKey + ".idle";
         }
         return actors;
     }
@@ -563,11 +681,21 @@ internal sealed class ExplorationScreen : IGameScreen
         _canvas.Rect(x + 10, y + 10, width - 20, height - 20, new Color(218, 202, 157));
         _canvas.Frame(x + 10, y + 10, width - 20, height - 20, new Color(83, 57, 34), 2);
         var victory = _campaign?.IsVictory == true;
-        _font.Draw(victory ? "ОСТРОВ СПАСЁН" : "КАМПАНИЯ ЗАВЕРШЕНА", x + 72, y + 35,
+        var humanCampaign = _map.Id == "human-01";
+        var undeadEnding = humanCampaign && _campaign!.SelectedChoiceIds.GetValueOrDefault("old-customs") == "raise-watch";
+        var title = humanCampaign
+            ? victory ? undeadEnding ? "ОПИСЬ ВЫНЕСЕНА" : "НАБЕГИ ОСТАНОВЛЕНЫ" : "ДОЛИНА ОСТАЛАСЬ БЕЗ ЗАЩИТЫ"
+            : victory ? "ОСТРОВ СПАСЁН" : "КАМПАНИЯ ЗАВЕРШЕНА";
+        var body = humanCampaign
+            ? victory
+                ? undeadEnding ? "ВТОРАЯ ОПИСЬ СОХРАНЕНА. НИЖНИЕ ПОСЁЛКИ ОСТАЛИСЬ СУХИМИ."
+                    : "НЕКРОПОЛЬ ЗАМОЛЧАЛ. КОМАНДОВАНИЮ ЕЩЁ ОТВЕЧАТЬ ЗА ПРИКАЗ."
+                : "ОТРЯД РАЗБИТ. ПРИКАЗ И ИМЕНА НЕ ДОШЛИ ДО ВЫЖИВШИХ."
+            : victory ? "ПРЕДВОДИТЕЛЬ ЛЮДЕЙ ПОБЕЖДЁН. ФЛОРА ЗАЩИТИЛА ОСТРОВ."
+                : "АРМИЯ ЛИАРЫ ПАЛА. ОСТРОВ ОСТАЛСЯ БЕЗ ЗАЩИТЫ.";
+        _font.Draw(title, x + 42, y + 35,
             new Color(58, 43, 28), 3);
-        _font.Draw(victory ? "ПРЕДВОДИТЕЛЬ ЛЮДЕЙ ПОБЕЖДЁН. ФЛОРА ЗАЩИТИЛА ОСТРОВ."
-                : "АРМИЯ ЛИАРЫ ПАЛА. ОСТРОВ ОСТАЛСЯ БЕЗ ЗАЩИТЫ.", x + 42, y + 88,
-            new Color(76, 59, 37), 1);
+        _font.Draw(body, x + 42, y + 88, new Color(76, 59, 37), 1);
         _font.Draw("R — НАЧАТЬ КАМПАНИЮ ЗАНОВО     ESC — ВЫХОД", x + 52, y + 126,
             new Color(76, 59, 37), 1);
     }
@@ -648,25 +776,31 @@ internal sealed class ExplorationScreen : IGameScreen
     {
         var actors = VisibleIdleActors();
         var activeQuests = ActiveQuestPoints();
+        var activeEncounters = ActiveEncounterPoints();
+        var activeRecruitment = ActiveRecruitmentPoints();
         return _map.PointsOfInterest.Where(point => AdventureMapRenderer.IsPointVisible(point,
-                _map.Id == "flora-01", actors, activeQuests) &&
-                (point.Type != "recruitment" || _campaign?.CanAccessRecruitmentSite(point.RecruitmentSiteId ?? "") == true) &&
-                (point.Type != "encounter" || _campaign?.Encounters.Any(encounter =>
-                    encounter.PointOfInterestId == point.Id && _campaign.CanAccessEncounter(encounter.Id)) == true))
+                _map.Id == "flora-01", actors, activeQuests, activeEncounters, activeRecruitment))
             .Select(point =>
             {
                 var anchor = InteractionPosition(point);
+                var artPosition = _projection.FromArt(position);
+                var artAnchor = _projection.FromArt(anchor);
+                var pointer = new Point((int)artPosition.X, (int)artPosition.Y);
+                var ground = new Point((int)artAnchor.X, (int)artAnchor.Y);
                 var actorHit = hitSprites && actors.ContainsKey(point.Id) && AdventureMapRenderer.IsIdleActorHit(
-                    _projection.FromArt(position), _projection.FromArt(anchor), _map.Id == "flora-01",
+                    artPosition, artAnchor, _map.Id == "flora-01",
                     activeQuests?.Contains(point.Id) == true);
                 var buildingHit = hitSprites && point.Type == "recruitment" &&
                     RecruitmentPointArt.GetAssetKey(point.RecruitmentSiteId) is not null &&
-                    RecruitmentPointArt.Bounds(new Point((int)_projection.FromArt(anchor).X,
-                        (int)_projection.FromArt(anchor).Y), _map.Id == "flora-01")
-                    .Contains((int)_projection.FromArt(position).X, (int)_projection.FromArt(position).Y);
+                    RecruitmentPointArt.Bounds(ground, _map.Id == "flora-01", point.RecruitmentSiteId)
+                    .Contains(pointer);
+                var locationHit = hitSprites && point.Type == "quest" &&
+                    HumanLocationArt.GetAssetKey(point.Id) is not null &&
+                    HumanLocationArt.HitTest(ground, _map.Id == "flora-01", pointer);
                 if (hitSprites) anchor = new(anchor.X, anchor.Y - 15);
                 var distance = MapPosition.Distance(position, anchor);
-                return (Point: point, Anchor: anchor, Distance: distance, Hit: actorHit || buildingHit || distance <= radius);
+                return (Point: point, Anchor: anchor, Distance: distance,
+                    Hit: actorHit || buildingHit || locationHit || distance <= radius);
             })
             .Where(item => item.Hit && (hitSprites || _travel!.CanInteractWith(item.Anchor, radius)))
             .OrderBy(item => item.Distance)
@@ -679,7 +813,22 @@ internal sealed class ExplorationScreen : IGameScreen
         if (_campaign is null) return null;
         var completed = _campaign.CompletedQuestIds;
         return _campaign.Quests.Where(quest => !completed.Contains(quest.Id))
+            .Where(quest => _campaign.CanAccessQuest(quest.Id))
             .Select(quest => quest.PointOfInterestId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+    }
+
+    private IReadOnlySet<string>? ActiveEncounterPoints() => _campaign?.Encounters
+        .Where(encounter => _campaign.CanAccessEncounter(encounter.Id))
+        .Select(encounter => encounter.PointOfInterestId).ToHashSet(StringComparer.Ordinal);
+
+    private IReadOnlySet<string>? ActiveRecruitmentPoints()
+    {
+        if (_campaign is null) return null;
+        var activeSiteIds = _campaign.RecruitmentSites.Where(site => _campaign.CanAccessRecruitmentSite(site.Id))
+            .Select(site => site.Id).ToHashSet(StringComparer.Ordinal);
+        return _map.PointsOfInterest.Where(point => point.Type == "recruitment" &&
+                point.RecruitmentSiteId is { } siteId && activeSiteIds.Contains(siteId))
+            .Select(point => point.Id).ToHashSet(StringComparer.Ordinal);
     }
 
     private MapPosition InteractionPosition(WorldPointOfInterest point) => _projection.ToArt(

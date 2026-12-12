@@ -7,6 +7,7 @@ using Game.Core.World;
 using Game.Core.Content;
 using Game.Core.Combat;
 using Game.Core.Combat.Generation;
+using Game.Core.Navigation;
 
 namespace Game.Core.Campaigns;
 
@@ -22,12 +23,20 @@ public sealed class Campaign
     private readonly ReadOnlyCollection<CampaignEncounter> _encounters;
     private readonly HashSet<string> _completedEncounterIds = new(StringComparer.Ordinal);
     private readonly CampaignProgressionRules _progression;
+    private readonly string? _startingFactionId;
+    private readonly bool _hasNonEmptyStartingArmy;
+    private readonly WorldMap? _worldMap;
+    private readonly int _contentVersion;
+    private int _progressionContentVersion;
     private CampaignBattle? _activeEncounter;
 
     public int CompletedBattleCount { get; private set; }
     public bool IsNight => CompletedBattleCount / 2 % 2 == 1;
 
     public Hero Hero { get; }
+    public bool CanAccessQuest(string questId) => !IsDefeated && !IsVictory &&
+        !string.IsNullOrWhiteSpace(questId) && _quests.ContainsKey(questId) &&
+        Meets(_progression.QuestRequirements.GetValueOrDefault(questId));
     public IReadOnlyList<Quest> Quests => _questView;
     public IReadOnlySet<string> CompletedQuestIds => _completedQuestIds.ToHashSet(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, string> SelectedChoiceIds =>
@@ -35,21 +44,39 @@ public sealed class Campaign
     public IReadOnlyList<RecruitmentSite> RecruitmentSites => _recruitmentSiteView;
     public IReadOnlyList<CampaignEncounter> Encounters => _encounters;
     public IReadOnlySet<string> CompletedEncounterIds => _completedEncounterIds.ToHashSet(StringComparer.Ordinal);
-    public bool IsVictory => _progression.VictoryEncounterId is not null &&
-        _completedEncounterIds.Contains(_progression.VictoryEncounterId);
+    public bool IsVictory => _completedEncounterIds.Any(_progression.VictoryEncounterIds.Contains);
     public bool IsDefeated { get; private set; }
-    public bool IsUnlocked(string unlockId) => !string.IsNullOrWhiteSpace(unlockId) &&
+    public bool IsUnlocked(string unlockId) => !string.IsNullOrWhiteSpace(unlockId) && !IsUnlockRevoked(unlockId) &&
         ((_progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) &&
           _completedEncounterIds.Contains(encounterId)) ||
          (_progression.UnlockEncounterOptions.TryGetValue(unlockId, out var encounterOptions) &&
-          encounterOptions.Any(_completedEncounterIds.Contains)));
+          encounterOptions.Any(_completedEncounterIds.Contains)) ||
+         (_progression.ChoiceUnlockRequirements.TryGetValue(unlockId, out var choiceUnlock) &&
+          Meets(choiceUnlock)));
+    private bool IsUnlockRevoked(string unlockId) =>
+        _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
+        requirement.QuestId is not null && requirement.ChoiceId is not null &&
+        _selectedChoiceIds.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
     public bool CanAccessEncounter(string encounterId) => !IsDefeated && !IsVictory &&
         !_completedEncounterIds.Contains(encounterId) &&
         _encounters.Any(encounter => encounter.Id == encounterId) &&
         Meets(_progression.EncounterRequirements.GetValueOrDefault(encounterId));
-    public bool CanAccessRecruitmentSite(string siteId) => !IsDefeated && !IsVictory &&
-        _recruitmentSites.ContainsKey(siteId) &&
-        Meets(_progression.RecruitmentRequirements.GetValueOrDefault(siteId));
+    public bool IsEncounterBlockedByChoice(string encounterId)
+    {
+        if (!_progression.EncounterRequirements.TryGetValue(encounterId, out var requirement) ||
+            requirement.QuestId is null || requirement.ChoiceId is null ||
+            !_selectedChoiceIds.TryGetValue(requirement.QuestId, out var selectedChoice))
+            return false;
+        return selectedChoice != requirement.ChoiceId;
+    }
+    public bool CanAccessRecruitmentSite(string siteId)
+    {
+        if (IsDefeated || IsVictory || !_recruitmentSites.TryGetValue(siteId, out var site) ||
+            Hero.FactionId != _startingFactionId && site.AllowForeignUnits ||
+            site.FactionId is not null && site.FactionId != Hero.FactionId && !site.AllowForeignUnits)
+            return false;
+        return Meets(_progression.RecruitmentRequirements.GetValueOrDefault(siteId));
+    }
 
     public BattleMap CreateTravelMap(WorldMap map, HexCoord currentPosition)
     {
@@ -91,10 +118,14 @@ public sealed class Campaign
     }
 
     public Campaign(Hero hero, IEnumerable<Quest> quests, IEnumerable<RecruitmentSite>? recruitmentSites = null,
-        IEnumerable<CampaignEncounter>? encounters = null, CampaignProgressionRules? progression = null)
+        IEnumerable<CampaignEncounter>? encounters = null, CampaignProgressionRules? progression = null,
+        WorldMap? worldMap = null, int contentVersion = 0)
     {
         ArgumentNullException.ThrowIfNull(hero);
         ArgumentNullException.ThrowIfNull(quests);
+        if (contentVersion < 0) throw new ArgumentOutOfRangeException(nameof(contentVersion));
+        _contentVersion = contentVersion;
+        _progressionContentVersion = contentVersion;
         Hero = hero;
         _quests = new Dictionary<string, Quest>(StringComparer.Ordinal);
         foreach (var quest in quests)
@@ -122,6 +153,67 @@ public sealed class Campaign
             throw new ArgumentException("Campaign encounters require unique ids and world points.", nameof(encounters));
         _encounters = Array.AsReadOnly(encounterArray);
         _progression = progression ?? new CampaignProgressionRules();
+        _startingFactionId = hero.FactionId;
+        _hasNonEmptyStartingArmy = hero.Army.Stacks.Count > 0;
+        _worldMap = worldMap;
+    }
+
+    public EncounterSupplyResult EnsureEncounterSafetySupply(string encounterId, UnitCatalog catalog,
+        HexCoord? heroPosition = null)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var preview = PreviewEncounterSafetySupply(encounterId, catalog, heroPosition);
+        if (!preview.Success) return new(false, false, preview.Message);
+        if (!preview.WillSupply) return new(true, false, preview.Message);
+        if (!Hero.Army.TryReplace(preview.Army.Select(troop => new TroopStack(troop.UnitTypeId, troop.Count))))
+            return new(false, false, "The encounter safety army could not be applied.");
+        return new(true, true, "Emergency supplies were added to the army.");
+    }
+
+    public EncounterSafetyPreview PreviewEncounterSafetySupply(string encounterId, UnitCatalog catalog,
+        HexCoord? heroPosition = null)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var currentArmy = Hero.Army.Stacks.Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray();
+        if (_activeEncounter is not null)
+            return new(false, false, "Emergency supplies cannot be issued during an encounter.", currentArmy);
+        var encounter = _encounters.FirstOrDefault(candidate => candidate.Id == encounterId);
+        if (encounter is null || !CanAccessEncounter(encounterId))
+            return new(false, false, "The encounter is not available for emergency supplies.", currentArmy);
+        if (encounter.SafetyArmy.Count == 0)
+            return new(true, false, "This encounter does not require emergency supplies.", currentArmy);
+        if (Hero.Army.Stacks.Count == 0)
+            return new(false, false, "Emergency supplies cannot restore an empty army.", currentArmy);
+        if (HasAccessibleAffordableRecruitment(catalog, heroPosition))
+            return new(true, false, "Affordable recruitment is available.", currentArmy);
+
+        var stacks = currentArmy.Select(stack => (stack.UnitTypeId, stack.Count)).ToList();
+        foreach (var target in encounter.SafetyArmy)
+        {
+            var unit = catalog.Get(target.UnitTypeId);
+            if (unit is null || unit.FactionId != Hero.FactionId ||
+                (long)target.Count * unit.HitPoints > int.MaxValue)
+                return new(false, false, $"Safety stack '{target.UnitTypeId}' is invalid for this army.", currentArmy);
+
+            var index = stacks.FindIndex(stack => stack.UnitTypeId == target.UnitTypeId);
+            if (index >= 0)
+            {
+                if (stacks[index].Count < target.Count)
+                    stacks[index] = (target.UnitTypeId, target.Count);
+            }
+            else
+            {
+                stacks.Add((target.UnitTypeId, target.Count));
+            }
+        }
+
+        if (stacks.Count > Army.MaximumStacks)
+            return new(false, false, "The army cannot accept the configured safety stacks.", currentArmy);
+        var resultArmy = Array.AsReadOnly(stacks.Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray());
+        var willSupply = !stacks.SequenceEqual(currentArmy.Select(stack => (stack.UnitTypeId, stack.Count)));
+        return new(true, willSupply,
+            willSupply ? "Emergency supplies will be added before this battle." : "The army meets this encounter's safety minimum.",
+            resultArmy);
     }
 
     public EncounterStartResult TryStartEncounter(WorldPointOfInterest point, HexCoord heroPosition, UnitCatalog catalog)
@@ -137,6 +229,9 @@ public sealed class Campaign
             return new(false, "This encounter is already completed.");
         if (!CanAccessEncounter(encounter.Id))
             return new(false, "This encounter is locked by campaign progress.");
+        var supply = EnsureEncounterSafetySupply(encounter.Id, catalog, heroPosition);
+        if (!supply.Success)
+            return new(false, supply.Message);
         if (Hero.Army.Stacks.Count == 0)
             return new(false, "Recruit an army before starting this encounter.");
 
@@ -162,7 +257,7 @@ public sealed class Campaign
         var units = Deploy(startingArmy, BattleSide.Player).Concat(Deploy(encounter.EnemyArmy, BattleSide.Enemy));
         var battle = new Battle(field.Map, units, new Random(encounter.Seed));
         _activeEncounter = new CampaignBattle(this, encounter, field, battle, startingArmy);
-        return new(true, "Encounter started.", _activeEncounter);
+        return new(true, supply.Supplied ? "Encounter started. Emergency supplies were added." : "Encounter started.", _activeEncounter);
 
         IEnumerable<BattleUnit> Deploy(IReadOnlyList<EncounterTroop> troops, BattleSide side)
         {
@@ -183,6 +278,45 @@ public sealed class Campaign
                     definition.IsRanged, ability: definition.Ability, unitTypeId: definition.Id);
             }
         }
+    }
+
+    private bool HasAccessibleAffordableRecruitment(UnitCatalog catalog, HexCoord? heroPosition)
+    {
+        var economy = new EconomyRules();
+        AdventurePathfinder? pathfinder = null;
+        MapPosition? from = null;
+        if (_worldMap?.Navigation is { } navigation && heroPosition is { } position)
+        {
+            var currentPoint = _worldMap.PointsOfInterest.FirstOrDefault(point => point.Coordinate == position);
+            if (currentPoint is not null && navigation.Points.TryGetValue(currentPoint.Id, out var current))
+            {
+                pathfinder = new AdventurePathfinder(new AdventureSurface(navigation, IsUnlocked));
+                from = current;
+            }
+        }
+
+        foreach (var site in _recruitmentSites.Values)
+        {
+            if (!CanAccessRecruitmentSite(site.Id)) continue;
+            if (pathfinder is not null && from is { } start)
+            {
+                var point = _worldMap!.PointsOfInterest.FirstOrDefault(candidate =>
+                    candidate.RecruitmentSiteId == site.Id);
+                if (point is null || !_worldMap.Navigation!.Points.TryGetValue(point.Id, out var target) ||
+                    !pathfinder.FindPath(start, target).IsReachable)
+                    continue;
+            }
+            foreach (var offer in site.Offers)
+            {
+                var definition = catalog.Get(offer.UnitTypeId);
+                var price = economy.GetAdjustedUnitCost(Hero, site, offer);
+                if (offer.RemainingStock > 0 && price is { } unitCost && Hero.Gold >= unitCost &&
+                    definition is not null && definition.FactionId == Hero.FactionId &&
+                    Hero.Army.CanAdd(offer.UnitTypeId, 1))
+                    return true;
+            }
+        }
+        return false;
     }
 
     public EncounterResolution ResolveEncounter(CampaignBattle session)
@@ -267,6 +401,8 @@ public sealed class Campaign
     {
         if (IsDefeated || IsVictory)
             return new ChoiceResult(false, "The campaign has ended.");
+        if (_activeEncounter is not null)
+            return new ChoiceResult(false, "A story choice cannot be made during an active encounter.");
         if (string.IsNullOrWhiteSpace(questId) || string.IsNullOrWhiteSpace(choiceId))
         {
             return new ChoiceResult(false, "A quest id and a choice id are required.");
@@ -276,6 +412,9 @@ public sealed class Campaign
         {
             return new ChoiceResult(false, $"Quest '{questId}' was not found.");
         }
+
+        if (!CanAccessQuest(questId))
+            return new ChoiceResult(false, "This story choice is locked by campaign progress.");
 
         if (_completedQuestIds.Contains(questId))
         {
@@ -288,10 +427,18 @@ public sealed class Campaign
             return new ChoiceResult(false, $"Choice '{choiceId}' was not found in quest '{questId}'.");
         }
 
-        if (!Hero.TryChangeGold(choice.GoldChange))
+        if (!Hero.CanChangeGold(choice.GoldChange))
         {
             return new ChoiceResult(false, "The hero does not have enough gold for this choice.");
         }
+
+        if (choice.FactionId is not null && !Hero.CanChangeFactionAndArmy(choice.FactionId, choice.ReplacementArmy))
+            return new ChoiceResult(false, "The campaign cannot apply this faction change safely.");
+
+        if (!Hero.TryChangeGold(choice.GoldChange))
+            return new ChoiceResult(false, "The hero's resources changed before the choice could be applied.");
+        if (choice.FactionId is not null && !Hero.TryChangeFactionAndArmy(choice.FactionId, choice.ReplacementArmy))
+            return new ChoiceResult(false, "The campaign could not replace the army for this choice.");
 
         Hero.ChangeReputation(choice.ReputationChange);
         _completedQuestIds.Add(questId);
@@ -314,6 +461,8 @@ public sealed class Campaign
                 .Select(pair => new SavedQuestChoice(pair.Key, pair.Value)).ToArray(),
             Hero.Skills.Select(skill => skill.Id).ToArray(), Hero.Artifacts.Select(artifact => artifact.Id).ToArray())
         {
+            CampaignContentVersion = _contentVersion,
+            ProgressionContentVersion = _progressionContentVersion,
             RecruitmentStocks = GetRecruitmentStockSnapshot(),
             CompletedEncounterIds = _completedEncounterIds.Order(StringComparer.Ordinal).ToArray(),
             IsDefeated = IsDefeated,
@@ -330,6 +479,10 @@ public sealed class Campaign
         if (save is null || save.CompletedEncounterIds is null || save.CompletedQuestIds is null ||
             save.SelectedChoices is null || save.RecruitmentStocks is null || save.Army is null ||
             save.SkillIds is null || save.ArtifactIds is null ||
+            save.CampaignContentVersion < 0 || save.CampaignContentVersion > _contentVersion ||
+            save.ProgressionContentVersion is < 0 ||
+            save.ProgressionContentVersion is { } progressionVersion &&
+                progressionVersion > save.CampaignContentVersion ||
             save.CampaignId != campaignId || save.HeroId != Hero.Id ||
             save.HeroName != Hero.Name || save.MapId != map.Id || save.SkillIds.Count != 0 || save.ArtifactIds.Count != 0)
             return Fail(out error, "Save belongs to another campaign or contains unsupported hero items.");
@@ -339,6 +492,7 @@ public sealed class Campaign
             return Fail(out error, "Saved hero position is missing or impassable.");
 
         var completedEncounters = save.CompletedEncounterIds.ToHashSet(StringComparer.Ordinal);
+        var savedProgressionVersion = save.ProgressionContentVersion ?? save.CampaignContentVersion;
         if (completedEncounters.Count != save.CompletedEncounterIds.Count ||
             completedEncounters.Any(id => !_encounters.Any(encounter => encounter.Id == id)))
             return Fail(out error, "Saved encounter progress contains unknown or duplicate ids.");
@@ -353,15 +507,29 @@ public sealed class Campaign
             !save.CompletedQuestIds.Order(StringComparer.Ordinal)
                 .SequenceEqual(selectedChoices.Keys.Order(StringComparer.Ordinal)))
             return Fail(out error, "Saved choices and completed quests do not match this campaign.");
-        if (!HasReachableEncounterHistory(completedEncounters, selectedChoices))
+        if (!HasReachableEncounterHistory(completedEncounters, selectedChoices,
+                campaignId == "human-01" && savedProgressionVersion < 3))
             return Fail(out error, "Saved encounter progress violates campaign progression requirements.");
         if (save.IsDefeated && (!_progression.DefeatOnArmyWipe || save.Army.Count != 0))
             return Fail(out error, "Defeated save must belong to a campaign that ends on an army wipe and have no army.");
-        if (save.IsDefeated && _progression.VictoryEncounterId is { } victoryEncounterId &&
-            completedEncounters.Contains(victoryEncounterId))
+        if (save.CompletedEncounterIds.Count(id => _progression.VictoryEncounterIds.Contains(id)) > 1)
+            return Fail(out error, "A campaign save cannot contain more than one completed victory encounter.");
+        if (save.IsDefeated && _progression.VictoryEncounterIds.Any(completedEncounters.Contains))
             return Fail(out error, "A defeated save cannot also contain the campaign's victory encounter.");
+        var factionChoices = selectedChoices.Select(pair => _quests[pair.Key].GetChoice(pair.Value)!)
+            .Where(choice => choice.FactionId is not null).ToArray();
+        if (factionChoices.Length > 1)
+            return Fail(out error, "Saved choices contain more than one campaign faction transition.");
+        if (_progression.DefeatOnArmyWipe && (_hasNonEmptyStartingArmy || factionChoices.Length > 0) &&
+            !save.IsDefeated && save.Army.Count == 0)
+            return Fail(out error, "A campaign save cannot have an empty army without a defeat state.");
+        var resultingFactionId = factionChoices.SingleOrDefault()?.FactionId ?? _startingFactionId ?? playerFactionId;
         bool WasRecruitmentAvailable(RecruitmentSite site)
         {
+            if (resultingFactionId != _startingFactionId && site.AllowForeignUnits)
+                return false;
+            if (site.FactionId is not null && site.FactionId != resultingFactionId && !site.AllowForeignUnits)
+                return false;
             var requirement = _progression.RecruitmentRequirements.GetValueOrDefault(site.Id);
             return requirement is null || requirement.RequiredEncounterIds.All(completedEncounters.Contains) &&
                 (requirement.RequiredUnlockIds?.All(IsUnlockedInSave) ?? true) &&
@@ -369,7 +537,7 @@ public sealed class Campaign
                     (requirement.ChoiceId is null || choice == requirement.ChoiceId));
         }
         if (save.Army.Any(stack => stack is null || units.Get(stack.UnitId) is not { } unit ||
-                unit.FactionId != playerFactionId && !_recruitmentSites.Values.Any(site =>
+                unit.FactionId != resultingFactionId && !_recruitmentSites.Values.Any(site =>
                     site.GetOffer(stack.UnitId) is not null && WasRecruitmentAvailable(site))))
             return Fail(out error, "Saved army contains unknown units or units from another faction.");
         if (save.SkillIds.Count != 0 || save.ArtifactIds.Count != 0)
@@ -381,13 +549,65 @@ public sealed class Campaign
         if (!ValidRestockTimers(save.RecruitmentStocks) ||
             save.CompletedBattleCount is { } battleCount && battleCount < save.CompletedEncounterIds.Count)
             return Fail(out error, "Saved battle clock or restock timers are invalid.");
-        var savedStocks = save.RecruitmentStocks.GroupBy(stock => (stock.SiteId, stock.UnitId))
+        IReadOnlyList<SavedRecruitmentStock> recruitmentStocks = save.RecruitmentStocks;
+        SavedRecruitmentStock? relocatedKnightStock = null;
+        // Human content v2 moves the existing knight offer from the citadel to the
+        // post-crossing Order site. Its stock and restock clock belong to that same
+        // offer; preserving both avoids replenishing a depleted legacy shop for free.
+        if (campaignId == "human-01" && _contentVersion >= 2 && save.CampaignContentVersion < 2 &&
+            _recruitmentSites.ContainsKey("human-order-recruitment"))
+        {
+            var oldKnightStocks = recruitmentStocks.Where(stock => stock.SiteId == "citadel-recruitment" &&
+                stock.UnitId == "human.banner-knight").ToArray();
+            if (oldKnightStocks.Length != 1 || oldKnightStocks[0].RemainingStock is < 0 or > 3)
+                return Fail(out error, "Legacy knight recruitment stock is missing or invalid.");
+            relocatedKnightStock = oldKnightStocks[0] with { SiteId = "human-order-recruitment" };
+            recruitmentStocks = recruitmentStocks.Where(stock => stock.SiteId != "citadel-recruitment" ||
+                stock.UnitId != "human.banner-knight").ToArray();
+        }
+        var savedStocks = recruitmentStocks.GroupBy(stock => (stock.SiteId, stock.UnitId))
             .ToDictionary(group => group.Key, group => group.First().RemainingStock);
         var expectedStocks = _recruitmentSites.Values.SelectMany(site => site.Offers.Select(offer =>
-            (Key: (site.Id, offer.UnitTypeId), offer.StartingStock))).ToArray();
-        if (savedStocks.Count != save.RecruitmentStocks.Count || savedStocks.Count != expectedStocks.Length ||
-            expectedStocks.Any(stock => !savedStocks.TryGetValue(stock.Key, out var count) ||
-                                        count < 0 || count > stock.StartingStock))
+            (Key: (site.Id, offer.UnitTypeId), Site: site, Offer: offer))).ToArray();
+        var expectedStockKeys = expectedStocks.Select(stock => stock.Key).ToHashSet();
+        if (savedStocks.Count != recruitmentStocks.Count ||
+            savedStocks.Keys.Any(key => !expectedStockKeys.Contains(key)))
+            return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+        foreach (var stock in expectedStocks)
+            if (savedStocks.TryGetValue(stock.Key, out var remaining) &&
+                (remaining < 0 || remaining > stock.Offer.StartingStock))
+                return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+
+        var stocksForRestore = new List<SavedRecruitmentStock>(expectedStocks.Length);
+        foreach (var site in _recruitmentSites.Values)
+        {
+            var siteOffers = site.Offers.Select(offer =>
+                (Key: (site.Id, offer.UnitTypeId), Offer: offer)).ToArray();
+            if (save.CampaignContentVersion < site.IntroducedInContentVersion)
+            {
+                if (recruitmentStocks.Any(stock => stock.SiteId == site.Id))
+                    return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+                stocksForRestore.AddRange(siteOffers.Select(stock =>
+                    relocatedKnightStock is { } knight && site.Id == knight.SiteId
+                        ? stock.Key.UnitTypeId == knight.UnitId
+                            ? knight
+                            : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId,
+                                stock.Offer.StartingStock, knight.BattlesUntilRestock)
+                        : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId, stock.Offer.StartingStock)));
+            }
+            else
+            {
+                foreach (var stock in siteOffers)
+                {
+                    if (!recruitmentStocks.Any(saved => saved.SiteId == stock.Key.Id &&
+                            saved.UnitId == stock.Key.UnitTypeId))
+                        return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+                    stocksForRestore.Add(recruitmentStocks.Single(saved => saved.SiteId == stock.Key.Id &&
+                        saved.UnitId == stock.Key.UnitTypeId));
+                }
+            }
+        }
+        if (!ValidRestockTimers(stocksForRestore))
             return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
 
         if (save.IsDefeated && save.Army.Count != 0)
@@ -400,58 +620,141 @@ public sealed class Campaign
                  .FindPath(navigation.Start, adventurePosition).IsReachable))
             return Fail(out error, "Saved adventure position is outside walkable areas or behind a locked route.");
         if (!Hero.TryRestoreCampaignState(save.Gold, save.Reputation, save.Experience, save.Level,
-                save.SkillPoints, save.Army))
+                save.SkillPoints, save.Army, resultingFactionId))
             return Fail(out error, "Saved hero resources or army are invalid.");
         if (!TryRestoreChoices(save.SelectedChoices) ||
             !TryRestoreProgress(new CampaignProgressSnapshot(save.CompletedEncounterIds, save.IsDefeated)) ||
-            !TryRestoreRecruitmentStock(save.RecruitmentStocks).Success)
+            !TryRestoreRecruitmentStock(stocksForRestore).Success)
             return Fail(out error, "Campaign progress could not be restored.");
 
         CompletedBattleCount = save.CompletedBattleCount ?? save.CompletedEncounterIds.Count;
+        _progressionContentVersion = savedProgressionVersion;
         if (save.CompletedBattleCount is null)
             foreach (var site in _recruitmentSites.Values.Where(site =>
                          site.Offers.Any(offer => offer.RemainingStock < offer.StartingStock)))
-                site.RecordPurchase();
+                if (relocatedKnightStock is not { BattlesUntilRestock: > 0 } moved || site.Id != moved.SiteId)
+                    site.RecordPurchase();
         return true;
 
-        bool IsUnlockedInSave(string unlockId) =>
-            _progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) && completedEncounters.Contains(encounterId) ||
+        bool IsUnlockedInSave(string unlockId) => !IsRevokedInSave(unlockId) &&
+            (_progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) && completedEncounters.Contains(encounterId) ||
             _progression.UnlockEncounterOptions.TryGetValue(unlockId, out var encounterOptions) &&
-            encounterOptions.Any(completedEncounters.Contains);
+            encounterOptions.Any(completedEncounters.Contains) ||
+            _progression.ChoiceUnlockRequirements.TryGetValue(unlockId, out var choiceUnlock) &&
+            MeetsChoiceUnlockInSave(choiceUnlock));
+
+        bool IsRevokedInSave(string unlockId) =>
+            _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
+            requirement.QuestId is not null && requirement.ChoiceId is not null &&
+            selectedChoices.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
+
+        bool MeetsChoiceUnlockInSave(CampaignAccessRequirement requirement) =>
+            requirement.RequiredEncounterIds.All(completedEncounters.Contains) &&
+            (requirement.RequiredUnlockIds?.All(IsUnlockedInSave) ?? true) &&
+            requirement.QuestId is not null && selectedChoices.TryGetValue(requirement.QuestId, out var selected) &&
+            requirement.ChoiceId is not null && selected == requirement.ChoiceId;
     }
 
     private bool HasReachableEncounterHistory(IReadOnlySet<string> completed,
-        IReadOnlyDictionary<string, string> choices)
+        IReadOnlyDictionary<string, string> choices, bool legacyHumanProgression)
     {
         var reachable = new HashSet<string>(StringComparer.Ordinal);
-        var pending = completed.ToHashSet(StringComparer.Ordinal);
-        var madeProgress = true;
-        while (madeProgress && pending.Count > 0)
+        var reachableChoices = new Dictionary<string, string>(StringComparer.Ordinal);
+        var pendingEncounters = completed.ToHashSet(StringComparer.Ordinal);
+        var pendingChoices = choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        while (pendingEncounters.Count > 0 || pendingChoices.Count > 0)
         {
-            madeProgress = false;
-            foreach (var encounterId in pending.ToArray())
+            // Replay an encounter as soon as its current gates permit it. A later
+            // quest choice may revoke that gate, even though the encounter was
+            // legally won before the player made the choice.
+            var availableEncounter = pendingEncounters.Order(StringComparer.Ordinal)
+                .FirstOrDefault(encounterId => !RequiresVictoryPrerequisite(
+                        EncounterRequirement(encounterId)) &&
+                    MeetsInSave(EncounterRequirement(encounterId)));
+            if (availableEncounter is not null)
             {
-                if (!MeetsInSave(_progression.EncounterRequirements.GetValueOrDefault(encounterId)))
-                    continue;
-                reachable.Add(encounterId);
-                pending.Remove(encounterId);
-                madeProgress = true;
+                reachable.Add(availableEncounter);
+                pendingEncounters.Remove(availableEncounter);
+                continue;
             }
+
+            var availableChoices = pendingChoices.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Where(pair => !RequiresVictoryPrerequisite(QuestRequirement(pair.Key)) &&
+                    MeetsInSave(QuestRequirement(pair.Key))).ToArray();
+            var availableChoice = availableChoices.FirstOrDefault(pair =>
+                !RevokesUnlockNeededByPendingAction(pair.Key, pair.Value));
+            if (availableChoice.Key is null && availableChoices.Length > 0)
+                availableChoice = availableChoices[0];
+            if (availableChoice.Key is null)
+            {
+                break;
+            }
+
+            reachableChoices.Add(availableChoice.Key, availableChoice.Value);
+            pendingChoices.Remove(availableChoice.Key);
         }
 
-        return pending.Count == 0;
+        return pendingEncounters.Count == 0 && pendingChoices.Count == 0;
+
+        bool RequiresVictoryPrerequisite(CampaignAccessRequirement? requirement) => requirement is not null &&
+            requirement.RequiredEncounterIds.Any(_progression.VictoryEncounterIds.Contains);
 
         bool MeetsInSave(CampaignAccessRequirement? requirement) => requirement is null ||
+            !RequiresVictoryPrerequisite(requirement) &&
             (requirement.RequiredEncounterIds.All(reachable.Contains) &&
              (requirement.RequiredUnlockIds?.All(IsUnlockedInReachableSet) ?? true) &&
              (requirement.QuestId is null ||
-              (choices.TryGetValue(requirement.QuestId, out var choiceId) &&
+              (reachableChoices.TryGetValue(requirement.QuestId, out var choiceId) &&
                (requirement.ChoiceId is null || requirement.ChoiceId == choiceId))));
 
-        bool IsUnlockedInReachableSet(string unlockId) =>
-            _progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) && reachable.Contains(encounterId) ||
+        bool IsUnlockedInReachableSet(string unlockId) => !IsRevokedInReachableSet(unlockId) &&
+            (_progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) &&
+            !_progression.VictoryEncounterIds.Contains(encounterId) && reachable.Contains(encounterId) ||
             _progression.UnlockEncounterOptions.TryGetValue(unlockId, out var encounterOptions) &&
-            encounterOptions.Any(reachable.Contains);
+            encounterOptions.Any(encounter => !_progression.VictoryEncounterIds.Contains(encounter) && reachable.Contains(encounter)) ||
+            _progression.ChoiceUnlockRequirements.TryGetValue(unlockId, out var choiceUnlock) &&
+            MeetsInSave(choiceUnlock));
+
+        bool IsRevokedInReachableSet(string unlockId) =>
+            _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
+            requirement.QuestId is not null && requirement.ChoiceId is not null &&
+            reachableChoices.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
+
+        bool RevokesUnlockNeededByPendingAction(string questId, string choiceId)
+        {
+            foreach (var (unlockId, revocation) in _progression.UnlockRevocationRequirements)
+            {
+                if (revocation.QuestId != questId || revocation.ChoiceId != choiceId) continue;
+                if (pendingEncounters.Any(encounterId =>
+                        EncounterRequirement(encounterId)?.RequiredUnlockIds?.Contains(unlockId) == true))
+                    return true;
+                if (pendingChoices.Keys.Any(pendingQuestId => pendingQuestId != questId &&
+                        QuestRequirement(pendingQuestId)?
+                            .RequiredUnlockIds?.Contains(unlockId) == true))
+                    return true;
+            }
+            return false;
+        }
+
+        CampaignAccessRequirement? EncounterRequirement(string encounterId)
+        {
+            if (legacyHumanProgression)
+            {
+                if (encounterId == "western-necropolis")
+                    return new CampaignAccessRequirement([], "old-customs", "stand-with-living");
+                if (encounterId == "citadel-archive")
+                    return new CampaignAccessRequirement(["dam-guard"], "old-customs", "raise-watch",
+                        ["southern-dam"]);
+            }
+            return _progression.EncounterRequirements.GetValueOrDefault(encounterId);
+        }
+
+        CampaignAccessRequirement? QuestRequirement(string questId)
+        {
+            if (legacyHumanProgression && questId == "old-customs")
+                return new CampaignAccessRequirement([], "bell-house", "take-testimony");
+            return _progression.QuestRequirements.GetValueOrDefault(questId);
+        }
     }
 
     private static bool Fail(out string error, string message)
@@ -482,6 +785,8 @@ public sealed class Campaign
             snapshot.CompletedEncounterIds.Any(string.IsNullOrWhiteSpace) ||
             snapshot.CompletedEncounterIds.Distinct(StringComparer.Ordinal).Count() != snapshot.CompletedEncounterIds.Count ||
             snapshot.CompletedEncounterIds.Any(id => !_encounters.Any(encounter => encounter.Id == id)) ||
+            snapshot.CompletedEncounterIds.Count(id => _progression.VictoryEncounterIds.Contains(id)) > 1 ||
+            (snapshot.IsDefeated && snapshot.CompletedEncounterIds.Any(_progression.VictoryEncounterIds.Contains)) ||
             (snapshot.IsDefeated && (!_progression.DefeatOnArmyWipe || Hero.Army.Stacks.Count != 0)))
             return false;
         _completedEncounterIds.Clear();

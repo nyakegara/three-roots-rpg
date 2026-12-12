@@ -36,6 +36,24 @@ public sealed class AdventurePointVisibilityTests
         Assert.False(AdventureMapRenderer.IsPointVisible(Point("gate", "gate"), true, Actors(), null));
     }
 
+    [Fact]
+    public void EncounterAndRecruitmentMarkersUseTheirCurrentAvailabilityForDrawingAndHitTesting()
+    {
+        var encounter = Point("necropolis", "encounter");
+        var recruitment = Point("enemy-recruitment", "recruitment");
+        var visibleEncounters = new HashSet<string> { "ford" };
+        var visibleRecruitment = new HashSet<string> { "human-camp" };
+
+        Assert.False(AdventureMapRenderer.IsPointVisible(encounter, false, Actors(), null,
+            visibleEncounters, visibleRecruitment));
+        Assert.False(AdventureMapRenderer.IsPointVisible(recruitment, false, Actors(), null,
+            visibleEncounters, visibleRecruitment));
+        Assert.True(AdventureMapRenderer.IsPointVisible(Point("ford", "encounter"), false, Actors(), null,
+            visibleEncounters, visibleRecruitment));
+        Assert.True(AdventureMapRenderer.IsPointVisible(Point("human-camp", "recruitment"), false, Actors(), null,
+            visibleEncounters, visibleRecruitment));
+    }
+
     private static WorldPointOfInterest Point(string id, string type) => new(id, type, id, new HexCoord(0, 0));
     private static IReadOnlyDictionary<string, string> Actors(string? id = null) => id is null
         ? new Dictionary<string, string>() : new Dictionary<string, string> { [id] = "unit.idle" };

@@ -11,6 +11,7 @@ public sealed class CampaignBattle
     public Battle Battle { get; }
     public bool IsNight => Owner.IsNight;
     public string HeroId => Owner.Hero.Id;
+    public string PlayerFactionId => Owner.Hero.FactionId ?? "flora";
     internal Campaign Owner { get; }
     internal IReadOnlyList<EncounterTroop> StartingArmy { get; }
 

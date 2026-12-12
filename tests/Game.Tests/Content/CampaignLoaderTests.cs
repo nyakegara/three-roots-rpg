@@ -28,6 +28,128 @@ public sealed class CampaignLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Load_ValidQuestDialogueRetainsStructuredSceneAndCast()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","stageBackgroundKey":"vn.scene.human.old-customs","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human","actorSpriteKey":"vn.actor.edric","avatarKey":"vn.avatar.edric"},{"id":"witness","name":"Witness","portraitKey":"portrait.human.caretaker","actorSpriteKey":"vn.actor.caretaker","avatarKey":"vn.avatar.caretaker","visibleFromLine":1}],"lines":[{"speakerId":"hero","text":"First line."},{"speakerId":"witness","text":"Second line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        var scene = result.Definition!.Quests.Single().Quest.Dialogue!;
+        Assert.Equal("scene.fixture", scene.BackgroundKey);
+        Assert.Equal("vn.scene.human.old-customs", scene.StageBackgroundKey);
+        Assert.Equal("Witness", scene.GetParticipant("witness")!.Name);
+        Assert.Equal(1, scene.GetParticipant("witness")!.VisibleFromLine);
+        Assert.Equal("vn.actor.caretaker", scene.GetParticipant("witness")!.ActorSpriteKey);
+        Assert.Equal("vn.avatar.caretaker", scene.GetParticipant("witness")!.AvatarKey);
+        Assert.Equal("Second line.", scene.Lines[1].Text);
+    }
+
+    [Fact]
+    public void Load_VisualNovelActorSpritesRequireCompleteCastAndAtMostThreeParticipants()
+    {
+        var mixedCast = """{"backgroundKey":"scene.fixture","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human","actorSpriteKey":"vn.actor.hero"},{"id":"witness","name":"Witness","portraitKey":"portrait.human.caretaker"}],"lines":[{"speakerId":"hero","text":"Line."}]}""";
+        var mixedFolder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: mixedCast);
+        var mixedResult = LoadTemporaryCampaign(mixedFolder);
+
+        Assert.False(mixedResult.Success);
+        Assert.Contains(mixedResult.Errors, error => error.Message.Contains(
+            "actorSpriteKey for every participant or omit it for all", StringComparison.Ordinal));
+
+        var fourActors = string.Join(",", Enumerable.Range(0, 4).Select(index =>
+            $"{{\"id\":\"speaker-{index}\",\"name\":\"Speaker {index}\",\"portraitKey\":\"portrait.human\",\"actorSpriteKey\":\"vn.actor.{index}\"}}"));
+        var tooMany = $"{{\"backgroundKey\":\"scene.fixture\",\"participants\":[{fourActors}],\"lines\":[{{\"speakerId\":\"speaker-0\",\"text\":\"Line.\"}}]}}";
+        var tooManyFolder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: tooMany);
+        var tooManyResult = LoadTemporaryCampaign(tooManyFolder);
+
+        Assert.False(tooManyResult.Success);
+        Assert.Contains(tooManyResult.Errors, error => error.Message.Contains(
+            "visual-novel actor sprites support at most 3 participants", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Load_QuestDialogueUnknownSpeakerReturnsDiagnostic()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":"hero","name":"Hero","portraitKey":"portrait.human"}],"lines":[{"speakerId":"missing","text":"Line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("unknown speaker 'missing'", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_QuestDialogueNormalizesParticipantIdsBeforeCheckingDuplicates()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":"edric","name":"Edric","portraitKey":"portrait.human"},{"id":" edric ","name":"Duplicate","portraitKey":"portrait.human"}],"lines":[{"speakerId":"edric","text":"Line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("duplicate participant id 'edric'",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_QuestDialogueNormalizesSpeakerIdsForParticipantLookup()
+    {
+        var dialogue = """{"backgroundKey":"scene.fixture","participants":[{"id":" edric ","name":"Edric","portraitKey":"portrait.human"}],"lines":[{"speakerId":"edric","text":"Line."}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.Equal("edric", result.Definition!.Quests.Single().Quest.Dialogue!.Lines.Single().SpeakerId);
+    }
+
+    [Fact]
+    public void Load_QuestDialogueWithTooManyParticipantsReturnsDiagnostic()
+    {
+        var participants = string.Join(",", Enumerable.Range(0, 10).Select(index =>
+            $"{{\"id\":\"speaker-{index}\",\"name\":\"Speaker {index}\",\"portraitKey\":\"portrait.human\"}}"));
+        var dialogue = $"{{\"backgroundKey\":\"scene.fixture\",\"participants\":[{participants}],\"lines\":[{{\"speakerId\":\"speaker-0\",\"text\":\"Line.\"}}]}}";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, dialogue: dialogue);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("at most 9 participants",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_ChoiceDescriptionAboveVisibleLimitReturnsDiagnostic()
+    {
+        var choice = $"{{\"id\":\"choice\",\"description\":\"{new string('x', 609)}\",\"goldChange\":0,\"reputationChange\":0}}";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, choice: choice);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("608-character display limit",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_ChoiceDescriptionAboveWrappedLineLimitReturnsDiagnostic()
+    {
+        var description = string.Join(' ', Enumerable.Repeat(new string('x', 38), 9));
+        Assert.InRange(description.Length, 1, 608);
+        Assert.Equal(9, Game.Core.Campaigns.CampaignTextLayout.Wrap(description, 76).Count);
+        var choice = $"{{\"id\":\"choice\",\"description\":\"{description}\",\"goldChange\":0,\"reputationChange\":0}}";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, choice: choice);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("8-line display limit",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void Load_MapWithDuplicateCoordinates_ReturnsMapDiagnostic()
     {
         var folder = WriteContent("flora.scout", "quest-one", duplicateTile: true);
@@ -75,6 +197,24 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Contains(result.Errors, error => error.Message.Contains("duplicate recruitment site", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public void Load_NegativeRecruitmentSiteContentVersionReturnsDiagnosticInsteadOfThrowing()
+    {
+        var folder = WriteSiteContent("site-point", "site-one", "flora.scout");
+        var campaignPath = Path.Combine(folder, "content", "campaigns", "campaign.json");
+        var campaign = File.ReadAllText(campaignPath).Replace(
+            "\"pointOfInterestId\":\"site-point\",\"offers\":",
+            "\"pointOfInterestId\":\"site-point\",\"introducedInContentVersion\":-1,\"offers\":",
+            StringComparison.Ordinal);
+        File.WriteAllText(campaignPath, campaign);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("introducedInContentVersion",
+            StringComparison.OrdinalIgnoreCase));
+    }
+
     [Theory]
     [InlineData("[]", "at least one offer")]
     [InlineData("[{\"unitId\":\"flora.scout\",\"startingStock\":0}]", "positive startingStock")]
@@ -101,6 +241,48 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Contains(result.Errors, error => error.Message.Contains("unlinked recruitment point", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData("{\"victoryEncounterIds\":[\"\"]}", "victory encounter")]
+    [InlineData("{\"choiceUnlocks\":{\"\":{\"questId\":\"quest\",\"choiceId\":\"choice\"}}}", "choice unlock")]
+    [InlineData("{\"choiceUnlocks\":{\"route-a\":{\"questId\":\"quest\",\"choiceId\":\"choice\",\"requiredUnlockIds\":[\"route-b\"]},\"route-b\":{\"questId\":\"quest\",\"choiceId\":\"choice\",\"requiredUnlockIds\":[\"route-a\"]}}}", "choice unlock")]
+    public void Load_InvalidProgressionReturnsDiagnosticsInsteadOfThrowing(string progression, string expectedError)
+    {
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, progression: progression);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains(expectedError, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("{}", "specific quest choice")]
+    [InlineData("{\"questId\":\"quest\",\"choiceId\":\"choice\",\"requiredEncounterIds\":[\"fight\"]}", "specific quest choice")]
+    [InlineData("{\"questId\":\"quest\",\"choiceId\":\"unknown\"}", "unknown choice")]
+    public void Load_InvalidUnlockRevocationsReturnDiagnosticsInsteadOfThrowing(
+        string revocation, string expectedError)
+    {
+        var progression = "{\"unlockEncounterIds\":{\"north-route\":\"fight\"},\"unlockRevocations\":{\"north-route\":" + revocation + "}}";
+        var folder = WriteRevocationContent(progression);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains(expectedError, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Load_RejectsReplacementArmyStackWhoseHitPointsWouldOverflowBattleState()
+    {
+        var choice = """{"id":"change","description":"Change","factionId":"flora","replacementArmy":[{"unitId":"flora.scout","count":2147483647}]}""";
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, choice: choice);
+
+        var result = LoadTemporaryCampaign(folder);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Errors, error => error.Message.Contains("replacement", StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public void Load_ContentDirectory_ReturnsThreePlayableCampaignDefinitions()
     {
@@ -116,11 +298,26 @@ public sealed class CampaignLoaderTests : IDisposable
             string.Join(Environment.NewLine, result.Errors)));
         Assert.Equal(3, campaigns.Length);
         Assert.Equal(4, campaigns[0].Definition!.Quests.Count);
-        Assert.All(campaigns.Skip(1), result => Assert.Equal(3, result.Definition!.Quests.Count));
-        Assert.All(campaigns.Skip(1), result => Assert.All(result.Definition!.Quests,
-            quest => Assert.Equal(2, quest.Quest.Choices.Count)));
+        var human = campaigns[1].Definition!;
+        var undead = campaigns[2].Definition!;
+        Assert.Equal(7, human.Quests.Count);
+        Assert.All(human.Quests, entry => Assert.NotNull(entry.Quest.Dialogue));
+        Assert.Equal(7, human.Quests.Select(entry => entry.Quest.Dialogue!.BackgroundKey).Distinct().Count());
+        var customsDialogue = human.Quests.Single(entry => entry.Quest.Id == "old-customs").Quest.Dialogue!;
+        Assert.Equal(3, customsDialogue.Participants.Single(person => person.Id == "morwen").VisibleFromLine);
+        Assert.Equal("morwen", customsDialogue.Lines[3].SpeakerId);
+        Assert.Equal("Морвен", customsDialogue.GetParticipant("morwen")!.Name);
+        Assert.Equal(3, human.Quests.Count(quest => quest.Quest.IsOptional));
+        Assert.Equal(3, undead.Quests.Count);
+        Assert.Equal(2, human.Quests.Single(quest => quest.Quest.Id == "old-customs").Quest.Choices.Count);
+        Assert.All(human.Quests.Where(quest => !quest.Quest.IsOptional && quest.Quest.Id != "old-customs"),
+            quest => Assert.Single(quest.Quest.Choices));
+        Assert.All(human.Quests.Where(quest => quest.Quest.IsOptional),
+            quest => Assert.Equal(2, quest.Quest.Choices.Count));
+        Assert.All(undead.Quests, quest => Assert.Equal(2, quest.Quest.Choices.Count));
         Assert.Empty(campaigns[0].Definition!.Recruitment);
-        Assert.All(campaigns.Skip(1), result => Assert.Equal(5, result.Definition!.Recruitment.Count));
+        Assert.Equal(7, human.RecruitmentSites.Count);
+        Assert.Equal(5, undead.Recruitment.Count);
         Assert.Equal(3, campaigns.Select(result => result.Definition!.Map.Id).Distinct().Count());
         Assert.Equal(new[] { "flora", "human", "undead" }, campaigns
             .Select(result => result.Definition!.PlayerFactionId).Order(StringComparer.Ordinal).ToArray());
@@ -150,7 +347,7 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal("north-gate", first.Map.Tiles.Single(tile => tile.Coordinate == new Game.Core.Geometry.HexCoord(10, -16)).RequiredUnlock);
         Assert.Equal(new Game.Core.Geometry.HexCoord(12, -12),
             first.Map.PointsOfInterest.Single(point => point.Id == "north-gate").Coordinate);
-        Assert.Empty(campaigns[1].Definition!.RecruitmentSites);
+        Assert.Equal(7, human.RecruitmentSites.Count);
         Assert.Empty(campaigns[2].Definition!.RecruitmentSites);
         Assert.Equal(10, first.Encounters.Count);
         Assert.Contains(first.Encounters, encounter => encounter.Id == "mountain-outpost" &&
@@ -158,8 +355,12 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Contains(first.Encounters, encounter => encounter.Id == "final-landing" &&
             new[] { "human.militia", "human.longbow", "human.banner-knight", "human.order-hunter", "human.inquisitor" }
                 .All(unitId => encounter.EnemyArmy.Any(troop => troop.UnitTypeId == unitId)));
-        Assert.Empty(campaigns[1].Definition!.Encounters);
-        Assert.Empty(campaigns[2].Definition!.Encounters);
+        Assert.Equal(11, human.Encounters.Count);
+        Assert.Equal(new[] { "citadel-archive", "dam-guard", "eastern-watch", "empty-hamlet",
+                "evacuation-road", "flooded-road", "necropolis-approach", "silent-ford", "supply-cache",
+                "western-necropolis", "western-raiders" },
+            human.Encounters.Select(encounter => encounter.Id).Order(StringComparer.Ordinal));
+        Assert.Empty(undead.Encounters);
         var state = first.CreateGameState();
         Assert.Equal(first.HeroName, state.Hero.Name);
         Assert.Equal(first.StartingGold, state.Hero.Gold);
@@ -186,9 +387,9 @@ public sealed class CampaignLoaderTests : IDisposable
         var result = UnitCatalog.Load(Path.Combine(AppContext.BaseDirectory, "content", "units", "units.json"));
 
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
-        Assert.Equal(17, result.Catalog!.Units.Count);
+        Assert.Equal(15, result.Catalog!.Units.Count);
         Assert.Equal(5, result.Catalog.Units.Count(unit => unit.FactionId == "flora"));
-        Assert.Equal(7, result.Catalog.Units.Count(unit => unit.FactionId == "human"));
+        Assert.Equal(5, result.Catalog.Units.Count(unit => unit.FactionId == "human"));
         Assert.Equal(5, result.Catalog.Units.Count(unit => unit.FactionId == "undead"));
         Assert.All(result.Catalog.Units, unit =>
         {
@@ -214,7 +415,8 @@ public sealed class CampaignLoaderTests : IDisposable
         return new CampaignLoader(units.Catalog!).Load(Path.Combine(content, "campaigns", "campaign.json"));
     }
 
-    private string WriteContent(string unitId, string pointId, bool duplicateTile, string mapFile = "../maps/map.json")
+    private string WriteContent(string unitId, string pointId, bool duplicateTile, string mapFile = "../maps/map.json",
+        string? choice = null, string? progression = null, string? dialogue = null)
     {
         var folder = Path.Combine(Path.GetTempPath(), $"campaign-{Guid.NewGuid():N}");
         var unitsDirectory = Path.Combine(folder, "content", "units");
@@ -225,9 +427,12 @@ public sealed class CampaignLoaderTests : IDisposable
         Directory.CreateDirectory(campaignsDirectory);
         _temporaryDirectories.Add(folder);
         File.WriteAllText(Path.Combine(unitsDirectory, "units.json"), """
-        {"units":[{"id":"flora.scout","factionId":"flora","name":"Разведчик","hitPoints":8,"damage":3,"speed":7,"movement":5,"range":1,"isRanged":false,"recruitmentCost":12,"artKey":"unit.flora.scout"}]}
+        {"units":[{"id":"flora.scout","factionId":"flora","name":"Разведчик","hitPoints":8,"damage":3,"speed":7,"movement":5,"range":1,"isRanged":false,"recruitmentCost":12,"artKey":"unit.flora.scout"},{"id":"human.guard","factionId":"human","name":"Страж","hitPoints":9,"damage":3,"speed":6,"movement":4,"range":1,"isRanged":false,"recruitmentCost":12,"artKey":"unit.human.guard"}]}
         """);
         var duplicate = duplicateTile ? ", { \"q\": 0, \"r\": 0, \"terrain\": \"grass\" }" : string.Empty;
+        var choiceJson = choice ?? """{"id":"choice","description":"Choice","goldChange":5,"reputationChange":1}""";
+        var progressionField = progression is null ? string.Empty : $",\"progression\":{progression}";
+        var dialogueField = dialogue is null ? string.Empty : $",\"dialogue\":{dialogue}";
         File.WriteAllText(Path.Combine(mapsDirectory, "map.json"), $$"""
         {
           "id":"fixture-map","name":"Fixture","width":2,"height":1,"start":{"q":0,"r":0},
@@ -241,7 +446,7 @@ public sealed class CampaignLoaderTests : IDisposable
           "playerFactionId":"flora","enemyFactionId":"human","mapFile":"{{mapFile}}",
           "hero":{"id":"hero","name":"Hero","startingGold":100},
           "recruitment":[{"unitId":"{{unitId}}","startingStock":5}],
-          "quests":[{"id":"quest","title":"Quest","pointOfInterestId":"{{pointId}}","choices":[{"id":"choice","description":"Choice","goldChange":5,"reputationChange":1}]}]
+          "quests":[{"id":"quest","title":"Quest","pointOfInterestId":"{{pointId}}","choices":[{{choiceJson}}]{{dialogueField}}}]{{progressionField}}
         }
         """);
         return folder;
@@ -269,6 +474,24 @@ public sealed class CampaignLoaderTests : IDisposable
         var siteJson = $$"""{"id":"{{siteId}}","pointOfInterestId":"{{pointId}}","offers":{{offerJson}}}""";
         campaign = campaign.Replace("\"recruitment\":[", $"\"recruitmentSites\":[{siteJson}" +
             (extraSite is null ? "" : "," + extraSite) + "],\"recruitment\":[", StringComparison.Ordinal);
+        File.WriteAllText(campaignPath, campaign);
+        return folder;
+    }
+
+    private string WriteRevocationContent(string progression)
+    {
+        var folder = WriteContent("flora.scout", "quest-one", duplicateTile: false, progression: progression);
+        var mapPath = Path.Combine(folder, "content", "maps", "map.json");
+        var map = File.ReadAllText(mapPath).Replace(
+            "\"pointsOfInterest\":[{\"id\":\"quest-one\"",
+            "\"pointsOfInterest\":[{\"id\":\"fight-point\",\"type\":\"encounter\",\"name\":\"Fight\",\"q\":0,\"r\":0},{\"id\":\"quest-one\"",
+            StringComparison.Ordinal);
+        File.WriteAllText(mapPath, map);
+
+        var campaignPath = Path.Combine(folder, "content", "campaigns", "campaign.json");
+        var campaign = File.ReadAllText(campaignPath).Replace("\"quests\":[",
+            "\"encounters\":[{\"id\":\"fight\",\"pointOfInterestId\":\"fight-point\",\"name\":\"Fight\",\"seed\":1,\"enemyArmy\":[{\"unitId\":\"human.guard\",\"count\":1}],\"goldReward\":0,\"experienceReward\":0}],\"quests\":[",
+            StringComparison.Ordinal);
         File.WriteAllText(campaignPath, campaign);
         return folder;
     }

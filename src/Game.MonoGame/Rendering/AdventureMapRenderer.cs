@@ -35,9 +35,15 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
     }
 
     internal static bool IsPointVisible(WorldPointOfInterest point, bool compactMap,
-        IReadOnlyDictionary<string, string> idleActors, IReadOnlySet<string>? activeQuestPoints)
+        IReadOnlyDictionary<string, string> idleActors, IReadOnlySet<string>? activeQuestPoints,
+        IReadOnlySet<string>? activeEncounterPoints = null,
+        IReadOnlySet<string>? activeRecruitmentPoints = null)
     {
         if (point.Type.Equals("gate", StringComparison.OrdinalIgnoreCase)) return false;
+        if (point.Type.Equals("encounter", StringComparison.OrdinalIgnoreCase) &&
+            activeEncounterPoints is not null && !activeEncounterPoints.Contains(point.Id)) return false;
+        if (point.Type.Equals("recruitment", StringComparison.OrdinalIgnoreCase) &&
+            activeRecruitmentPoints is not null && !activeRecruitmentPoints.Contains(point.Id)) return false;
         if (compactMap && point.Type.Equals("encounter", StringComparison.OrdinalIgnoreCase))
             return idleActors.ContainsKey(point.Id);
         if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase) && activeQuestPoints is not null)
@@ -49,7 +55,9 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         HexCoord heroPosition, IReadOnlyList<HexCoord> route, HexCoord? hoveredTile,
         IReadOnlyDictionary<string, string> idleActors, float idleSeconds, bool drawHero = true,
         AdventureTravel? travel = null, MapPosition? hoverPosition = null, bool showNavigation = false,
-        IReadOnlySet<string>? activeQuestPoints = null)
+        IReadOnlySet<string>? activeQuestPoints = null,
+        IReadOnlySet<string>? activeEncounterPoints = null,
+        IReadOnlySet<string>? activeRecruitmentPoints = null)
     {
         _compactMap = map.Id == "flora-01";
         _heroId = map.Id switch { "human-01" => "edric", "undead-01" => "morven", _ => "flora" };
@@ -58,9 +66,10 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         using var clip = canvas.PushClip(viewport);
         var hasScenicGround = DrawGround(map, projection, camera);
         if (!hasScenicGround) DrawWater(map, projection, camera);
-        // Flora's authored landscape already contains its main trails.
+        // Authored landscapes already contain their main trails.
         // The graph stays invisible so it cannot draw straight lines across the art.
-        if (map.Id != "flora-01") DrawRoadNetwork(map, projection, camera);
+        if (map.Id != "flora-01" && (map.Id != "human-01" || !assets.HasAsset(AssetCatalog.HumanBorderGround)))
+            DrawRoadNetwork(map, projection, camera);
         if (travel is null) DrawRoute(map, projection, camera, route);
         else DrawFreeRoute(projection, camera, travel, hoverPosition);
         if (showNavigation && map.Navigation is { } navigation)
@@ -86,7 +95,8 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         foreach (var point in map.PointsOfInterest)
         {
             if (map.GetTile(point.Coordinate) is not { } tile) continue;
-            if (!IsPointVisible(point, _compactMap, idleActors, activeQuestPoints)) continue;
+            if (!IsPointVisible(point, _compactMap, idleActors, activeQuestPoints,
+                    activeEncounterPoints, activeRecruitmentPoints)) continue;
             var screen = camera.ToScreen(projection.ProjectPoint(point));
             if (idleActors.TryGetValue(point.Id, out var idleKey))
                 objects.Add((screen.Y, () => DrawIdleActor(point, idleKey, screen, idleSeconds)));
@@ -168,9 +178,15 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             return true;
         }
 
-        var groundKey = map.Id == "flora-01" ? AssetCatalog.FloraIslandGround : AssetCatalog.AdventureGround;
+        var groundKey = map.Id switch
+        {
+            "flora-01" => AssetCatalog.FloraIslandGround,
+            "human-01" when assets.HasAsset(AssetCatalog.HumanBorderGround) => AssetCatalog.HumanBorderGround,
+            _ => AssetCatalog.AdventureGround
+        };
         if (assets.TryDraw(canvas, groundKey, worldRect))
         {
+            if (map.Id == "human-01") HumanBorderArt.DrawDamEdit(canvas, assets, worldRect);
             canvas.Rect(0, 0, 1280, MapViewportHeight, new Color(32, 36, 25) * 0.19f);
             return true;
         }
@@ -333,6 +349,13 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         }
         else if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase))
         {
+            var locationArt = HumanLocationArt.GetAssetKey(point.Id);
+            if (locationArt is not null)
+            {
+                var bounds = HumanLocationArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap);
+                ContactShadow.Draw(canvas, assets.GetVisibleDestination(locationArt, bounds));
+                if (assets.TryDraw(canvas, locationArt, bounds)) return;
+            }
             ContactShadow.Draw(canvas, new Rectangle((int)p.X - 12, (int)p.Y + 2, 24, 4));
             canvas.Rect((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(211, 168, 73));
             canvas.Frame((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(81, 56, 32), 2);
@@ -357,7 +380,8 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             var assetKey = RecruitmentPointArt.GetAssetKey(point.RecruitmentSiteId);
             if (assetKey is not null)
             {
-                var bounds = RecruitmentPointArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap);
+                var bounds = RecruitmentPointArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap,
+                    point.RecruitmentSiteId);
                 ContactShadow.Draw(canvas, assets.GetVisibleDestination(assetKey, bounds));
                 if (!assets.TryDraw(canvas, assetKey, bounds))
                     DrawRecruitmentFallback(p);

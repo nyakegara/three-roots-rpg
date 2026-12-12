@@ -18,11 +18,25 @@ internal sealed class AssetCatalog : IDisposable
     public const string FloraPortrait = "portrait.flora";
     public const string HumanPortrait = "portrait.human";
     public const string UndeadPortrait = "portrait.undead";
+    public const string HumanCommanderPortrait = "portrait.human.commander";
+    public const string HumanCaretakerPortrait = "portrait.human.caretaker";
+    public const string HumanScribePortrait = "portrait.human.scribe";
+    public const string HumanPilotPortrait = "portrait.human.pilot";
+    public const string HumanKeeperPortrait = "portrait.human.keeper";
+    public const string HumanCitadelScene = "scene.human.citadel";
+    public const string HumanBellHouseScene = "scene.human.bell-house";
+    public const string HumanOldCustomsScene = "scene.human.old-customs";
+    public const string HumanDamApproachScene = "scene.human.dam-approach";
+    public const string HumanRefugeeRollScene = "scene.human.refugee-roll";
+    public const string HumanBoatManifestScene = "scene.human.boat-manifest";
+    public const string HumanSluiceRegisterScene = "scene.human.sluice-register";
     public const string AncientOak = "terrain.old-oak";
     public const string ForestTree = "terrain.forest-tree";
     public const string Treasure = "poi.treasure";
     public const string AdventureGround = "exploration.ground";
     public const string FloraIslandGround = "exploration.flora-island";
+    public const string HumanBorderGround = "exploration.human-border";
+    public const string HumanBorderDamEdit = "exploration.human-border-dam-edit-v3";
     public const string FloraIslandNorthWest = "exploration.flora-island-v5-nw";
     public const string FloraIslandNorthEast = "exploration.flora-island-v5-ne";
     public const string FloraIslandSouthWest = "exploration.flora-island-v5-sw";
@@ -30,6 +44,10 @@ internal sealed class AssetCatalog : IDisposable
     public const string RootGreenhouse = "poi.flora.root-greenhouse";
     public const string SunnyClearing = "poi.flora.sunny-clearing";
     public const string SporeCircle = "poi.flora.spore-circle";
+    public const string HumanBellHouse = "poi.human.bell-house";
+    public const string HumanOldCustoms = "poi.human.old-customs";
+    public const string HumanOrderBarracks = "poi.human.order-barracks";
+    public const string UndeadBurialYard = "poi.undead.burial-yard";
     public const string BattlefieldForestDay = "battlefield.forest.day";
     public const string BattlefieldForestNight = "battlefield.forest.night";
     private readonly Dictionary<string, TextureAsset> _textures = new();
@@ -54,11 +72,25 @@ internal sealed class AssetCatalog : IDisposable
         _ => FloraPortrait
     };
 
-    public AssetCatalog(GraphicsDevice device, int mapPixelSize = 0, string mapDetailStyle = "original")
+    public AssetCatalog(GraphicsDevice device, int mapPixelSize = 0, string mapDetailStyle = "original",
+        bool loadHumanBorder = false)
     {
         foreach (var key in new[] { FloraHero, HumanHero, UndeadHero, HumanGuard, Rock,
                      FloraPortrait, HumanPortrait, UndeadPortrait,
+                     HumanCommanderPortrait, HumanCaretakerPortrait, HumanScribePortrait,
+                     HumanPilotPortrait, HumanKeeperPortrait,
+                     HumanCitadelScene, HumanBellHouseScene, HumanOldCustomsScene,
+                     HumanDamApproachScene, HumanRefugeeRollScene, HumanBoatManifestScene,
+                     HumanSluiceRegisterScene,
+                     "vn.scene.human.citadel", "vn.scene.human.bell-house", "vn.scene.human.old-customs",
+                     "vn.scene.human.dam-approach", "vn.scene.human.refugee-roll",
+                     "vn.scene.human.boat-manifest", "vn.scene.human.sluice-register",
+                     "vn.actor.edric", "vn.actor.morwen", "vn.actor.commander", "vn.actor.caretaker",
+                     "vn.actor.scribe", "vn.actor.pilot", "vn.actor.keeper",
+                     "vn.avatar.edric", "vn.avatar.morwen", "vn.avatar.commander", "vn.avatar.caretaker",
+                     "vn.avatar.scribe", "vn.avatar.pilot", "vn.avatar.keeper",
                      AncientOak, ForestTree, Treasure, AdventureGround, FloraIslandGround,
+                     HumanBorderGround, HumanBorderDamEdit,
                      FloraIslandNorthWest, FloraIslandNorthEast,
                      FloraIslandSouthWest, FloraIslandSouthEast,
                      "unit.flora.sprout", "unit.flora.thorn-guard", "unit.flora.ember-bloom",
@@ -71,8 +103,10 @@ internal sealed class AssetCatalog : IDisposable
                      "unit.human.banner-knight.attack", "unit.human.order-hunter.attack",
                      "unit.human.inquisitor.attack", "unit.human.inquisitor.cast", "unit.human.longbow.released",
                      RootGreenhouse, SunnyClearing, SporeCircle,
+                     HumanBellHouse, HumanOldCustoms, HumanOrderBarracks, UndeadBurialYard,
                      BattlefieldForestDay, BattlefieldForestNight })
         {
+            if (key is HumanBorderGround or HumanBorderDamEdit && !loadHumanBorder) continue;
             var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", key + ".png");
             if (!File.Exists(path))
                 continue;
@@ -81,6 +115,8 @@ internal sealed class AssetCatalog : IDisposable
             {
                 using var stream = File.OpenRead(path);
                 var texture = LoadPremultiplied(device, stream, out var contentBounds);
+                if (key == HumanBorderDamEdit)
+                    HumanBorderArt.ApplyDamEditMask(texture);
                 if (mapPixelSize > 0 && key is FloraIslandNorthWest or FloraIslandNorthEast or
                     FloraIslandSouthWest or FloraIslandSouthEast)
                 {
@@ -290,6 +326,21 @@ internal sealed class AssetCatalog : IDisposable
             return false;
 
         canvas.Texture(asset.Texture, destination, opacity);
+        return true;
+    }
+
+    public bool TryDrawIntegerScaled(PixelCanvas canvas, string key, Rectangle destination, int scale = 2,
+        bool flipHorizontally = false)
+    {
+        if (scale <= 0) throw new ArgumentOutOfRangeException(nameof(scale));
+        if (!_textures.TryGetValue(key, out var asset) ||
+            asset.Texture.Width * scale != destination.Width ||
+            asset.Texture.Height * scale != destination.Height ||
+            destination.X % scale != 0 || destination.Y % scale != 0)
+            return false;
+
+        canvas.Texture(asset.Texture, new Rectangle(0, 0, asset.Texture.Width, asset.Texture.Height), destination,
+            flipHorizontally);
         return true;
     }
 

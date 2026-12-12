@@ -127,7 +127,13 @@ internal sealed class RecruitmentScreen : IGameScreen
     private void DrawOfferList()
     {
         DrawParchmentPanel(72, 132, 686, 394);
-        _font.Draw("ОТРЯДЫ РОЩИ", 91, 151, Ink, 2);
+        _font.Draw(_site.FactionId switch
+        {
+            "human" => "ОТРЯДЫ ЛЮДЕЙ",
+            "undead" => "ОТРЯДЫ НЕЖИТИ",
+            "flora" => "ОТРЯДЫ РОЩИ",
+            _ => "ОТРЯДЫ"
+        }, 91, 151, Ink, 2);
         for (var index = 0; index < _site.Offers.Count; index++)
         {
             var offer = _site.Offers[index];

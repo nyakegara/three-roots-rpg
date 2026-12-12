@@ -1,3 +1,4 @@
+using System.Reflection;
 using Game.Core.Combat;
 using Game.Core.Geometry;
 using Game.MonoGame.Rendering;
@@ -7,6 +8,16 @@ namespace Game.Tests;
 
 public sealed class BattleHudCommandTests
 {
+    [Fact]
+    public void FactionLabel_UsesCurrentArmyFactionIndependentlyOfHeroIdentity()
+    {
+        var factionLabel = typeof(BattleHud).GetMethod("FactionLabel", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.NotNull(factionLabel);
+        Assert.Equal("ЛЮДИ", factionLabel!.Invoke(null, ["human"]));
+        Assert.Equal("НЕЖИТЬ", factionLabel.Invoke(null, ["undead"]));
+        Assert.Equal("ФЛОРА", factionLabel.Invoke(null, ["flora"]));
+    }
+
     [Fact]
     public void PlayerCommands_AreUnavailableDuringActionAndReturnAfterIt()
     {

@@ -2,6 +2,7 @@ using Game.Core.Combat;
 using Game.Core.Combat.AI;
 using Game.Core.Combat.Generation;
 using Game.Core.Geometry;
+using Game.MonoGame.Rendering;
 using Xunit;
 
 namespace Game.Tests.Combat;
@@ -66,34 +67,41 @@ public sealed class HumanUnitMechanicsTests
     }
 
     [Fact]
-    public void InquisitorHammerAndFireHaveDifferentDamage()
+    public void InquisitorAutomaticallyUsesHammerAdjacentAndFireAtRange()
     {
         var inquisitor = new BattleUnit("inquisitor", BattleSide.Player, new(0, 0), 2,
             40, 12, 7, 3, 1, false, ability: UnitAbility.RadiantModes);
-        var target = Unit("target", BattleSide.Enemy, 1, 0, 1);
-        var battle = BattleWith(inquisitor, target);
-        battle.StartRound();
-        Assert.Equal(24, BattleRules.GetAttackDamage(inquisitor, target));
-        Assert.True(battle.TrySetAttackMode(inquisitor.Id, AttackMode.HolyFire));
-        Assert.Equal(16, BattleRules.GetAttackDamage(inquisitor, target));
-        Assert.True(battle.Attack(inquisitor.Id, target.Id));
-        Assert.Equal(14, target.RemainingHitPoints);
+        var adjacentTarget = new BattleUnit("adjacent", BattleSide.Enemy, new(1, 0), 1,
+            30, 1, 1, 1, 1, false);
+        var adjacentBattle = BattleWith(inquisitor, adjacentTarget);
+        adjacentBattle.StartRound();
+        Assert.Equal(AttackMode.Hammer, BattleRules.GetEffectiveAttackMode(inquisitor, adjacentTarget.Position));
+        Assert.Equal(24, BattleRules.GetAttackDamage(inquisitor, adjacentTarget));
+        Assert.False(adjacentBattle.TrySetAttackMode(inquisitor.Id, AttackMode.HolyFire));
+        Assert.True(adjacentBattle.Attack(inquisitor.Id, adjacentTarget.Id));
+        Assert.Equal(AttackMode.Hammer, inquisitor.AttackMode);
+        Assert.Equal(6, adjacentTarget.RemainingHitPoints);
     }
 
     [Fact]
-    public void InquisitorMayChooseFireForDistanceOrHammerForAdjacentTarget()
+    public void InquisitorUsesRangedAttackWithoutSpendingAnExtraAction()
     {
-        var inquisitor = Unit("inquisitor", BattleSide.Player, 0, 0, 8, UnitAbility.RadiantModes);
-        var distant = Unit("target", BattleSide.Enemy, 3, 0, 1);
+        var inquisitor = new BattleUnit("inquisitor", BattleSide.Player, new(0, 0), 2,
+            40, 12, 7, 3, 1, false, ability: UnitAbility.RadiantModes);
+        var distant = new BattleUnit("target", BattleSide.Enemy, new(3, 0), 1,
+            30, 1, 1, 1, 1, false);
         var battle = BattleWith(inquisitor, distant);
         battle.StartRound();
 
-        Assert.False(BattleRules.CanAttack(inquisitor, distant, battle.Map));
-        Assert.True(battle.TrySetAttackMode(inquisitor.Id, AttackMode.HolyFire));
-        Assert.Equal(6, BattleRules.GetEffectiveRange(inquisitor, battle.Map.GetTile(distant.Position)!));
         Assert.True(BattleRules.CanAttack(inquisitor, distant, battle.Map));
+        Assert.Equal(AttackMode.HolyFire, BattleRules.GetEffectiveAttackMode(inquisitor, distant.Position));
+        Assert.Equal(6, BattleRules.GetEffectiveRange(inquisitor, battle.Map.GetTile(distant.Position)!));
+        Assert.Equal(16, BattleRules.GetAttackDamage(inquisitor, distant));
         Assert.True(battle.Attack(inquisitor.Id, distant.Id));
+        Assert.Equal(AttackMode.HolyFire, inquisitor.AttackMode);
         Assert.False(battle.TrySetAttackMode(inquisitor.Id, AttackMode.Hammer));
+        Assert.Equal(14, distant.RemainingHitPoints);
+        Assert.Equal("УРОН ДАЛЬН. 16 / МОЛОТ 24", BattleHud.AttackDamageLabel(inquisitor));
     }
 
     [Fact]
@@ -103,12 +111,22 @@ public sealed class HumanUnitMechanicsTests
         var target = Unit("target", BattleSide.Player, 3, 0, 1);
         var interaction = new BattleInteraction(BattleWith(inquisitor, target));
 
-        var modeAction = interaction.StepOpponent();
-        Assert.Equal(BattleActionType.SetAttackMode, modeAction!.Type);
-        Assert.Equal(AttackMode.HolyFire, inquisitor.AttackMode);
         var attackAction = interaction.StepOpponent();
         Assert.Equal(BattleActionType.Attack, attackAction!.Type);
+        Assert.Equal(AttackMode.HolyFire, inquisitor.AttackMode);
         Assert.True(target.RemainingHitPoints < 30);
+    }
+
+    [Fact]
+    public void BattleInteractionMarksAutomaticInquisitorShotAsRanged()
+    {
+        var inquisitor = new BattleUnit("inquisitor", BattleSide.Player, new(0, 0), 1,
+            40, 8, 8, 3, 1, false, ability: UnitAbility.RadiantModes);
+        var target = new BattleUnit("target", BattleSide.Enemy, new(3, 0), 1,
+            30, 1, 1, 1, 1, false);
+        var interaction = new BattleInteraction(BattleWith(inquisitor, target));
+        Assert.Equal(BattleSide.Player, interaction.Battle.ActiveUnit?.Side);
+        Assert.Equal(BattleCellAction.RangedAttack, interaction.GetCellAction(target.Position));
     }
 
     [Fact]

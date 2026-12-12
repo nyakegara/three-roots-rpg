@@ -6,17 +6,24 @@ namespace Game.Core.Navigation;
 public sealed class AdventureSurface
 {
     public AdventureNavigation Definition { get; }
+    private readonly Func<string, bool>? _isUnlocked;
     private readonly Shape[] _obstacles;
     private readonly Shape[] _walkable;
+    private Shape[] _closedGates = [];
 
     public AdventureSurface(AdventureNavigation definition, Func<string, bool>? isUnlocked = null)
     {
         Definition = definition;
+        _isUnlocked = isUnlocked;
         _walkable = definition.WalkableAreas.Select(area => new Shape(area.Points)).ToArray();
-        _obstacles = definition.BlockedAreas.Select(area => area.Points)
-            .Concat(definition.Gates.Where(gate => isUnlocked?.Invoke(gate.UnlockId) != true)
-                .Select(gate => gate.Points)).Select(points => new Shape(points)).ToArray();
+        _obstacles = definition.BlockedAreas.Select(area => new Shape(area.Points)).ToArray();
+        RefreshUnlocks();
     }
+
+    /// <summary>Re-evaluates story gates after campaign progression changes.</summary>
+    public void RefreshUnlocks() => _closedGates = Definition.Gates
+        .Where(gate => _isUnlocked?.Invoke(gate.UnlockId) != true)
+        .Select(gate => new Shape(gate.Points)).ToArray();
 
     public bool IsWalkable(MapPosition point)
     {
@@ -42,7 +49,8 @@ public sealed class AdventureSurface
     private bool ContainsCenter(MapPosition point) => point.IsFinite &&
         point.X >= 0 && point.Y >= 0 && point.X <= Definition.Width && point.Y <= Definition.Height &&
         _walkable.Any(shape => shape.ContainsPoint(point)) &&
-        !_obstacles.Any(shape => shape.ContainsPoint(point));
+        !_obstacles.Any(shape => shape.ContainsPoint(point)) &&
+        !_closedGates.Any(shape => shape.ContainsPoint(point));
 
     private sealed class Shape(IReadOnlyList<MapPosition> points)
     {

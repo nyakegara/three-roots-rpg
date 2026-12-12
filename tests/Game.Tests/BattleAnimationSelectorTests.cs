@@ -35,18 +35,14 @@ public sealed class BattleAnimationSelectorTests
     }
 
     [Fact]
-    public void RadiantModes_UsesSecondaryClipForHolyFire()
+    public void InquisitorUsesCastClipAtRangeAndMeleeClipWhenAdjacent()
     {
         var inquisitor = CreateUnit(UnitAbility.RadiantModes);
-        var battle = new Battle(new BattleMap(
-                [new BattleTile(new HexCoord(0, 0)), new BattleTile(new HexCoord(2, 1))]),
-            [inquisitor, CreateUnit(UnitAbility.None, "enemy", BattleSide.Enemy,
-                new HexCoord(2, 1), speed: 1)],
-            new Random(1));
-        battle.StartRound();
-        Assert.True(battle.TrySetAttackMode(inquisitor.Id, AttackMode.HolyFire));
+        var distant = CreateUnit(UnitAbility.None, "distant", BattleSide.Enemy, new HexCoord(2, 1), speed: 1);
+        var adjacent = CreateUnit(UnitAbility.None, "adjacent", BattleSide.Enemy, new HexCoord(1, 0), speed: 1);
 
-        Assert.True(BattleAnimationSelector.UsesSecondaryClip(inquisitor));
+        Assert.True(BattleAnimationSelector.UsesSecondaryClip(inquisitor, distant));
+        Assert.False(BattleAnimationSelector.UsesSecondaryClip(inquisitor, adjacent));
     }
 
     private static BattleUnit CreateUnit(UnitAbility ability, string id = "actor",

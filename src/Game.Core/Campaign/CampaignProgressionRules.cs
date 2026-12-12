@@ -12,10 +12,14 @@ public sealed class CampaignProgressionRules
 {
     public IReadOnlyDictionary<string, CampaignAccessRequirement> EncounterRequirements { get; }
     public IReadOnlyDictionary<string, CampaignAccessRequirement> RecruitmentRequirements { get; }
+    public IReadOnlyDictionary<string, CampaignAccessRequirement> QuestRequirements { get; }
+    public IReadOnlyDictionary<string, CampaignAccessRequirement> ChoiceUnlockRequirements { get; }
+    public IReadOnlyDictionary<string, CampaignAccessRequirement> UnlockRevocationRequirements { get; }
     public IReadOnlyDictionary<string, string> UnlockEncounterIds { get; }
     public IReadOnlyDictionary<string, IReadOnlyList<string>> UnlockEncounterOptions { get; }
     public IReadOnlyDictionary<string, int> EncounterReputationRewards { get; }
     public string? VictoryEncounterId { get; }
+    public IReadOnlySet<string> VictoryEncounterIds { get; }
     public bool DefeatOnArmyWipe { get; }
 
     public CampaignProgressionRules(
@@ -25,16 +29,32 @@ public sealed class CampaignProgressionRules
         IReadOnlyDictionary<string, int>? encounterReputationRewards = null,
         string? victoryEncounterId = null,
         bool defeatOnArmyWipe = false,
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? unlockEncounterOptions = null)
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? unlockEncounterOptions = null,
+        IReadOnlyDictionary<string, CampaignAccessRequirement>? questRequirements = null,
+        IReadOnlyDictionary<string, CampaignAccessRequirement>? choiceUnlockRequirements = null,
+        IEnumerable<string>? victoryEncounterIds = null,
+        IReadOnlyDictionary<string, CampaignAccessRequirement>? unlockRevocationRequirements = null)
     {
         EncounterRequirements = CopyRequirements(encounterRequirements);
         RecruitmentRequirements = CopyRequirements(recruitmentRequirements);
+        QuestRequirements = CopyRequirements(questRequirements);
+        ChoiceUnlockRequirements = CopyRequirements(choiceUnlockRequirements, allowRequiredUnlocks: false);
+        UnlockRevocationRequirements = CopyRequirements(unlockRevocationRequirements, allowRequiredUnlocks: false);
+        if (UnlockRevocationRequirements.Values.Any(requirement => requirement.RequiredEncounterIds.Count != 0 ||
+                requirement.QuestId is null || requirement.ChoiceId is null))
+            throw new ArgumentException("Unlock revocations must be tied to a specific quest choice.",
+                nameof(unlockRevocationRequirements));
         UnlockEncounterIds = Copy(unlockEncounterIds);
         UnlockEncounterOptions = CopyOptions(unlockEncounterOptions);
         EncounterReputationRewards = encounterReputationRewards is null
             ? new Dictionary<string, int>(StringComparer.Ordinal)
             : new Dictionary<string, int>(encounterReputationRewards, StringComparer.Ordinal);
         VictoryEncounterId = victoryEncounterId;
+        var victories = (victoryEncounterIds ?? []).ToHashSet(StringComparer.Ordinal);
+        if (victoryEncounterId is not null) victories.Add(victoryEncounterId);
+        if (victories.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Victory encounter ids must be non-empty.", nameof(victoryEncounterIds));
+        VictoryEncounterIds = victories;
         DefeatOnArmyWipe = defeatOnArmyWipe;
     }
 
@@ -54,7 +74,7 @@ public sealed class CampaignProgressionRules
     }
 
     private static IReadOnlyDictionary<string, CampaignAccessRequirement> CopyRequirements(
-        IReadOnlyDictionary<string, CampaignAccessRequirement>? source)
+        IReadOnlyDictionary<string, CampaignAccessRequirement>? source, bool allowRequiredUnlocks = true)
     {
         var copy = new Dictionary<string, CampaignAccessRequirement>(StringComparer.Ordinal);
         foreach (var (id, requirement) in source ?? new Dictionary<string, CampaignAccessRequirement>())
@@ -64,8 +84,11 @@ public sealed class CampaignProgressionRules
             if (requirement.RequiredEncounterIds is null ||
                 requirement.RequiredEncounterIds.Any(string.IsNullOrWhiteSpace) ||
                 requirement.RequiredUnlockIds?.Any(string.IsNullOrWhiteSpace) == true ||
+                (!allowRequiredUnlocks && requirement.RequiredUnlockIds is { Count: > 0 }) ||
                 (requirement.ChoiceId is not null && string.IsNullOrWhiteSpace(requirement.QuestId)))
-                throw new ArgumentException("Invalid campaign access requirement.", nameof(source));
+                throw new ArgumentException(allowRequiredUnlocks
+                    ? "Invalid campaign access requirement."
+                    : "Choice unlocks cannot depend on other unlocks.", nameof(source));
             copy.Add(id, new CampaignAccessRequirement(requirement.RequiredEncounterIds.ToArray(),
                 requirement.QuestId, requirement.ChoiceId, requirement.RequiredUnlockIds?.ToArray()));
         }

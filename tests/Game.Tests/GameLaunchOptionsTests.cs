@@ -5,6 +5,44 @@ namespace Game.Tests;
 
 public sealed class GameLaunchOptionsTests
 {
+    [Fact]
+    public void InteractiveHumanMapLaunchDoesNotUseFloraCampaignSave()
+    {
+        var options = GameLaunchOptions.Parse(["--human-map"]);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.Null(options.ScreenshotPath);
+        Assert.False(options.UseCampaignSave);
+        Assert.True(GameLaunchOptions.Parse([]).UseCampaignSave);
+    }
+
+    [Fact]
+    public void ExplicitHumanCampaignLaunchUsesItsOwnPlayableSaveSlot()
+    {
+        var options = GameLaunchOptions.Parse(["--campaign", "human-01"]);
+
+        Assert.Equal("human-01", options.CampaignId);
+        Assert.False(options.PreviewHumanCampaign);
+        Assert.Null(options.ScreenshotPath);
+        Assert.True(options.UseCampaignSave);
+    }
+
+    [Theory]
+    [InlineData("--screenshot-human-map", false, false)]
+    [InlineData("--screenshot-human-overview", true, false)]
+    [InlineData("--screenshot-human-navigation", true, true)]
+    [InlineData("--screenshot-human-dam", false, false)]
+    [InlineData("--screenshot-human-dialogue", false, false)]
+    public void HumanMapCaptureLoadsHumanCampaignWithOptionalOverviewAndDiagnosticOutline(
+        string mode, bool overview, bool navigation)
+    {
+        var options = GameLaunchOptions.Parse([mode, Path.Combine(Path.GetTempPath(), "human-map.png")]);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.Equal(overview, options.PreviewMapPanel);
+        Assert.Equal(navigation, options.PreviewNavigation);
+        Assert.Equal(mode == "--screenshot-human-dam", options.PreviewHumanDam);
+        Assert.False(options.PlayableCombat);
+    }
+
     [Theory]
     [InlineData("--screenshot-encounter-empty", CampaignCaptureStage.EmptyEncounter)]
     [InlineData("--screenshot-encounter", CampaignCaptureStage.ReadyEncounter)]
@@ -160,6 +198,127 @@ public sealed class GameLaunchOptionsTests
     [InlineData("--screenshot", "relative.png")]
     public void InvalidOrAmbiguousArgumentsAreRejected(params string[] args) =>
         Assert.Throws<ArgumentException>(() => GameLaunchOptions.Parse(args));
+
+    [Theory]
+    [InlineData("--campaign")]
+    [InlineData("--campaign", "undead-01")]
+    [InlineData("--campaign", "human-01", "--campaign", "flora-01")]
+    [InlineData("--campaign", "human-01", "--human-map")]
+    public void InvalidCampaignSelectionIsRejected(params string[] args) =>
+        Assert.Throws<ArgumentException>(() => GameLaunchOptions.Parse(args));
+
+    [Theory]
+    [InlineData("human-01", "--screenshot-map-after-choice")]
+    [InlineData("human-01", "--screenshot-after-choice")]
+    [InlineData("flora-01", "--screenshot-human-map")]
+    [InlineData("flora-01", "--screenshot-human-overview")]
+    [InlineData("flora-01", "--screenshot-human-navigation")]
+    [InlineData("flora-01", "--screenshot-human-dam")]
+    [InlineData("flora-01", "--screenshot-human-safety")]
+    [InlineData("flora-01", "--screenshot-human-undead-battle")]
+    [InlineData("flora-01", "--screenshot-human-dialogue")]
+    [InlineData("flora-01", "--screenshot-human-dialogue-before")]
+    [InlineData("flora-01", "--screenshot-human-dialogue-after")]
+    [InlineData("flora-01", "--screenshot-human-dialogue-choice")]
+    [InlineData("flora-01", "--screenshot-human-journal")]
+    public void CampaignSpecificCaptureRejectsIncompatibleExplicitCampaign(string campaignId, string mode)
+    {
+        var args = new[] { "--campaign", campaignId, mode, Path.Combine(Path.GetTempPath(), "campaign.png") };
+
+        Assert.Throws<ArgumentException>(() => GameLaunchOptions.Parse(args));
+    }
+
+    [Theory]
+    [InlineData("--screenshot-encounter-empty")]
+    [InlineData("--screenshot-encounter")]
+    [InlineData("--screenshot-campaign-battle")]
+    [InlineData("--screenshot-campaign-result")]
+    [InlineData("--screenshot-after-encounter")]
+    [InlineData("--screenshot-site-t1")]
+    [InlineData("--screenshot-site-t2")]
+    [InlineData("--screenshot-site-t3")]
+    [InlineData("--screenshot-recruitment")]
+    [InlineData("--screenshot-recruitment-sun")]
+    [InlineData("--screenshot-recruitment-spore")]
+    [InlineData("--screenshot-quest-hover")]
+    [InlineData("--screenshot-idle-map")]
+    public void HumanCampaignRejectsFloraSpecificCaptureFixtures(string mode)
+    {
+        var args = new[] { "--campaign", "human-01", mode, Path.Combine(Path.GetTempPath(), "campaign.png") };
+
+        Assert.Throws<ArgumentException>(() => GameLaunchOptions.Parse(args));
+    }
+
+    [Fact]
+    public void HumanCampaignAllowsItsJournalCapture()
+    {
+        var options = GameLaunchOptions.Parse(["--campaign", "human-01", "--screenshot-journal",
+            Path.Combine(Path.GetTempPath(), "journal.png")]);
+
+        Assert.Equal("human-01", options.CampaignId);
+        Assert.True(options.PreviewJournalPanel);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Fact]
+    public void HumanSafetyCapturePreparesAChapterTwoEncounterWithoutUsingCampaignSave()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-safety.png");
+        var options = GameLaunchOptions.Parse(["--campaign", "human-01", "--screenshot-human-safety", path]);
+
+        Assert.Equal(CampaignCaptureStage.HumanSafetyPreview, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Fact]
+    public void HumanUndeadBattleCaptureUsesTheHumanCampaignWithoutSaving()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-undead-battle.png");
+        var options = GameLaunchOptions.Parse(["--screenshot-human-undead-battle", path]);
+
+        Assert.Equal(CampaignCaptureStage.HumanUndeadBattle, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Fact]
+    public void HumanDialogueCaptureOpensTheCustomsChoiceWithoutSaving()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-dialogue.png");
+        var options = GameLaunchOptions.Parse(["--campaign", "human-01", "--screenshot-human-dialogue", path]);
+
+        Assert.Equal(CampaignCaptureStage.HumanDialogue, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Theory]
+    [InlineData("--screenshot-human-dialogue-before", CampaignCaptureStage.HumanDialogueBeforeMorwen)]
+    [InlineData("--screenshot-human-dialogue-after", CampaignCaptureStage.HumanDialogueAfterMorwen)]
+    [InlineData("--screenshot-human-dialogue-choice", CampaignCaptureStage.HumanDialogueChoices)]
+    public void HumanDialogueStageCapturesUseTheHumanCampaignWithoutSaving(string mode,
+        CampaignCaptureStage expectedStage)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-dialogue.png");
+        var options = GameLaunchOptions.Parse([mode, path]);
+
+        Assert.Equal(expectedStage, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Fact]
+    public void HumanJournalCaptureShowsTheSelectedCustomsSummaryWithoutSaving()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "human-journal.png");
+        var options = GameLaunchOptions.Parse(["--campaign", "human-01", "--screenshot-human-journal", path]);
+
+        Assert.Equal(CampaignCaptureStage.HumanJournalSummary, options.CampaignCapture);
+        Assert.True(options.PreviewHumanCampaign);
+        Assert.True(options.PreviewJournalPanel);
+        Assert.False(options.UseCampaignSave);
+    }
 
     [Fact]
     public void BattleOnlyOptionsDoNotSilentlyChangeExploration()
