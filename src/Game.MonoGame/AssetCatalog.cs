@@ -329,7 +329,8 @@ internal sealed class AssetCatalog : IDisposable
         return true;
     }
 
-    public bool TryDrawIntegerScaled(PixelCanvas canvas, string key, Rectangle destination, int scale = 2)
+    public bool TryDrawIntegerScaled(PixelCanvas canvas, string key, Rectangle destination, int scale = 2,
+        bool flipHorizontally = false)
     {
         if (scale <= 0) throw new ArgumentOutOfRangeException(nameof(scale));
         if (!_textures.TryGetValue(key, out var asset) ||
@@ -338,7 +339,8 @@ internal sealed class AssetCatalog : IDisposable
             destination.X % scale != 0 || destination.Y % scale != 0)
             return false;
 
-        canvas.Texture(asset.Texture, destination);
+        canvas.Texture(asset.Texture, new Rectangle(0, 0, asset.Texture.Width, asset.Texture.Height), destination,
+            flipHorizontally);
         return true;
     }
 

@@ -198,6 +198,38 @@ public sealed class QuestDialoguePlaybackTests
         }
     }
 
+    [Fact]
+    public void StageActorsAndSpeakerAvatarFaceTheirConversationPartner()
+    {
+        var cast = new[]
+        {
+            new DialogueParticipant("edric", "Эдрик", "portrait.human", actorSpriteKey: "vn.actor.edric"),
+            new DialogueParticipant("caretaker", "Смотрительница", "portrait.human.caretaker",
+                actorSpriteKey: "vn.actor.caretaker"),
+            new DialogueParticipant("morwen", "Морвен", "portrait.undead", actorSpriteKey: "vn.actor.morwen")
+        };
+
+        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(0, cast, "edric"));
+        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(1, cast, "edric"));
+        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(2, cast, "edric"));
+
+        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(0, cast, "morwen"));
+        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(1, cast, "morwen"));
+        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(2, cast, "morwen"));
+
+        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(0, cast, "caretaker"));
+        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(1, cast, "caretaker"));
+        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(2, cast, "caretaker"));
+        Assert.True(QuestChoiceScreen.ShouldFlipSpeakerAvatar(1, cast, "caretaker"));
+
+        var legacyCast = new[]
+        {
+            new DialogueParticipant("edric", "Эдрик", "portrait.human"),
+            new DialogueParticipant("witness", "Свидетель", "portrait.human.witness")
+        };
+        Assert.False(QuestChoiceScreen.ShouldFlipSpeakerAvatar(1, legacyCast, "witness"));
+    }
+
     private static Quest CreateQuest(int choiceCount) => new("quest", "Scene",
         Enumerable.Range(0, choiceCount).Select(index =>
             new QuestChoice($"choice-{index}", $"Choice {index}", 0, 0)));

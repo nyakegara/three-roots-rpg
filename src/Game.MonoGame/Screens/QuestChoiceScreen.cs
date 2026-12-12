@@ -223,23 +223,24 @@ internal sealed class QuestChoiceScreen
                 var participant = participants[index];
                 if (participant.VisibleFromLine > visibleLine) continue;
                 var (bounds, scale) = StagePlacement(index, participants.Count, participant.ActorSpriteKey);
+                var flipHorizontally = ShouldFlipStageActor(index, participants, currentSpeaker);
                 if (participant.Id == currentSpeaker)
                 {
                     var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
-                        scale);
+                        scale, flipHorizontally);
                     if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
                         !string.IsNullOrWhiteSpace(participant.PortraitKey))
-                        _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
+                        _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds, flipHorizontally);
                 }
                 else
                 {
                     using (_canvas.PushTint(new Color(154, 154, 170)))
                     {
                         var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
-                            scale);
+                            scale, flipHorizontally);
                         if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
                             !string.IsNullOrWhiteSpace(participant.PortraitKey))
-                            _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
+                            _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds, flipHorizontally);
                     }
                 }
             }
@@ -293,6 +294,43 @@ internal sealed class QuestChoiceScreen
         return LegacyActorBounds(index, count);
     }
 
+    internal static bool ShouldFlipStageActor(int actorIndex,
+        IReadOnlyList<DialogueParticipant> participants, string speakerId)
+    {
+        if (actorIndex < 0 || actorIndex >= participants.Count || participants.Count < 2)
+            return false;
+
+        var speakerIndex = -1;
+        var edricIndex = -1;
+        for (var index = 0; index < participants.Count; index++)
+        {
+            if (participants[index].Id == speakerId) speakerIndex = index;
+            if (participants[index].Id == "edric") edricIndex = index;
+        }
+        if (speakerIndex < 0) return false;
+
+        var targetIndex = actorIndex == speakerIndex
+            ? (participants[actorIndex].Id != "edric" && edricIndex >= 0
+                ? edricIndex
+                : FindNearestActor(actorIndex, participants.Count))
+            : speakerIndex;
+        if (targetIndex < 0 || targetIndex == actorIndex) return false;
+
+        var actorBounds = StagePlacement(actorIndex, participants.Count,
+            participants[actorIndex].ActorSpriteKey).Bounds;
+        var targetBounds = StagePlacement(targetIndex, participants.Count,
+            participants[targetIndex].ActorSpriteKey).Bounds;
+        return targetBounds.Center.X < actorBounds.Center.X;
+    }
+
+    internal static bool ShouldFlipSpeakerAvatar(int speakerIndex,
+        IReadOnlyList<DialogueParticipant> participants, string speakerId) =>
+        participants.Any(participant => !string.IsNullOrWhiteSpace(participant.ActorSpriteKey)) &&
+        ShouldFlipStageActor(speakerIndex, participants, speakerId);
+
+    private static int FindNearestActor(int actorIndex, int count) =>
+        count < 2 ? -1 : actorIndex == 0 ? 1 : actorIndex - 1;
+
     private static Rectangle LegacyActorBounds(int index, int count)
     {
         const int areaX = 30;
@@ -321,7 +359,16 @@ internal sealed class QuestChoiceScreen
 
         var speaker = _playback.Dialogue.GetParticipant(
             _playback.Dialogue.Lines[Math.Min(_playback.LineIndex, _playback.Dialogue.Lines.Count - 1)].SpeakerId);
-        DrawSpeakerPortrait(speaker);
+        var speakerIndex = -1;
+        for (var index = 0; index < _playback.Dialogue.Participants.Count; index++)
+            if (_playback.Dialogue.Participants[index].Id == speaker?.Id)
+            {
+                speakerIndex = index;
+                break;
+            }
+        var flipAvatar = speakerIndex >= 0 && ShouldFlipSpeakerAvatar(speakerIndex,
+            _playback.Dialogue.Participants, speaker!.Id);
+        DrawSpeakerPortrait(speaker, flipAvatar);
 
         _canvas.Rect(217, 451, 2, 224, Bronze);
         if (_playback.ChoicesVisible)
@@ -330,7 +377,7 @@ internal sealed class QuestChoiceScreen
             DrawCurrentLine(speaker);
     }
 
-    private void DrawSpeakerPortrait(DialogueParticipant? speaker)
+    private void DrawSpeakerPortrait(DialogueParticipant? speaker, bool flipHorizontally)
     {
         var avatar = new Rectangle(48, 449, 154, 195);
         _canvas.Rect(avatar.X, avatar.Y, avatar.Width, avatar.Height, new Color(60, 45, 31));
@@ -341,7 +388,7 @@ internal sealed class QuestChoiceScreen
             if (!string.IsNullOrWhiteSpace(speaker.AvatarKey))
             {
                 var drewAvatar = _assets.TryDrawIntegerScaled(_canvas, speaker.AvatarKey, portraitBounds,
-                    ActorDisplayScale);
+                    ActorDisplayScale, flipHorizontally);
                 if (drewAvatar)
                 {
                     _canvas.Frame(portraitBounds.X - 2, portraitBounds.Y - 2, 132, 132, Bronze, 2);
@@ -349,11 +396,13 @@ internal sealed class QuestChoiceScreen
                 if (!drewAvatar && !_assets.HasAsset(speaker.AvatarKey) &&
                     !string.IsNullOrWhiteSpace(speaker.PortraitKey))
                     _assets.TryDrawCropped(_canvas, speaker.PortraitKey,
-                        new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34));
+                        new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34),
+                        flipHorizontally);
             }
             else if (!string.IsNullOrWhiteSpace(speaker.PortraitKey))
                 _assets.TryDrawCropped(_canvas, speaker.PortraitKey,
-                    new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34));
+                    new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34),
+                    flipHorizontally);
             var name = speaker.Name.ToUpperInvariant();
             var nameX = avatar.X + (avatar.Width - name.Length * 6) / 2;
             _font.Draw(name, Math.Max(avatar.X + 3, nameX), avatar.Bottom - 23, Gold, 1);
