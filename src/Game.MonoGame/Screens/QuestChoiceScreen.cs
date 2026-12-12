@@ -323,11 +323,15 @@ internal sealed class QuestChoiceScreen
         _canvas.Frame(avatar.X, avatar.Y, avatar.Width, avatar.Height, Bronze, 2);
         if (speaker is not null)
         {
-            var portraitBounds = new Rectangle(62, 464, 128, 128);
+            var portraitBounds = new Rectangle(62, 462, 128, 128);
             if (!string.IsNullOrWhiteSpace(speaker.AvatarKey))
             {
                 var drewAvatar = _assets.TryDrawIntegerScaled(_canvas, speaker.AvatarKey, portraitBounds,
                     ActorDisplayScale);
+                if (drewAvatar)
+                {
+                    _canvas.Frame(portraitBounds.X - 2, portraitBounds.Y - 2, 132, 132, Bronze, 2);
+                }
                 if (!drewAvatar && !_assets.HasAsset(speaker.AvatarKey) &&
                     !string.IsNullOrWhiteSpace(speaker.PortraitKey))
                     _assets.TryDrawCropped(_canvas, speaker.PortraitKey,
