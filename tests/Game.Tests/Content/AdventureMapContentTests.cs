@@ -135,6 +135,8 @@ public sealed class AdventureMapContentTests
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
         Assert.True(campaign.ApplyChoice("old-customs", "raise-watch").Success);
 
         Assert.False(campaign.IsUnlocked("northern-crossing"));
@@ -161,7 +163,11 @@ public sealed class AdventureMapContentTests
         Assert.True(livingRoute.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(livingRoute.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(livingRoute.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(livingRoute.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
         Assert.True(livingRoute.ApplyChoice("old-customs", "stand-with-living").Success);
+        Assert.True(livingRoute.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "western-raiders", "necropolis-approach"], false)));
         Assert.True(livingRoute.IsUnlocked("northern-crossing"));
         Assert.True(livingRoute.CanAccessEncounter("western-necropolis"));
     }
@@ -176,19 +182,26 @@ public sealed class AdventureMapContentTests
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
         Assert.True(campaign.ApplyChoice("old-customs", "raise-watch").Success);
         Assert.True(campaign.ApplyChoice("dam-approach", "mark-crossing").Success);
 
         var navigation = definition.Map.Navigation!;
         var surface = new AdventureSurface(navigation, campaign.IsUnlocked);
-        var route = new[] { "dam-approach", "dam-guard", "dam-asura-recruitment", "dam-recruitment", "citadel-archive" };
+        var route = new[] { "dam-approach", "dam-guard", "eastern-watch", "dam-asura-recruitment",
+            "dam-recruitment", "citadel-archive" };
         var travel = new AdventureTravel(surface, navigation.Points[route[0]]);
         TravelAndInteract(travel, surface, navigation.Points[route[1]], route[1]);
         Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(
-            ["silent-ford", "dam-guard"], false)));
+            ["silent-ford", "flooded-road", "evacuation-road", "dam-guard"], false)));
+        travel.RefreshNavigation();
+        TravelAndInteract(travel, surface, navigation.Points[route[2]], route[2]);
+        Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "dam-guard", "eastern-watch"], false)));
         travel.RefreshNavigation();
 
-        foreach (var id in route.Skip(2).Concat(route.Reverse().Skip(1)))
+        foreach (var id in route.Skip(3).Concat(route.Reverse().Skip(1)))
             TravelAndInteract(travel, surface, navigation.Points[id], id);
     }
 

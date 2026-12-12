@@ -86,6 +86,8 @@ public sealed class HumanCampaignSideQuestTests
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
         AssertSideQuestsReachable(campaign, navigation, navigation.Points["bell-house"], ExpectedSideQuestIds);
         Assert.True(campaign.ApplyChoice("old-customs", routeChoice).Success);
 
@@ -192,16 +194,22 @@ public sealed class HumanCampaignSideQuestTests
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
         Assert.True(campaign.ApplyChoice("old-customs", routeChoice).Success);
         if (routeChoice == "stand-with-living")
         {
+            Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                ["silent-ford", "flooded-road", "evacuation-road", "western-raiders", "necropolis-approach"], false)));
             Assert.True(campaign.CanAccessEncounter(finalEncounterId));
         }
         else
         {
             Assert.True(campaign.ApplyChoice("dam-approach", "mark-crossing").Success);
             Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
-                ["silent-ford", "dam-guard"], false)));
+                ["silent-ford", "flooded-road", "evacuation-road", "dam-guard"], false)));
+            Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                ["silent-ford", "flooded-road", "evacuation-road", "dam-guard", "eastern-watch"], false)));
             Assert.True(campaign.CanAccessEncounter(finalEncounterId));
         }
 

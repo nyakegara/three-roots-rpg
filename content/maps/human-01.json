@@ -441,6 +441,27 @@
       "r": 1
     },
     {
+      "id": "flooded-road",
+      "type": "encounter",
+      "name": "Затопленный тракт",
+      "q": 3,
+      "r": 1
+    },
+    {
+      "id": "evacuation-road",
+      "type": "encounter",
+      "name": "Лодочный спуск",
+      "q": 3,
+      "r": 4
+    },
+    {
+      "id": "empty-hamlet",
+      "type": "encounter",
+      "name": "Затопленный хутор",
+      "q": 2,
+      "r": 2
+    },
+    {
       "id": "bell-house",
       "type": "quest",
       "name": "Дом без колокола",
@@ -483,6 +504,20 @@
       "r": 6
     },
     {
+      "id": "western-raiders",
+      "type": "encounter",
+      "name": "Обозная дорога",
+      "q": 2,
+      "r": 4
+    },
+    {
+      "id": "necropolis-approach",
+      "type": "encounter",
+      "name": "Ворота некрополя",
+      "q": 0,
+      "r": 5
+    },
+    {
       "id": "western-inquisitor-recruitment",
       "type": "recruitment",
       "name": "Застава Ордена",
@@ -509,6 +544,13 @@
       "type": "encounter",
       "name": "Стража затвора",
       "q": 6,
+      "r": 5
+    },
+    {
+      "id": "eastern-watch",
+      "type": "encounter",
+      "name": "Восточный дозор",
+      "q": 7,
       "r": 5
     },
     {
@@ -3078,6 +3120,18 @@
         "x": 1058,
         "y": 266
       },
+      "flooded-road": {
+        "x": 810,
+        "y": 288
+      },
+      "evacuation-road": {
+        "x": 626,
+        "y": 465
+      },
+      "empty-hamlet": {
+        "x": 630,
+        "y": 245
+      },
       "bell-house": {
         "x": 1088,
         "y": 272
@@ -3102,6 +3156,14 @@
         "x": 242,
         "y": 572
       },
+      "western-raiders": {
+        "x": 500,
+        "y": 490
+      },
+      "necropolis-approach": {
+        "x": 380,
+        "y": 582
+      },
       "western-inquisitor-recruitment": {
         "x": 330,
         "y": 590
@@ -3117,6 +3179,10 @@
       "dam-guard": {
         "x": 850,
         "y": 695
+      },
+      "eastern-watch": {
+        "x": 1245,
+        "y": 718
       },
       "west-bank-recruitment": {
         "x": 458,

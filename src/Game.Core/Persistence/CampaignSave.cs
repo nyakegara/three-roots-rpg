@@ -24,6 +24,12 @@ public sealed record CampaignSave(
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public int CampaignContentVersion { get; init; }
+    /// <summary>
+    /// Progression rules used when this save was created. Unlike content version,
+    /// this stays old after migration so stronger campaign gates can grandfather
+    /// legitimately completed legacy routes without changing their history.
+    /// </summary>
+    public int? ProgressionContentVersion { get; init; }
     public IReadOnlyList<SavedRecruitmentStock> RecruitmentStocks { get; init; } = [];
     public IReadOnlyList<string> CompletedEncounterIds { get; init; } = [];
     public bool IsDefeated { get; init; }

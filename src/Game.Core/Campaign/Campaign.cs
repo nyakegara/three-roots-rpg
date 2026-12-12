@@ -27,6 +27,7 @@ public sealed class Campaign
     private readonly bool _hasNonEmptyStartingArmy;
     private readonly WorldMap? _worldMap;
     private readonly int _contentVersion;
+    private int _progressionContentVersion;
     private CampaignBattle? _activeEncounter;
 
     public int CompletedBattleCount { get; private set; }
@@ -124,6 +125,7 @@ public sealed class Campaign
         ArgumentNullException.ThrowIfNull(quests);
         if (contentVersion < 0) throw new ArgumentOutOfRangeException(nameof(contentVersion));
         _contentVersion = contentVersion;
+        _progressionContentVersion = contentVersion;
         Hero = hero;
         _quests = new Dictionary<string, Quest>(StringComparer.Ordinal);
         foreach (var quest in quests)
@@ -460,6 +462,7 @@ public sealed class Campaign
             Hero.Skills.Select(skill => skill.Id).ToArray(), Hero.Artifacts.Select(artifact => artifact.Id).ToArray())
         {
             CampaignContentVersion = _contentVersion,
+            ProgressionContentVersion = _progressionContentVersion,
             RecruitmentStocks = GetRecruitmentStockSnapshot(),
             CompletedEncounterIds = _completedEncounterIds.Order(StringComparer.Ordinal).ToArray(),
             IsDefeated = IsDefeated,
@@ -477,6 +480,9 @@ public sealed class Campaign
             save.SelectedChoices is null || save.RecruitmentStocks is null || save.Army is null ||
             save.SkillIds is null || save.ArtifactIds is null ||
             save.CampaignContentVersion < 0 || save.CampaignContentVersion > _contentVersion ||
+            save.ProgressionContentVersion is < 0 ||
+            save.ProgressionContentVersion is { } progressionVersion &&
+                progressionVersion > save.CampaignContentVersion ||
             save.CampaignId != campaignId || save.HeroId != Hero.Id ||
             save.HeroName != Hero.Name || save.MapId != map.Id || save.SkillIds.Count != 0 || save.ArtifactIds.Count != 0)
             return Fail(out error, "Save belongs to another campaign or contains unsupported hero items.");
@@ -486,6 +492,7 @@ public sealed class Campaign
             return Fail(out error, "Saved hero position is missing or impassable.");
 
         var completedEncounters = save.CompletedEncounterIds.ToHashSet(StringComparer.Ordinal);
+        var savedProgressionVersion = save.ProgressionContentVersion ?? save.CampaignContentVersion;
         if (completedEncounters.Count != save.CompletedEncounterIds.Count ||
             completedEncounters.Any(id => !_encounters.Any(encounter => encounter.Id == id)))
             return Fail(out error, "Saved encounter progress contains unknown or duplicate ids.");
@@ -500,7 +507,8 @@ public sealed class Campaign
             !save.CompletedQuestIds.Order(StringComparer.Ordinal)
                 .SequenceEqual(selectedChoices.Keys.Order(StringComparer.Ordinal)))
             return Fail(out error, "Saved choices and completed quests do not match this campaign.");
-        if (!HasReachableEncounterHistory(completedEncounters, selectedChoices))
+        if (!HasReachableEncounterHistory(completedEncounters, selectedChoices,
+                campaignId == "human-01" && savedProgressionVersion < 3))
             return Fail(out error, "Saved encounter progress violates campaign progression requirements.");
         if (save.IsDefeated && (!_progression.DefeatOnArmyWipe || save.Army.Count != 0))
             return Fail(out error, "Defeated save must belong to a campaign that ends on an army wipe and have no army.");
@@ -620,6 +628,7 @@ public sealed class Campaign
             return Fail(out error, "Campaign progress could not be restored.");
 
         CompletedBattleCount = save.CompletedBattleCount ?? save.CompletedEncounterIds.Count;
+        _progressionContentVersion = savedProgressionVersion;
         if (save.CompletedBattleCount is null)
             foreach (var site in _recruitmentSites.Values.Where(site =>
                          site.Offers.Any(offer => offer.RemainingStock < offer.StartingStock)))
@@ -647,7 +656,7 @@ public sealed class Campaign
     }
 
     private bool HasReachableEncounterHistory(IReadOnlySet<string> completed,
-        IReadOnlyDictionary<string, string> choices)
+        IReadOnlyDictionary<string, string> choices, bool legacyHumanProgression)
     {
         var reachable = new HashSet<string>(StringComparer.Ordinal);
         var reachableChoices = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -660,8 +669,8 @@ public sealed class Campaign
             // legally won before the player made the choice.
             var availableEncounter = pendingEncounters.Order(StringComparer.Ordinal)
                 .FirstOrDefault(encounterId => !RequiresVictoryPrerequisite(
-                        _progression.EncounterRequirements.GetValueOrDefault(encounterId)) &&
-                    MeetsInSave(_progression.EncounterRequirements.GetValueOrDefault(encounterId)));
+                        EncounterRequirement(encounterId)) &&
+                    MeetsInSave(EncounterRequirement(encounterId)));
             if (availableEncounter is not null)
             {
                 reachable.Add(availableEncounter);
@@ -670,8 +679,8 @@ public sealed class Campaign
             }
 
             var availableChoices = pendingChoices.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Where(pair => !RequiresVictoryPrerequisite(_progression.QuestRequirements.GetValueOrDefault(pair.Key)) &&
-                    MeetsInSave(_progression.QuestRequirements.GetValueOrDefault(pair.Key))).ToArray();
+                .Where(pair => !RequiresVictoryPrerequisite(QuestRequirement(pair.Key)) &&
+                    MeetsInSave(QuestRequirement(pair.Key))).ToArray();
             var availableChoice = availableChoices.FirstOrDefault(pair =>
                 !RevokesUnlockNeededByPendingAction(pair.Key, pair.Value));
             if (availableChoice.Key is null && availableChoices.Length > 0)
@@ -716,15 +725,35 @@ public sealed class Campaign
             foreach (var (unlockId, revocation) in _progression.UnlockRevocationRequirements)
             {
                 if (revocation.QuestId != questId || revocation.ChoiceId != choiceId) continue;
-                if (pendingEncounters.Any(encounterId => _progression.EncounterRequirements
-                        .GetValueOrDefault(encounterId)?.RequiredUnlockIds?.Contains(unlockId) == true))
+                if (pendingEncounters.Any(encounterId =>
+                        EncounterRequirement(encounterId)?.RequiredUnlockIds?.Contains(unlockId) == true))
                     return true;
                 if (pendingChoices.Keys.Any(pendingQuestId => pendingQuestId != questId &&
-                        _progression.QuestRequirements.GetValueOrDefault(pendingQuestId)?
+                        QuestRequirement(pendingQuestId)?
                             .RequiredUnlockIds?.Contains(unlockId) == true))
                     return true;
             }
             return false;
+        }
+
+        CampaignAccessRequirement? EncounterRequirement(string encounterId)
+        {
+            if (legacyHumanProgression)
+            {
+                if (encounterId == "western-necropolis")
+                    return new CampaignAccessRequirement([], "old-customs", "stand-with-living");
+                if (encounterId == "citadel-archive")
+                    return new CampaignAccessRequirement(["dam-guard"], "old-customs", "raise-watch",
+                        ["southern-dam"]);
+            }
+            return _progression.EncounterRequirements.GetValueOrDefault(encounterId);
+        }
+
+        CampaignAccessRequirement? QuestRequirement(string questId)
+        {
+            if (legacyHumanProgression && questId == "old-customs")
+                return new CampaignAccessRequirement([], "bell-house", "take-testimony");
+            return _progression.QuestRequirements.GetValueOrDefault(questId);
         }
     }
 

@@ -180,6 +180,8 @@ internal sealed class ExplorationScreen : IGameScreen
             if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
                 !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
                 !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)) ||
                 !campaign.ApplyChoice("old-customs", "raise-watch").Success ||
                 !campaign.ApplyChoice("dam-approach", "mark-crossing").Success)
                 throw new InvalidOperationException("Cannot prepare the undead branch battle capture.");
@@ -194,8 +196,13 @@ internal sealed class ExplorationScreen : IGameScreen
             if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
                 !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
                 !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)) ||
                 !campaign.ApplyChoice("old-customs", "stand-with-living").Success)
                 throw new InvalidOperationException("Cannot prepare the human campaign safety preview.");
+            if (!campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road", "western-raiders", "necropolis-approach"], false)))
+                throw new InvalidOperationException("Cannot prepare the human campaign final battle preview.");
             var point = map.PointsOfInterest.Single(candidate => candidate.Id == "western-necropolis");
             var previewSave = campaign.CreateSave(campaignId, map.Id, point.Coordinate) with
             {
@@ -217,7 +224,9 @@ internal sealed class ExplorationScreen : IGameScreen
         {
             if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
                 !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
-                !campaign.ApplyChoice("bell-house", "take-testimony").Success)
+                !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)))
                 throw new InvalidOperationException("Cannot prepare the human dialogue capture.");
             var point = map.PointsOfInterest.Single(candidate => candidate.Id == "old-customs");
             _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
@@ -235,6 +244,8 @@ internal sealed class ExplorationScreen : IGameScreen
             if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
                 !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
                 !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                    ["silent-ford", "flooded-road", "evacuation-road"], false)) ||
                 !campaign.ApplyChoice("old-customs", "raise-watch").Success)
                 throw new InvalidOperationException("Cannot prepare the human journal summary capture.");
             _panels.SelectQuestDetails("old-customs");

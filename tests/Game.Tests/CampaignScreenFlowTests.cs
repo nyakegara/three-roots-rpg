@@ -27,6 +27,8 @@ public sealed class CampaignScreenFlowTests
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
         Assert.True(campaign.ApplyChoice("old-customs", "raise-watch").Success);
         Assert.True(campaign.ApplyChoice("dam-approach", "mark-crossing").Success);
         var point = definition.Map.PointsOfInterest.Single(candidate => candidate.Id == "dam-guard");
@@ -62,6 +64,8 @@ public sealed class CampaignScreenFlowTests
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
 
         var map = Field<WorldMap>(screen, "_map");
         var navigation = map.Navigation!;

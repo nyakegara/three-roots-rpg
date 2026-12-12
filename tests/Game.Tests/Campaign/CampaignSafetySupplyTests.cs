@@ -38,8 +38,13 @@ public sealed class CampaignSafetySupplyTests
         foreach (var (encounterId, factionId, unitIds) in new[]
                  {
                      ("silent-ford", "human", humanUnits),
+                     ("flooded-road", "human", humanUnits),
+                     ("evacuation-road", "human", humanUnits),
+                     ("western-raiders", "human", humanUnits),
+                     ("necropolis-approach", "human", humanUnits),
                      ("western-necropolis", "human", humanUnits),
                      ("dam-guard", "undead", undeadUnits),
+                     ("eastern-watch", "undead", undeadUnits),
                      ("citadel-archive", "undead", undeadUnits)
                  })
         foreach (var unitId in unitIds)
@@ -55,22 +60,12 @@ public sealed class CampaignSafetySupplyTests
         var (definition, units) = LoadHumanCampaign();
         var campaign = definition.CreateGameState();
         Apply(campaign, "citadel-briefing", "begin");
-        if (encounterId != "silent-ford")
+        if (encounterId == "silent-ford")
         {
-            Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
-            Apply(campaign, "bell-house", "take-testimony");
-            if (factionId == "human")
-            {
-                Apply(campaign, "old-customs", "stand-with-living");
-            }
-            else
-            {
-                Apply(campaign, "old-customs", "raise-watch");
-                Apply(campaign, "dam-approach", "mark-crossing");
-                if (encounterId == "citadel-archive")
-                    Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford", "dam-guard"], false)));
-            }
+            // The first mandatory encounter is available after the briefing.
         }
+        else PrepareCampaignForEncounter(campaign, encounterId);
+        Assert.Equal(factionId, campaign.Hero.FactionId);
 
         var point = definition.Map.PointsOfInterest.Single(candidate => candidate.Id == encounterId);
         var save = campaign.CreateSave(definition.Id, definition.Map.Id, point.Coordinate) with
@@ -104,33 +99,66 @@ public sealed class CampaignSafetySupplyTests
 
     [Theory]
     [InlineData("silent-ford")]
+    [InlineData("flooded-road")]
+    [InlineData("evacuation-road")]
+    [InlineData("western-raiders")]
+    [InlineData("necropolis-approach")]
     [InlineData("western-necropolis")]
     [InlineData("dam-guard")]
+    [InlineData("eastern-watch")]
     [InlineData("citadel-archive")]
     public void HumanCampaignDeclaresAndAppliesMinimumSafetyArmyWhenRecruitmentIsUnaffordable(
         string encounterId)
     {
         var (definition, units) = LoadHumanCampaign();
         var encounter = Assert.Single(definition.Encounters, candidate => candidate.Id == encounterId);
-        var factionId = encounterId is "silent-ford" or "western-necropolis" ? "human" : "undead";
+        var factionId = encounterId is "silent-ford" or "flooded-road" or "evacuation-road" or
+            "western-raiders" or "necropolis-approach" or "western-necropolis" ? "human" : "undead";
         var expectedArmy = encounterId switch
         {
             "silent-ford" => new[]
             {
                 ("human.militia", 20), ("human.longbow", 10)
             },
+            "flooded-road" => new[]
+            {
+                ("human.militia", 16), ("human.longbow", 8), ("human.banner-knight", 2),
+                ("human.order-hunter", 1)
+            },
+            "evacuation-road" => new[]
+            {
+                ("human.militia", 18), ("human.longbow", 9), ("human.banner-knight", 2),
+                ("human.order-hunter", 2)
+            },
+            "western-raiders" => new[]
+            {
+                ("human.militia", 18), ("human.longbow", 10), ("human.banner-knight", 2),
+                ("human.order-hunter", 2)
+            },
+            "necropolis-approach" => new[]
+            {
+                ("human.militia", 20), ("human.longbow", 11), ("human.banner-knight", 3),
+                ("human.order-hunter", 2)
+            },
             "western-necropolis" => new[]
             {
-                ("human.militia", 14), ("human.longbow", 4), ("human.banner-knight", 1)
+                ("human.militia", 20), ("human.longbow", 10), ("human.banner-knight", 2),
+                ("human.order-hunter", 2)
             },
             "dam-guard" => new[]
             {
-                ("undead.utburd", 2), ("undead.silat", 1), ("undead.vetala", 4)
+                ("undead.silat", 5), ("undead.nachzehrer", 1), ("undead.utburd", 6),
+                ("undead.vetala", 5)
+            },
+            "eastern-watch" => new[]
+            {
+                ("undead.utburd", 8), ("undead.silat", 7), ("undead.vetala", 7),
+                ("undead.nachzehrer", 2)
             },
             "citadel-archive" => new[]
             {
-                ("undead.utburd", 4), ("undead.silat", 2), ("undead.vetala", 7),
-                ("undead.asura-preta", 1)
+                ("undead.utburd", 8), ("undead.silat", 6), ("undead.vetala", 8),
+                ("undead.asura-preta", 2), ("undead.nachzehrer", 2)
             },
             _ => throw new ArgumentOutOfRangeException(nameof(encounterId), encounterId, null)
         };
@@ -259,7 +287,7 @@ public sealed class CampaignSafetySupplyTests
         Assert.True(preview.Success, preview.Message);
         Assert.True(preview.WillSupply);
         Assert.Equal(new[] { ("human.militia", 1) }, hero.Army.Stacks.Select(stack => (stack.UnitTypeId, stack.Count)));
-        Assert.Contains(preview.Army, troop => troop.UnitTypeId == "human.banner-knight" && troop.Count == 1);
+        Assert.Contains(preview.Army, troop => troop.UnitTypeId == "human.banner-knight" && troop.Count == 2);
         var started = campaign.TryStartEncounter(point, point.Coordinate, units);
         Assert.True(started.Success, started.Message);
         Assert.Equal(preview.Army.Select(troop => (troop.UnitTypeId, troop.Count)),
@@ -283,6 +311,37 @@ public sealed class CampaignSafetySupplyTests
     {
         var result = campaign.ApplyChoice(questId, choiceId);
         Assert.True(result.Success, result.Message);
+    }
+
+    private static void PrepareCampaignForEncounter(Campaign campaign, string encounterId)
+    {
+        campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false));
+        Apply(campaign, "bell-house", "take-testimony");
+        if (encounterId == "flooded-road") return;
+        campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford", "flooded-road"], false));
+        if (encounterId == "evacuation-road") return;
+        campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false));
+        if (encounterId is "western-raiders" or "necropolis-approach" or "western-necropolis")
+        {
+            Apply(campaign, "old-customs", "stand-with-living");
+            if (encounterId == "western-raiders") return;
+            campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                ["silent-ford", "flooded-road", "evacuation-road", "western-raiders"], false));
+            if (encounterId == "necropolis-approach") return;
+            campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                ["silent-ford", "flooded-road", "evacuation-road", "western-raiders", "necropolis-approach"], false));
+            return;
+        }
+
+        Apply(campaign, "old-customs", "raise-watch");
+        Apply(campaign, "dam-approach", "mark-crossing");
+        if (encounterId == "dam-guard") return;
+        campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "dam-guard"], false));
+        if (encounterId == "eastern-watch") return;
+        campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "dam-guard", "eastern-watch"], false));
     }
 
     private static void SimulateBattle(Battle battle)

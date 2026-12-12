@@ -1,6 +1,6 @@
 {
   "id": "human-01",
-  "contentVersion": 2,
+  "contentVersion": 3,
   "name": "Граница рассвета",
   "description": "Капитан Эдрик ведёт отряд через затопленную долину. Ему предстоит остановить нападения и выяснить, кто приказал закрыть затвор.",
   "playerFactionId": "human",
@@ -111,7 +111,7 @@
       "id": "bell-house",
       "title": "Дом колокола",
       "pointOfInterestId": "bell-house",
-      "narrative": "Дом колокола стал убежищем для жителей верхних дворов. Смотрительница: Детей подняли на чердак. Вода дошла до дверей после закрытия затвора. Эдрик: Почему не ударили в колокол? Смотрительница: Когда вода поднялась, улицы уже отрезало. Звонаря отправили к переправе, лодка не вернулась. Ночью мёртвые напали на неё и увели кормчего. Эдрик: А семьи? Смотрительница: В старой таможне список вывоза. Наших дворов там нет. Эдрик: Запишу ваши показания и сверю список.",
+      "narrative": "Дом колокола стал убежищем для жителей верхних дворов. Смотрительница: Детей подняли на чердак. Вода дошла до дверей после закрытия затвора. Эдрик: Почему не ударили в колокол? Смотрительница: Когда вода поднялась, улицы уже отрезало. Звонаря отправили к переправе, лодка не вернулась. Ночью мёртвые напали на неё и увели кормчего. Эдрик: А семьи? Смотрительница: В старой таможне список вывоза. Наших дворов там нет. До таможни ведут затопленный тракт и лодочный спуск, оба заняты мёртвыми. Эдрик: Запишу ваши показания и сверю список.",
       "dialogue": {
         "backgroundKey": "scene.human.bell-house",
         "stageBackgroundKey": "vn.scene.human.bell-house",
@@ -126,14 +126,14 @@
           { "speakerId": "edric", "text": "Её нашли?" },
           { "speakerId": "caretaker", "text": "Ночью мёртвые напали на неё и увели кормчего. Верхние дворы в список вывоза не попали." },
           { "speakerId": "edric", "text": "Где хранили ведомость?" },
-          { "speakerId": "caretaker", "text": "В старой таможне. Проверьте, кого записали, а кого даже не сочли нужным спросить." },
+          { "speakerId": "caretaker", "text": "В старой таможне. К ней ведёт затопленный тракт, потом лодочный спуск. Оба заняли мёртвые." },
           { "speakerId": "edric", "text": "Запишу ваши показания. Имена сверю сам." }
         ]
       },
       "choices": [
         {
           "id": "take-testimony",
-          "description": "Записать показания смотрительницы. В старой таможне проверить приказ о затворе и список вывоза.",
+          "description": "Записать показания. Пройти затопленный тракт и лодочный спуск, затем проверить в таможне приказ и список вывоза.",
           "reputationChange": 1
         }
       ]
@@ -173,7 +173,7 @@
         },
         {
           "id": "raise-watch",
-          "description": "Принять помощь Морвен и идти за второй описью через плотину. Живой отряд уйдёт сопровождать беженцев. Гарнизон закроет оба северных моста. Вместо прежнего войска: 8 утбурдов, 7 силатов и 4 веталы. Откроются две точки найма нежити. −2 репутации. Сохранение закрепит выбор.",
+          "description": "Принять помощь Морвен и идти за второй описью через плотину. Живой отряд уйдёт сопровождать беженцев, оба северных моста закроют. Вместо прежнего войска: 8 утбурдов, 7 силатов и 4 веталы. Откроются три точки найма нежити. −2 репутации. Сохранение закрепит выбор.",
           "reputationChange": -2,
           "factionId": "undead",
           "replacementArmy": [
@@ -188,7 +188,7 @@
       "id": "dam-approach",
       "title": "Дорога к затвору",
       "pointOfInterestId": "dam-approach",
-      "narrative": "Морвен: У восточного пролома стоит стража. Дальше — дорога к архиву цитадели. Эдрик: Нас пропустят? Морвен: Нет. Отметь нижнюю тропу и не трогай камни у затвора. Эдрик: Сначала пройдём пост. Потом заберём вторую опись и сверим имена.",
+      "narrative": "Морвен: У восточного пролома стоит стража плотины. После неё дорогу к архиву держит восточный дозор. Эдрик: Пропустят? Морвен: Нет. Иди по нижней тропе. Камни у затвора не трогай. Эдрик: Сначала пройдём плотину, потом дозор. В архиве сверим вторую опись.",
       "dialogue": {
         "backgroundKey": "scene.human.dam-approach",
         "stageBackgroundKey": "vn.scene.human.dam-approach",
@@ -197,10 +197,10 @@
           { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" }
         ],
         "lines": [
-          { "speakerId": "morwen", "text": "У восточного пролома стоит стража. За ним дорога к архиву цитадели." },
+          { "speakerId": "morwen", "text": "У восточного пролома стоит стража плотины. После неё дорогу к архиву держит восточный дозор." },
           { "speakerId": "edric", "text": "Нас пропустят?" },
           { "speakerId": "morwen", "text": "Нет. Иди по нижней тропе. Камни у затвора не трогай." },
-          { "speakerId": "edric", "text": "Сначала пройдём пост. Потом заберём вторую опись и сверим имена." }
+          { "speakerId": "edric", "text": "Сначала пройдём плотину, потом дозор. В архиве сверим вторую опись." }
         ]
       },
       "choices": [
@@ -332,6 +332,47 @@
       "experienceReward": 85
     },
     {
+      "id": "flooded-road",
+      "pointOfInterestId": "flooded-road",
+      "name": "Засада на затопленном тракте",
+      "seed": 50316,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 9 },
+        { "unitId": "undead.silat", "count": 4 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.vetala", "count": 2 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 16 },
+        { "unitId": "human.longbow", "count": 8 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 1 }
+      ],
+      "goldReward": 35,
+      "experienceReward": 55
+    },
+    {
+      "id": "evacuation-road",
+      "pointOfInterestId": "evacuation-road",
+      "name": "Нежить у лодочного спуска",
+      "seed": 50317,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 8 },
+        { "unitId": "undead.silat", "count": 4 },
+        { "unitId": "undead.silat", "count": 2 },
+        { "unitId": "undead.vetala", "count": 3 },
+        { "unitId": "undead.nachzehrer", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 18 },
+        { "unitId": "human.longbow", "count": 9 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "goldReward": 40,
+      "experienceReward": 65
+    },
+    {
       "id": "supply-cache",
       "pointOfInterestId": "supply-cache",
       "name": "Мародёры у склада",
@@ -345,20 +386,77 @@
       "experienceReward": 65
     },
     {
+      "id": "empty-hamlet",
+      "pointOfInterestId": "empty-hamlet",
+      "name": "Затопленный хутор",
+      "seed": 50318,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 7 },
+        { "unitId": "undead.silat", "count": 5 },
+        { "unitId": "undead.vetala", "count": 1 }
+      ],
+      "goldReward": 45,
+      "experienceReward": 55
+    },
+    {
+      "id": "western-raiders",
+      "pointOfInterestId": "western-raiders",
+      "name": "Налётчики на обозной дороге",
+      "seed": 50319,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 9 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.vetala", "count": 2 },
+        { "unitId": "undead.nachzehrer", "count": 2 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 18 },
+        { "unitId": "human.longbow", "count": 10 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "goldReward": 45,
+      "experienceReward": 70
+    },
+    {
+      "id": "necropolis-approach",
+      "pointOfInterestId": "necropolis-approach",
+      "name": "Дозор у ворот некрополя",
+      "seed": 50320,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 10 },
+        { "unitId": "undead.silat", "count": 4 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.vetala", "count": 3 },
+        { "unitId": "undead.nachzehrer", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 20 },
+        { "unitId": "human.longbow", "count": 11 },
+        { "unitId": "human.banner-knight", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "goldReward": 50,
+      "experienceReward": 80
+    },
+    {
       "id": "western-necropolis",
       "pointOfInterestId": "western-necropolis",
       "name": "Последний бой у западного некрополя",
       "seed": 50313,
       "enemyArmy": [
-        { "unitId": "undead.utburd", "count": 6 },
-        { "unitId": "undead.silat", "count": 5 },
-        { "unitId": "undead.vetala", "count": 3 },
+        { "unitId": "undead.utburd", "count": 7 },
+        { "unitId": "undead.silat", "count": 7 },
+        { "unitId": "undead.vetala", "count": 4 },
+        { "unitId": "undead.nachzehrer", "count": 1 },
         { "unitId": "undead.asura-preta", "count": 1 }
       ],
       "safetyArmy": [
-        { "unitId": "human.militia", "count": 14 },
-        { "unitId": "human.longbow", "count": 4 },
-        { "unitId": "human.banner-knight", "count": 1 }
+        { "unitId": "human.militia", "count": 20 },
+        { "unitId": "human.longbow", "count": 10 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
       ],
       "goldReward": 0,
       "experienceReward": 200
@@ -370,17 +468,40 @@
       "seed": 50315,
       "enemyFactionId": "human",
       "enemyArmy": [
-        { "unitId": "human.militia", "count": 9 },
-        { "unitId": "human.longbow", "count": 3 },
+        { "unitId": "human.militia", "count": 10 },
+        { "unitId": "human.longbow", "count": 5 },
+        { "unitId": "human.banner-knight", "count": 2 },
         { "unitId": "human.order-hunter", "count": 1 }
       ],
       "safetyArmy": [
-        { "unitId": "undead.utburd", "count": 2 },
-        { "unitId": "undead.silat", "count": 1 },
-        { "unitId": "undead.vetala", "count": 4 }
+        { "unitId": "undead.silat", "count": 5 },
+        { "unitId": "undead.nachzehrer", "count": 1 },
+        { "unitId": "undead.utburd", "count": 6 },
+        { "unitId": "undead.vetala", "count": 5 }
       ],
       "goldReward": 55,
       "experienceReward": 95
+    },
+    {
+      "id": "eastern-watch",
+      "pointOfInterestId": "eastern-watch",
+      "name": "Восточный дозор Ордена",
+      "seed": 50321,
+      "enemyFactionId": "human",
+      "enemyArmy": [
+        { "unitId": "human.militia", "count": 11 },
+        { "unitId": "human.longbow", "count": 5 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "safetyArmy": [
+        { "unitId": "undead.utburd", "count": 8 },
+        { "unitId": "undead.silat", "count": 7 },
+        { "unitId": "undead.vetala", "count": 7 },
+        { "unitId": "undead.nachzehrer", "count": 2 }
+      ],
+      "goldReward": 50,
+      "experienceReward": 85
     },
     {
       "id": "citadel-archive",
@@ -389,16 +510,18 @@
       "seed": 50314,
       "enemyFactionId": "human",
       "enemyArmy": [
-        { "unitId": "human.militia", "count": 7 },
-        { "unitId": "human.longbow", "count": 4 },
-        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.militia", "count": 11 },
+        { "unitId": "human.longbow", "count": 6 },
+        { "unitId": "human.banner-knight", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 2 },
         { "unitId": "human.inquisitor", "count": 1 }
       ],
       "safetyArmy": [
-        { "unitId": "undead.utburd", "count": 4 },
-        { "unitId": "undead.silat", "count": 2 },
-        { "unitId": "undead.vetala", "count": 7 },
-        { "unitId": "undead.asura-preta", "count": 1 }
+        { "unitId": "undead.utburd", "count": 8 },
+        { "unitId": "undead.silat", "count": 6 },
+        { "unitId": "undead.vetala", "count": 8 },
+        { "unitId": "undead.asura-preta", "count": 2 },
+        { "unitId": "undead.nachzehrer", "count": 2 }
       ],
       "goldReward": 0,
       "experienceReward": 200
@@ -415,21 +538,49 @@
         "choiceId": "begin",
         "requiredEncounterIds": ["silent-ford"]
       },
+      "flooded-road": {
+        "questId": "bell-house",
+        "choiceId": "take-testimony",
+        "requiredUnlockIds": ["northern-crossing"]
+      },
+      "evacuation-road": {
+        "requiredEncounterIds": ["flooded-road"],
+        "requiredUnlockIds": ["northern-crossing"]
+      },
+      "empty-hamlet": {
+        "requiredEncounterIds": ["flooded-road"],
+        "requiredUnlockIds": ["northern-crossing"]
+      },
+      "western-raiders": {
+        "questId": "old-customs",
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["evacuation-road"]
+      },
+      "necropolis-approach": {
+        "questId": "old-customs",
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["western-raiders"]
+      },
       "western-necropolis": {
         "questId": "old-customs",
-        "choiceId": "stand-with-living"
-      },
-      "citadel-archive": {
-        "questId": "old-customs",
-        "choiceId": "raise-watch",
-        "requiredEncounterIds": ["dam-guard"],
-        "requiredUnlockIds": [
-          "southern-dam"
-        ]
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["necropolis-approach"]
       },
       "dam-guard": {
         "questId": "dam-approach",
         "choiceId": "mark-crossing",
+        "requiredUnlockIds": ["southern-dam"]
+      },
+      "eastern-watch": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch",
+        "requiredEncounterIds": ["dam-guard"],
+        "requiredUnlockIds": ["southern-dam"]
+      },
+      "citadel-archive": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch",
+        "requiredEncounterIds": ["eastern-watch"],
         "requiredUnlockIds": ["southern-dam"]
       }
     },
@@ -441,7 +592,8 @@
       },
       "old-customs": {
         "questId": "bell-house",
-        "choiceId": "take-testimony"
+        "choiceId": "take-testimony",
+        "requiredEncounterIds": ["evacuation-road"]
       },
       "dam-approach": {
         "questId": "old-customs",
@@ -474,7 +626,7 @@
       "dam-asura-recruitment": {
         "questId": "old-customs",
         "choiceId": "raise-watch",
-        "requiredEncounterIds": ["dam-guard"]
+        "requiredEncounterIds": ["eastern-watch"]
       },
       "undead-nachzehrer-recruitment": {
         "questId": "old-customs",
@@ -482,7 +634,8 @@
       },
       "western-inquisitor-recruitment": {
         "questId": "old-customs",
-        "choiceId": "stand-with-living"
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["necropolis-approach"]
       }
     },
     "unlockEncounterIds": {

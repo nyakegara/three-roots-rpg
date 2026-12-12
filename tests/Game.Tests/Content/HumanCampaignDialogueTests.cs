@@ -30,7 +30,7 @@ public sealed class HumanCampaignDialogueTests
         Assert.Contains("не прошу тебя считать их невиновными", customsDialogue);
         Assert.DoesNotContain("Сверю обе описи", customsDialogue);
         Assert.Contains("Решение за мной", customsDialogue);
-        Assert.Contains("пройдём пост", quests["dam-approach"].GetProperty("narrative").GetString());
+        Assert.Contains("потом дозор", quests["dam-approach"].GetProperty("narrative").GetString());
         Assert.True(customsDialogue.Length >= 650);
 
         var choices = oldCustoms.GetProperty("choices").EnumerateArray()

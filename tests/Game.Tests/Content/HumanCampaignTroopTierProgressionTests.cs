@@ -71,6 +71,53 @@ public sealed class HumanCampaignTroopTierProgressionTests
     }
 
     [Fact]
+    public void ChapterHasSixMandatoryBattlesPerRouteAndTwoOptionalBattles()
+    {
+        var (definition, _) = LoadHumanCampaign();
+        Assert.Equal(11, definition.Encounters.Count);
+        Assert.Equal(new[] { "empty-hamlet", "supply-cache" }, definition.Encounters
+            .Where(encounter => encounter.Id is "empty-hamlet" or "supply-cache")
+            .Select(encounter => encounter.Id).Order(StringComparer.Ordinal));
+
+        var human = definition.CreateGameState();
+        StartBeforeFork(human);
+        Assert.True(human.CanAccessEncounter("empty-hamlet"));
+        Assert.Contains("evacuation-road", human.CompletedEncounterIds);
+        Assert.True(human.ApplyChoice("old-customs", "stand-with-living").Success);
+        Assert.True(human.CanAccessEncounter("western-raiders"));
+        Assert.False(human.CanAccessEncounter("necropolis-approach"));
+        Assert.True(human.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "western-raiders"], false)));
+        Assert.True(human.CanAccessEncounter("necropolis-approach"));
+        Assert.True(human.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "western-raiders", "necropolis-approach"], false)));
+        Assert.True(human.CanAccessEncounter("western-necropolis"));
+
+        var undead = definition.CreateGameState();
+        StartBeforeFork(undead);
+        Assert.True(undead.ApplyChoice("old-customs", "raise-watch").Success);
+        Assert.True(undead.ApplyChoice("dam-approach", "mark-crossing").Success);
+        Assert.True(undead.CanAccessEncounter("dam-guard"));
+        Assert.False(undead.CanAccessEncounter("eastern-watch"));
+        Assert.True(undead.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "dam-guard"], false)));
+        Assert.True(undead.CanAccessEncounter("eastern-watch"));
+        Assert.False(undead.CanAccessEncounter("citadel-archive"));
+        Assert.True(undead.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "dam-guard", "eastern-watch"], false)));
+        Assert.True(undead.CanAccessEncounter("citadel-archive"));
+        Assert.False(undead.CanAccessEncounter("western-raiders"));
+
+        var betweenCommonBattles = definition.CreateGameState();
+        Assert.True(betweenCommonBattles.ApplyChoice("citadel-briefing", "begin").Success);
+        Assert.True(betweenCommonBattles.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
+        Assert.True(betweenCommonBattles.ApplyChoice("bell-house", "take-testimony").Success);
+        Assert.True(betweenCommonBattles.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road"], false)));
+        Assert.True(betweenCommonBattles.CanAccessEncounter("evacuation-road"));
+    }
+
+    [Fact]
     public void EachFinaleUnlocksTheMatchingTierThreeRecruitAtTheSameStage()
     {
         var (definition, units) = LoadHumanCampaign();
@@ -79,6 +126,11 @@ public sealed class HumanCampaignTroopTierProgressionTests
         var humanCampaign = definition.CreateGameState();
         Assert.False(humanCampaign.CanAccessRecruitmentSite("western-inquisitor-recruitment"));
         StartBranch(humanCampaign, "stand-with-living");
+        Assert.False(humanCampaign.CanAccessEncounter("western-necropolis"));
+        Assert.False(humanCampaign.CanAccessRecruitmentSite("western-inquisitor-recruitment"));
+        Assert.True(humanCampaign.CanAccessEncounter("western-raiders"));
+        Assert.True(humanCampaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "western-raiders", "necropolis-approach"], false)));
         Assert.True(humanCampaign.CanAccessEncounter("western-necropolis"));
         Assert.True(humanCampaign.CanAccessRecruitmentSite("western-inquisitor-recruitment"));
         Assert.Single(definition.RecruitmentSites.Single(site => site.Id == "western-inquisitor-recruitment")
@@ -95,7 +147,12 @@ public sealed class HumanCampaignTroopTierProgressionTests
         Assert.False(undeadCampaign.CanAccessRecruitmentSite("dam-asura-recruitment"));
         Assert.True(undeadCampaign.ApplyChoice("dam-approach", "mark-crossing").Success);
         Assert.True(undeadCampaign.TryRestoreProgress(
-            new CampaignProgressSnapshot(["silent-ford", "dam-guard"], false)));
+            new CampaignProgressSnapshot(["silent-ford", "flooded-road", "evacuation-road", "dam-guard"], false)));
+        Assert.True(undeadCampaign.CanAccessEncounter("eastern-watch"));
+        Assert.False(undeadCampaign.CanAccessEncounter("citadel-archive"));
+        Assert.False(undeadCampaign.CanAccessRecruitmentSite("dam-asura-recruitment"));
+        Assert.True(undeadCampaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road", "dam-guard", "eastern-watch"], false)));
         Assert.True(undeadCampaign.CanAccessEncounter("citadel-archive"));
         Assert.True(undeadCampaign.CanAccessRecruitmentSite("dam-recruitment"));
         Assert.True(undeadCampaign.CanAccessRecruitmentSite("dam-asura-recruitment"));
@@ -122,10 +179,17 @@ public sealed class HumanCampaignTroopTierProgressionTests
 
     private static void StartBranch(Campaign campaign, string routeChoice)
     {
+        StartBeforeFork(campaign);
+        Assert.True(campaign.ApplyChoice("old-customs", routeChoice).Success);
+    }
+
+    private static void StartBeforeFork(Campaign campaign)
+    {
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
-        Assert.True(campaign.ApplyChoice("old-customs", routeChoice).Success);
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
     }
 
     private static void AssertRoutePointReachable(Campaign campaign,

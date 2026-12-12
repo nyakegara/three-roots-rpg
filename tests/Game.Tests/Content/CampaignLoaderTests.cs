@@ -355,8 +355,10 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Contains(first.Encounters, encounter => encounter.Id == "final-landing" &&
             new[] { "human.militia", "human.longbow", "human.banner-knight", "human.order-hunter", "human.inquisitor" }
                 .All(unitId => encounter.EnemyArmy.Any(troop => troop.UnitTypeId == unitId)));
-        Assert.Equal(5, human.Encounters.Count);
-        Assert.Equal(new[] { "citadel-archive", "dam-guard", "silent-ford", "supply-cache", "western-necropolis" },
+        Assert.Equal(11, human.Encounters.Count);
+        Assert.Equal(new[] { "citadel-archive", "dam-guard", "eastern-watch", "empty-hamlet",
+                "evacuation-road", "flooded-road", "necropolis-approach", "silent-ford", "supply-cache",
+                "western-necropolis", "western-raiders" },
             human.Encounters.Select(encounter => encounter.Id).Order(StringComparer.Ordinal));
         Assert.Empty(undead.Encounters);
         var state = first.CreateGameState();

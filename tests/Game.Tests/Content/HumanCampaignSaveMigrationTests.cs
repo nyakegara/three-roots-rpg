@@ -37,14 +37,16 @@ public sealed class HumanCampaignSaveMigrationTests
                 : stock)
             .Append(new SavedRecruitmentStock("citadel-recruitment", "human.banner-knight", remainingKnights,
                 battlesUntilRestock)).ToArray();
-        var legacy = save with { CampaignContentVersion = contentVersion, Army = legacyArmy, RecruitmentStocks = legacyStocks };
+        var legacy = save with { CampaignContentVersion = contentVersion, ProgressionContentVersion = contentVersion,
+            Army = legacyArmy, RecruitmentStocks = legacyStocks };
         var restored = definition.CreateGameState();
 
         Assert.True(restored.TryRestoreSave(legacy, definition.Id, definition.PlayerFactionId,
             definition.Map, units, out var error), error);
 
         var migrated = restored.CreateSave(definition.Id, definition.Map.Id, legacy.HeroPosition);
-        Assert.Equal(2, migrated.CampaignContentVersion);
+        Assert.Equal(3, migrated.CampaignContentVersion);
+        Assert.Equal(contentVersion, migrated.ProgressionContentVersion);
         Assert.Equal(legacyArmy, migrated.Army);
         Assert.DoesNotContain(migrated.RecruitmentStocks, stock => stock.SiteId == "citadel-recruitment" &&
             stock.UnitId == "human.banner-knight");
@@ -91,7 +93,7 @@ public sealed class HumanCampaignSaveMigrationTests
         save = save with { RecruitmentStocks = save.RecruitmentStocks.Append(
             new SavedRecruitmentStock("citadel-recruitment", "human.banner-knight", 3)).ToArray() };
 
-        Assert.False(definition.CreateGameState().TryRestoreSave(save, definition.Id, definition.PlayerFactionId,
+        Assert.False(campaign.TryRestoreSave(save, definition.Id, definition.PlayerFactionId,
             definition.Map, units, out _));
     }
 
@@ -213,6 +215,69 @@ public sealed class HumanCampaignSaveMigrationTests
             stock.SiteId == "introduced-site" && stock.UnitId == "human.banner-knight").RemainingStock);
     }
 
+    [Theory]
+    [InlineData("human")]
+    [InlineData("undead")]
+    public void VersionTwoRouteSaveRemainsLoadableWithoutInventingNewBattleHistory(string route)
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var campaign = definition.CreateGameState();
+        var routeChoice = route == "human" ? "stand-with-living" : "raise-watch";
+        var completed = route == "human"
+            ? new[] { "silent-ford", "western-necropolis" }
+            : new[] { "silent-ford", "dam-guard", "citadel-archive" };
+        SavedQuestChoice[] choices = route == "human"
+            ? [new("citadel-briefing", "begin"), new("bell-house", "take-testimony"),
+                new("old-customs", routeChoice)]
+            : [new("citadel-briefing", "begin"), new("bell-house", "take-testimony"),
+                new("old-customs", routeChoice), new("dam-approach", "mark-crossing")];
+        Assert.True(campaign.TryRestoreChoices(choices));
+        Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(completed, false)));
+        var legacy = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value) with
+        {
+            CampaignContentVersion = 2,
+            ProgressionContentVersion = null,
+            CompletedQuestIds = choices.Select(choice => choice.QuestId).ToArray(),
+            SelectedChoices = choices,
+            Army = route == "undead"
+                ? [new("undead.utburd", 8), new("undead.silat", 7), new("undead.vetala", 4)]
+                : campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value).Army
+        };
+        var restored = definition.CreateGameState();
+
+        Assert.True(restored.TryRestoreSave(legacy, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out var error), error);
+
+        var migrated = restored.CreateSave(definition.Id, definition.Map.Id, legacy.HeroPosition);
+        Assert.Equal(3, migrated.CampaignContentVersion);
+        Assert.Equal(2, migrated.ProgressionContentVersion);
+        Assert.Equal(completed.Order(StringComparer.Ordinal), migrated.CompletedEncounterIds.Order(StringComparer.Ordinal));
+        Assert.Equal(legacy.SelectedChoices.OrderBy(choice => choice.QuestId, StringComparer.Ordinal),
+            migrated.SelectedChoices.OrderBy(choice => choice.QuestId, StringComparer.Ordinal));
+        Assert.Equal(legacy.RecruitmentStocks, migrated.RecruitmentStocks);
+        Assert.Equal(legacy.Army, migrated.Army);
+        Assert.Equal(legacy.Gold, migrated.Gold);
+        Assert.True(definition.CreateGameState().TryRestoreSave(migrated, definition.Id,
+            definition.PlayerFactionId, definition.Map, units, out error), error);
+    }
+
+    [Fact]
+    public void ImpossibleProgressionVersionIsRejectedBeforeCampaignMutation()
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var campaign = definition.CreateGameState();
+        var save = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value) with
+        {
+            CampaignContentVersion = 2,
+            ProgressionContentVersion = 3,
+            Gold = 777
+        };
+
+        Assert.False(definition.CreateGameState().TryRestoreSave(save, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out _));
+        Assert.Equal(220, campaign.Hero.Gold);
+    }
+
     private static CampaignSave CreateLegacySave(Game.Core.Campaigns.Campaign campaign,
         CampaignDefinition definition, bool removeExistingStock)
     {
@@ -227,8 +292,13 @@ public sealed class HumanCampaignSaveMigrationTests
             .Append(new SavedRecruitmentStock("citadel-recruitment", "human.banner-knight", 3))
             .ToArray();
         var node = JsonSerializer.SerializeToNode(save)!.AsObject();
-        node[nameof(CampaignSave.CompletedBattleCount)] = save.CompletedEncounterIds.Count;
+        string[] legacyEncounters = save.CompletedEncounterIds.Where(id => id is not "flooded-road" and
+            not "evacuation-road" and not "western-raiders" and not "necropolis-approach" and
+            not "eastern-watch" and not "empty-hamlet").ToArray();
+        node[nameof(CampaignSave.CompletedEncounterIds)] = JsonSerializer.SerializeToNode(legacyEncounters);
+        node[nameof(CampaignSave.CompletedBattleCount)] = legacyEncounters.Length;
         node.Remove("CampaignContentVersion");
+        node.Remove(nameof(CampaignSave.ProgressionContentVersion));
         node[nameof(CampaignSave.RecruitmentStocks)] = JsonSerializer.SerializeToNode(oldStocks);
         return node.Deserialize<CampaignSave>()!;
     }
@@ -246,7 +316,8 @@ public sealed class HumanCampaignSaveMigrationTests
     private static void StartBranch(Game.Core.Campaigns.Campaign campaign, string routeChoice)
     {
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
-        Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(["silent-ford"], false)));
+        Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(
+            ["silent-ford", "flooded-road", "evacuation-road"], false)));
         Assert.True(campaign.ApplyChoice("bell-house", "take-testimony").Success);
         Assert.True(campaign.ApplyChoice("old-customs", routeChoice).Success);
     }
