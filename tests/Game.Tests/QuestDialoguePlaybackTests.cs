@@ -179,6 +179,25 @@ public sealed class QuestDialoguePlaybackTests
         Assert.Equal(426, bounds.Bottom);
     }
 
+    [Theory]
+    [InlineData("commander")]
+    [InlineData("caretaker")]
+    [InlineData("morwen")]
+    [InlineData("scribe")]
+    [InlineData("pilot")]
+    [InlineData("keeper")]
+    public void FullLengthActorsHideLowerLegsBehindPanel(string actor)
+    {
+        Assert.Equal(426, QuestChoiceScreen.StagePlacement(0, 2, "vn.actor.edric").Bounds.Bottom);
+        foreach (var count in new[] { 2, 3 })
+        {
+            var (bounds, scale) = QuestChoiceScreen.StagePlacement(count - 1, count, "vn.actor." + actor);
+            Assert.Equal(40 * scale, bounds.Bottom - 426);
+            Assert.Equal(0, bounds.X % scale);
+            Assert.Equal(0, bounds.Y % scale);
+        }
+    }
+
     private static Quest CreateQuest(int choiceCount) => new("quest", "Scene",
         Enumerable.Range(0, choiceCount).Select(index =>
             new QuestChoice($"choice-{index}", $"Choice {index}", 0, 0)));

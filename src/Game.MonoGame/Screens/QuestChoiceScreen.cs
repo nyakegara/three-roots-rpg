@@ -222,11 +222,11 @@ internal sealed class QuestChoiceScreen
             {
                 var participant = participants[index];
                 if (participant.VisibleFromLine > visibleLine) continue;
-                var bounds = ActorBounds(index, participants.Count);
+                var (bounds, scale) = StagePlacement(index, participants.Count, participant.ActorSpriteKey);
                 if (participant.Id == currentSpeaker)
                 {
                     var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
-                        ActorDisplayScale);
+                        scale);
                     if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
                         !string.IsNullOrWhiteSpace(participant.PortraitKey))
                         _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
@@ -236,7 +236,7 @@ internal sealed class QuestChoiceScreen
                     using (_canvas.PushTint(new Color(154, 154, 170)))
                     {
                         var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
-                            ActorDisplayScale);
+                            scale);
                         if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
                             !string.IsNullOrWhiteSpace(participant.PortraitKey))
                             _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
@@ -261,6 +261,20 @@ internal sealed class QuestChoiceScreen
                 using (_canvas.PushTint(new Color(154, 154, 170)))
                     _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
         }
+    }
+
+    internal static (Rectangle Bounds, int Scale) StagePlacement(int index, int count, string? key)
+    {
+        var slot = ActorBounds(index, count);
+        if (count > 3 || key is not ("vn.actor.commander" or "vn.actor.caretaker" or
+            "vn.actor.morwen" or "vn.actor.scribe" or "vn.actor.pilot" or "vn.actor.keeper"))
+            return (slot, ActorDisplayScale);
+
+        // The panel masks the bottom 40 rows of full-length sprites. Edric is already cropped.
+        const int scale = 3;
+        const int width = 112 * scale;
+        var x = (slot.Center.X - width / 2 + 1) / scale * scale;
+        return (new Rectangle(x, PanelY - 104 * scale, width, 144 * scale), scale);
     }
 
     private static Rectangle ActorBounds(int index, int count)
