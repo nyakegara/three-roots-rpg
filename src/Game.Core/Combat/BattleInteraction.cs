@@ -38,6 +38,9 @@ public sealed class BattleInteraction
                 ? BattleCellAction.Heal : BattleCellAction.Blocked;
         if (occupant is not null)
         {
+            if (active.Ability == UnitAbility.SacrificePulse)
+                return !Battle.HasAttacked(active.Id) && BattleRules.IsWithinAttackRange(active, tile)
+                    ? BattleCellAction.InRange : BattleCellAction.Blocked;
             if (Battle.HasAttacked(active.Id) || !BattleRules.CanAttack(active, occupant, Battle.Map))
                 return BattleCellAction.Blocked;
             return BattleRules.IsRangedAttack(active, occupant.Position)
@@ -75,6 +78,14 @@ public sealed class BattleInteraction
     public bool TryAttack(string targetId)
     {
         if (!IsPlayerTurn || !Battle.Attack(Battle.ActiveUnit!.Id, targetId))
+            return false;
+        ClearSelection();
+        return true;
+    }
+
+    public bool TryAttackArea()
+    {
+        if (!IsPlayerTurn || Battle.ActiveUnit is not { } attacker || !Battle.Attack(attacker.Id))
             return false;
         ClearSelection();
         return true;

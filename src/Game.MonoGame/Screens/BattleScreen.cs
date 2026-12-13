@@ -258,7 +258,17 @@ internal sealed class BattleScreen : IGameScreen
     {
         _nightBlend = BattleLighting.AdvanceFade(_nightBlend, _nightTarget, elapsedSeconds);
         _currentMouse = mouse;
-        _hover = mouse.Y < 600 && mouse.Y >= 0 ? HitTestBattle(mouse.Position) : null;
+        if (mouse.Y < 610 && mouse.Y >= 0)
+        {
+            var spriteHit = HitTestBattle(mouse.Position);
+            _hover = _healMode
+                ? spriteHit
+                : ResolveGroundPriority(spriteHit, _field.HitTest(mouse.Position));
+        }
+        else
+        {
+            _hover = null;
+        }
         var clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
         if (Pressed(Keys.G) || clicked && BattleHud.GridButton.Contains(mouse.Position)) _showGrid = !_showGrid;
         if (Pressed(Keys.N)) _nightTarget = 1f - _nightTarget;
@@ -296,6 +306,16 @@ internal sealed class BattleScreen : IGameScreen
                 _message = "ХОД ПЕРЕДАН СЛЕДУЮЩЕМУ ОТРЯДУ.";
                 RefreshReachable();
             }
+            else if (Pressed(Keys.A) && Battle.ActiveUnit is { Ability: UnitAbility.SacrificePulse } pulse)
+            {
+                if (_interaction.TryAttackArea())
+                {
+                    BeginAreaAttackAnimation(pulse);
+                    _message = "НАХЦЕРЕР: УДАРНАЯ ВОЛНА ПО ВСЕМ ВРАГАМ В РАДИУСЕ 4.";
+                }
+                else _message = "В РАДИУСЕ УДАРНОЙ ВОЛНЫ НЕТ ВРАГОВ ИЛИ АТАКА УЖЕ ИСПОЛЬЗОВАНА.";
+                RefreshReachable();
+            }
             else if (Pressed(Keys.H) && Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } ||
                      clicked && BattleHud.HealButton.Contains(mouse.Position))
             {
@@ -318,13 +338,18 @@ internal sealed class BattleScreen : IGameScreen
                 var action = _interaction.StepOpponent();
                 _opponentDelay = 0.7f;
                 if (actor is not null && action?.Type == BattleActionType.Attack && Find(action.TargetId) is { } enemyTarget)
-                    BeginAttackAnimation(actor, enemyTarget, conversion: enemyTarget.Side == actor.Side);
+                {
+                    if (actor.Ability == UnitAbility.SacrificePulse) BeginAreaAttackAnimation(actor);
+                    else BeginAttackAnimation(actor, enemyTarget, conversion: enemyTarget.Side == actor.Side);
+                }
                 if (actor is not null && action?.Type == BattleActionType.Heal && Find(action.TargetId) is { } healed)
                     BeginAttackAnimation(actor, healed, healing: true);
                 if (actor is not null && action is not null)
                     _message = action.Type switch
                     {
-                        BattleActionType.Attack => Name(actor) + ": АТАКА ПО " + Name(Find(action.TargetId)!),
+                        BattleActionType.Attack => actor.Ability == UnitAbility.SacrificePulse
+                            ? Name(actor) + ": УДАРНАЯ ВОЛНА ПО ПЛОЩАДИ."
+                            : Name(actor) + ": АТАКА ПО " + Name(Find(action.TargetId)!),
                         BattleActionType.Heal => Name(actor) + ": ЛЕЧЕНИЕ " + Name(Find(action.TargetId)!),
                         BattleActionType.Move => Name(actor) + ": ПЕРЕМЕЩЕНИЕ.",
                         _ => Name(actor) + ": ХОД ЗАВЕРШЁН."
@@ -356,6 +381,11 @@ internal sealed class BattleScreen : IGameScreen
         }
         else if (target is not null && target.Side != active.Side)
         {
+            if (active.Ability == UnitAbility.SacrificePulse)
+            {
+                _message = "НАХЦЕРЕР БЬЁТ ПО ПЛОЩАДИ. НАЖМИТЕ A: УДАРНАЯ ВОЛНА БЕЗ ВЫБОРА ЦЕЛИ.";
+                return;
+            }
             var before = target.RemainingHitPoints;
             if (_interaction.TryAttack(target.Id))
             {
@@ -407,6 +437,16 @@ internal sealed class BattleScreen : IGameScreen
             _field.Layout.Center(Battle.Map.GetTile(target.Position)!), healing);
     }
 
+    private void BeginAreaAttackAnimation(BattleUnit actor)
+    {
+        _actionUnitId = actor.Id;
+        _actionTargetId = null;
+        _actionSecondary = false;
+        _actionSeconds = AttackAnimationTiming.Duration;
+        _attackEffect = new BattleAttackEffect(actor,
+            _field.Layout.Center(Battle.Map.GetTile(actor.Position)!));
+    }
+
     public void Draw()
     {
         _field.DrawTerrain(_showGrid, _nightBlend);
@@ -454,9 +494,17 @@ internal sealed class BattleScreen : IGameScreen
                         _canvas.Line(center + new Vector2(7, -6), center + new Vector2(-7, 6), muted, 2);
                         continue;
                     }
-                    _canvas.Polygon(corners, new Color(218, 150, 45) * 0.23f);
-                    _canvas.Outline(corners, new Color(34, 27, 20) * 0.82f, 3);
-                    _canvas.Outline(corners, new Color(255, 226, 142) * 0.96f, 1);
+                    if (active.Ability == UnitAbility.SacrificePulse)
+                    {
+                        _canvas.Polygon(corners, new Color(116, 61, 142) * 0.2f);
+                        _canvas.Outline(corners, new Color(177, 115, 195) * 0.95f, 2);
+                    }
+                    else
+                    {
+                        _canvas.Polygon(corners, new Color(218, 150, 45) * 0.23f);
+                        _canvas.Outline(corners, new Color(34, 27, 20) * 0.82f, 3);
+                        _canvas.Outline(corners, new Color(255, 226, 142) * 0.96f, 1);
+                    }
                 }
             }
         }
@@ -471,7 +519,8 @@ internal sealed class BattleScreen : IGameScreen
         if (Battle.ActiveUnit is { } actor)
         {
             _canvas.Outline(_field.Layout.Corners(Battle.Map.GetTile(actor.Position)!, 6), Gold, 2);
-            if (CanIssueCommands && !Battle.HasAttacked(actor.Id))
+            if (CanIssueCommands && !Battle.HasAttacked(actor.Id) &&
+                actor.Ability != UnitAbility.SacrificePulse)
             foreach (var unit in Battle.Units.Where(unit => unit.IsAlive && unit.Id != actor.Id))
             {
                 var healable = _healMode && unit.Side == actor.Side && unit.RemainingHitPoints < unit.MaximumHitPointsAtBattleStart;
@@ -605,6 +654,11 @@ internal sealed class BattleScreen : IGameScreen
     private HexCoord? HitTestBattle(Point pointer)
     {
         // Commands are locked during action poses. Resting sprites are the selectable shapes.
+        // The occupied ground cell wins over a neighboring oversized sprite, so the
+        // Asura and Nachzehrer art cannot steal clicks from a nearby stack.
+        var groundCell = _field.HitTest(pointer);
+        if (groundCell is { } ground && Battle.Units.Any(unit => unit.IsAlive && unit.Position == ground))
+            return ground;
         if (_actionSeconds <= 0)
         foreach (var unit in Battle.Units.Where(unit => unit.IsAlive)
                      .OrderByDescending(unit => unit.Position.R).ThenByDescending(unit => unit.Position.Q))
@@ -618,7 +672,14 @@ internal sealed class BattleScreen : IGameScreen
             if (_assets.IsCroppedPixelHit(key, bounds, pointer, unit.Side == BattleSide.Enemy))
                 return unit.Position;
         }
-        return _field.HitTest(pointer);
+        return groundCell;
+    }
+
+    private HexCoord? ResolveGroundPriority(HexCoord? spriteHit, HexCoord? groundHit)
+    {
+        var groundOccupied = groundHit is { } ground &&
+            Battle.Units.Any(unit => unit.IsAlive && unit.Position == ground);
+        return BattleCellClickResolution.Resolve(spriteHit, groundHit, _reachable, groundOccupied);
     }
 
     private void CaptureSpriteTarget()
@@ -660,6 +721,11 @@ internal sealed class BattleScreen : IGameScreen
         {
             if (unit.Side != active.Side)
             {
+                if (active.Ability == UnitAbility.SacrificePulse)
+                    return Battle.HasAttacked(active.Id) ? "ДЕЙСТВИЕ УЖЕ ИСПОЛЬЗОВАНО."
+                        : active.Position.DistanceTo(unit.Position) <= 4
+                        ? "В РАДИУСЕ: НАЖМИТЕ A ДЛЯ УДАРНОЙ ВОЛНЫ ПО ПЛОЩАДИ."
+                        : "ВРАГ ВНЕ РАДИУСА УДАРНОЙ ВОЛНЫ (4 КЛЕТКИ).";
                 if (Battle.HasAttacked(active.Id)) return "ДЕЙСТВИЕ УЖЕ ИСПОЛЬЗОВАНО.";
                 var reason = BattleRules.GetAttackFailureReason(active, unit, Battle.Map);
                 if (reason == AttackFailureReason.None)

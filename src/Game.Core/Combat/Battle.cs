@@ -166,13 +166,9 @@ public sealed class Battle
 
         if (attacker.Ability == UnitAbility.SacrificePulse)
         {
-            // One activation strikes every enemy in the pulse radius. The cost is
-            // based on current stack health before damage and can kill the caster.
-            var cost = Math.Max(1, (attacker.RemainingHitPoints + 9) / 10);
-            foreach (var enemy in GetEnemies(attacker.Side)
-                         .Where(enemy => attacker.Position.DistanceTo(enemy.Position) <= 4))
-                ApplyAttackDamage(attacker, enemy);
-            attacker.ApplyDamage(cost);
+            if (!GetEnemies(attacker.Side).Any(enemy => enemy.Id == targetId &&
+                    attacker.Position.DistanceTo(enemy.Position) <= 4)) return false;
+            ResolveSacrificePulse(attacker);
         }
         else
         {
@@ -185,6 +181,30 @@ public sealed class Battle
 
         _hasAttacked[unitId] = true;
         return true;
+    }
+
+    /// <summary>Activates a sacrifice pulse directly, without choosing an enemy as its target.</summary>
+    public bool Attack(string unitId)
+    {
+        if (IsFinished || _hasAttacked.GetValueOrDefault(unitId) ||
+            GetActiveUnit(unitId) is not { Ability: UnitAbility.SacrificePulse } attacker ||
+            !GetEnemies(attacker.Side).Any(enemy => attacker.Position.DistanceTo(enemy.Position) <= 4))
+            return false;
+
+        ResolveSacrificePulse(attacker);
+        _hasAttacked[unitId] = true;
+        return true;
+    }
+
+    private void ResolveSacrificePulse(BattleUnit attacker)
+    {
+        // One activation strikes every enemy in the pulse radius. The cost is
+        // based on current stack health before damage and can kill the caster.
+        var cost = Math.Max(1, (attacker.RemainingHitPoints + 9) / 10);
+        foreach (var enemy in GetEnemies(attacker.Side)
+                     .Where(enemy => attacker.Position.DistanceTo(enemy.Position) <= 4))
+            ApplyAttackDamage(attacker, enemy);
+        attacker.ApplyDamage(cost);
     }
 
     public bool TrySetAttackMode(string unitId, AttackMode mode)

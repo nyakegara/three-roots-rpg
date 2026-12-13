@@ -36,6 +36,16 @@ internal sealed class BattleAttackEffect
             };
     }
 
+    public BattleAttackEffect(BattleUnit attacker, Vector2 from)
+    {
+        ArgumentNullException.ThrowIfNull(attacker);
+        if (attacker.Ability != UnitAbility.SacrificePulse)
+            throw new ArgumentException("Only the sacrifice pulse has a targetless area effect.", nameof(attacker));
+        _from = from + new Vector2(0, -20);
+        _to = _from;
+        _kind = Kind.RadialPulse;
+    }
+
     public void Advance(float seconds) => _elapsed = Math.Min(Duration, _elapsed + Math.Clamp(seconds, 0f, 0.1f));
 
     public void Draw(PixelCanvas canvas)
@@ -45,15 +55,23 @@ internal sealed class BattleAttackEffect
         if (_kind == Kind.RadialPulse)
         {
             var center = _from;
-            var pulseRadius = 7f + travel * 58f;
-            var tint = new Color(177, 115, 195) * (1f - travel);
-            for (var i = 0; i < 12; i++)
+            for (var ring = 0; ring < 3; ring++)
             {
-                var angle = i * MathHelper.TwoPi / 12;
-                var next = (i + 1) * MathHelper.TwoPi / 12;
-                canvas.Line(center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * pulseRadius,
-                    center + new Vector2(MathF.Cos(next), MathF.Sin(next)) * pulseRadius, tint, 3);
+                var phase = Math.Clamp(travel * 1.24f - ring * 0.13f, 0f, 1f);
+                // Four axial cells are roughly 4 * 86 px across the hex layout.
+                var pulseRadius = 12f + phase * 344f;
+                var tint = (ring == 1 ? new Color(109, 61, 143) : new Color(177, 115, 195)) *
+                    ((1f - phase) * (ring == 2 ? 0.6f : 0.95f));
+                for (var i = 0; i < 16; i++)
+                {
+                    var angle = i * MathHelper.TwoPi / 16;
+                    var next = (i + 1) * MathHelper.TwoPi / 16;
+                    canvas.Line(center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * pulseRadius,
+                        center + new Vector2(MathF.Cos(next), MathF.Sin(next)) * pulseRadius, tint, ring == 0 ? 3 : 2);
+                }
             }
+            canvas.Rect((int)center.X - 5, (int)center.Y - 5, 10, 10,
+                new Color(205, 159, 222) * (1f - travel));
             return;
         }
         if (_kind == Kind.Melee)

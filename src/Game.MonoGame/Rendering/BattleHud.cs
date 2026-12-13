@@ -71,7 +71,7 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
                 430, 643, Text, damageScale);
             _font.Draw(inspected.Ability switch
             {
-                UnitAbility.SacrificePulse => "ИМПУЛЬС 4 / -10% ОЗ",
+                UnitAbility.SacrificePulse => "РАДИУС 4 / -10% ОЗ / A: ВОЛНА",
                 UnitAbility.KnightWard => "ДАЛЬН. УРОН -20%",
                 UnitAbility.Hunter => "УКЛОНЕНИЕ 10%",
                 UnitAbility.HealAlly => $"ЛЕЧЕНИЕ {BattleRules.GetHealingAmount(inspected)} ОЗ",
@@ -91,7 +91,11 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
             ? $"ХОД {active.Movement}: {(battle.HasMoved(active.Id) ? "ИСП." : "ЕСТЬ")}  " +
               $"АТАКА: {(battle.HasAttacked(active.Id) ? "ИСП." : "ЕСТЬ")}" : "";
         _font.Draw(activation, 450, 684, Text, 2);
-        _font.Draw("ЛКМ: ПУТЬ / ЦЕЛЬ    ESC: ВЫХОД    N: ДЕНЬ / НОЧЬ", 450, 703, Muted, 1);
+        _font.Draw(active is { Ability: UnitAbility.SacrificePulse } pulseUnit && playerTurn &&
+                !battle.HasAttacked(pulseUnit.Id)
+                ? "ЛКМ: ПУТЬ   A: УДАРНАЯ ВОЛНА   ESC: ВЫХОД"
+                : "ЛКМ: ПУТЬ / ЦЕЛЬ    ESC: ВЫХОД    N: ДЕНЬ / НОЧЬ",
+            450, 703, Muted, 1);
 
         DrawButton(HealButton, active?.Ability == UnitAbility.RadiantModes ? "АВТОАТАКА" : "H: ЛЕЧИТЬ",
             canHeal, canHeal && healMode);

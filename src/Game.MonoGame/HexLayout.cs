@@ -9,8 +9,10 @@ internal sealed class HexLayout
 {
     public const float Radius = 50;
     public float ElevationStep { get; init; } = 2;
-    private const float VerticalCompression = 0.68f;
-    private static readonly Vector2 Origin = new(110, 145);
+    private const float VerticalCompression = 0.60f;
+    // Keep enlarged undead silhouettes inside the field and the complete bottom row
+    // above the battle HUD, including stack badges and hover targets.
+    private static readonly Vector2 Origin = new(134, 256);
 
     public Vector2 Center(BattleTile tile) => new(
         Origin.X + MathF.Sqrt(3) * Radius * (tile.Coordinate.Q + tile.Coordinate.R / 2f),
