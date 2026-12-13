@@ -112,7 +112,9 @@ public sealed class HumanCampaignSideQuestTests
                 quest.GetProperty("title").GetString()!,
                 quest.GetProperty("narrative").GetString()!
             }.Concat(quest.GetProperty("choices").EnumerateArray()
-                .Select(choice => choice.GetProperty("description").GetString()!)));
+                .Select(choice => choice.GetProperty("description").GetString()!))
+                .Concat(quest.GetProperty("dialogue").GetProperty("lines").EnumerateArray()
+                    .Select(line => line.GetProperty("text").GetString()!)));
         var unsupported = texts.SelectMany(text => text)
             .Where(character => !char.IsWhiteSpace(character) && PixelFont.GetGlyph(character) is null)
             .Distinct().ToArray();
