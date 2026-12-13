@@ -180,7 +180,14 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                     errors.Add(new ContentError(path, $"Recruitment site '{site.Id}' offer '{offer.UnitId}' does not belong to {factionContext} faction '{siteFactionId}'."));
                     continue;
                 }
-                offers.Add(new CampaignRecruitmentOffer(unit.Id, offer.StartingStock.Value, unit.RecruitmentCost));
+                if (offer.UnitCost is <= 0)
+                {
+                    errors.Add(new ContentError(path,
+                        $"Recruitment site '{site.Id}' offer '{offer.UnitId}' unitCost must be positive when provided."));
+                    continue;
+                }
+                offers.Add(new CampaignRecruitmentOffer(unit.Id, offer.StartingStock.Value,
+                    offer.UnitCost ?? unit.RecruitmentCost));
             }
             if (offers.Count > 0) recruitmentSites.Add(new CampaignRecruitmentSite(site.Id,
                 site.PointOfInterestId, offers, siteFactionId, site.AllowForeignUnits,
@@ -717,7 +724,12 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public List<EncounterTroopDocument?>? SafetyArmy { get; init; }
     }
     private sealed class EncounterTroopDocument { public string? UnitId { get; init; } public int? Count { get; init; } }
-    private sealed class RecruitmentDocument { public string? UnitId { get; init; } public int? StartingStock { get; init; } }
+    private sealed class RecruitmentDocument
+    {
+        public string? UnitId { get; init; }
+        public int? StartingStock { get; init; }
+        public int? UnitCost { get; init; }
+    }
     private sealed class RecruitmentSiteDocument
     {
         public string? Id { get; init; }

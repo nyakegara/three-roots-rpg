@@ -26,15 +26,27 @@ public sealed class HumanCampaignTroopTierProgressionTests
         Assert.True(human.CanAccessRecruitmentSite("human-order-recruitment"));
         Assert.Equal(new[] { "human.banner-knight", "human.order-hunter" },
             definition.RecruitmentSites.Single(site => site.Id == "human-order-recruitment").Offers.Select(offer => offer.UnitId));
+        Assert.Equal(62, definition.RecruitmentSites.Single(site => site.Id == "human-order-recruitment")
+            .Offers.Single(offer => offer.UnitId == "human.banner-knight").UnitCost);
+        Assert.Equal(49, definition.RecruitmentSites.Single(site => site.Id == "human-order-recruitment")
+            .Offers.Single(offer => offer.UnitId == "human.order-hunter").UnitCost);
         AssertRoutePointReachable(human, navigation, "silent-ford", "human-order-recruitment");
 
         var undead = definition.CreateGameState();
         StartBranch(undead, "raise-watch");
         Assert.False(undead.CanAccessRecruitmentSite("human-order-recruitment"));
         Assert.True(undead.CanAccessRecruitmentSite("undead-nachzehrer-recruitment"));
-        Assert.Single(definition.RecruitmentSites.Single(site => site.Id == "undead-nachzehrer-recruitment")
-            .Offers, offer => offer.UnitId == "undead.nachzehrer");
+        Assert.Equal(new[] { "undead.nachzehrer" }, definition.RecruitmentSites
+            .Single(site => site.Id == "undead-nachzehrer-recruitment").Offers.Select(offer => offer.UnitId));
+        Assert.True(undead.CanAccessRecruitmentSite("undead-vetala-recruitment"));
+        Assert.Equal(53, definition.RecruitmentSites.Single(site => site.Id == "undead-vetala-recruitment")
+            .Offers.Single(offer => offer.UnitId == "undead.vetala").UnitCost);
+        Assert.DoesNotContain("undead.vetala", definition.RecruitmentSites
+            .Single(site => site.Id == "west-bank-recruitment").Offers.Select(offer => offer.UnitId));
+        Assert.DoesNotContain("undead.vetala", definition.RecruitmentSites
+            .Single(site => site.Id == "dam-recruitment").Offers.Select(offer => offer.UnitId));
         AssertRoutePointReachable(undead, navigation, "old-customs", "undead-nachzehrer-recruitment");
+        AssertRoutePointReachable(undead, navigation, "old-customs", "undead-vetala-recruitment");
         Assert.True(undead.ApplyChoice("dam-approach", "mark-crossing").Success);
         Assert.True(undead.CanAccessEncounter("dam-guard"));
         AssertRoutePointReachable(undead, navigation, "undead-nachzehrer-recruitment", "dam-guard");
@@ -51,6 +63,31 @@ public sealed class HumanCampaignTroopTierProgressionTests
         Assert.Equal(26, encounter.EnemyArmy.Sum(stack => stack.Count));
         Assert.All(encounter.SafetyArmy, stack =>
             Assert.Contains(stack.UnitTypeId, new[] { "human.militia", "human.longbow" }));
+    }
+
+    [Theory]
+    [InlineData("silent-ford", 98)]
+    [InlineData("flooded-road", 53)]
+    [InlineData("evacuation-road", 60)]
+    [InlineData("supply-cache", 135)]
+    [InlineData("empty-hamlet", 68)]
+    [InlineData("western-raiders", 68)]
+    [InlineData("necropolis-approach", 75)]
+    [InlineData("dam-guard", 83)]
+    [InlineData("eastern-watch", 75)]
+    public void CommonAndOptionalBattleGoldRewardsRiseByAboutHalf(string encounterId, int expectedGold)
+    {
+        var (definition, _) = LoadHumanCampaign();
+        Assert.Equal(expectedGold, definition.Encounters.Single(encounter => encounter.Id == encounterId).GoldReward);
+    }
+
+    [Theory]
+    [InlineData("western-necropolis")]
+    [InlineData("citadel-archive")]
+    public void FinalBattleGoldRemainsZero(string encounterId)
+    {
+        var (definition, _) = LoadHumanCampaign();
+        Assert.Equal(0, definition.Encounters.Single(encounter => encounter.Id == encounterId).GoldReward);
     }
 
     [Fact]
@@ -165,7 +202,7 @@ public sealed class HumanCampaignTroopTierProgressionTests
         Assert.True(undeadCampaign.CanAccessRecruitmentSite("dam-recruitment"));
         var existingDamSite = definition.RecruitmentSites.Single(site => site.Id == "dam-recruitment");
         Assert.DoesNotContain(existingDamSite.Offers, offer => offer.UnitId == "undead.asura-preta");
-        Assert.Equal(3, existingDamSite.Offers.Count);
+        Assert.Equal(2, existingDamSite.Offers.Count);
         Assert.False(undeadCampaign.CanAccessRecruitmentSite("dam-asura-recruitment"));
         Assert.True(undeadCampaign.ApplyChoice("dam-approach", "mark-crossing").Success);
         Assert.True(undeadCampaign.TryRestoreProgress(

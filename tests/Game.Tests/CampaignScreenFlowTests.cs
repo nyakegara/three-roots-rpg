@@ -80,7 +80,7 @@ public sealed class CampaignScreenFlowTests
         Assert.True(campaign.IsUnlocked("northern-crossing"));
         Assert.False(campaign.IsUnlocked("southern-dam"));
         Assert.True(northernGate);
-        Assert.False(southernGate);
+        Assert.True(southernGate);
         Assert.False(travel.Select(citadel));
         Assert.True(travel.Preview.IsReachable);
         Assert.True(travel.Select(citadel));

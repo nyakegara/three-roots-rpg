@@ -349,6 +349,12 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         }
         else if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase))
         {
+            if (point.Id.Equals("refugee-roll", StringComparison.OrdinalIgnoreCase))
+            {
+                HumanLocationArt.DrawRefugeeRollMarker(canvas, new Point((int)p.X, (int)p.Y),
+                    _activeQuestPoints?.Contains(point.Id) == true);
+                return;
+            }
             var locationArt = HumanLocationArt.GetAssetKey(point.Id);
             if (locationArt is not null)
             {

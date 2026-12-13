@@ -113,16 +113,17 @@ public sealed class AdventureMapContentTests
             "The bell-house dialogue must stay unavailable until the northern battle is won.");
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.False(campaign.CanAccessQuest("bell-house"));
+        Assert.False(campaign.CanAccessEncounter("supply-cache"),
+            "The lower bridge is open while story encounters remain locked by progression.");
         Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(["silent-ford"], false)));
         Assert.True(campaign.CanAccessQuest("bell-house"));
-        Assert.False(new AdventurePathfinder(new(navigation)).FindPath(navigation.Start, supplyCache).IsReachable);
+        Assert.True(campaign.CanAccessEncounter("supply-cache"));
         Assert.True(north.FindPath(navigation.Start, bellHouse).IsReachable);
         Assert.True(north.FindPath(navigation.Start, supplyCache).IsReachable);
         Assert.True(north.FindPath(navigation.Start, westBank).IsReachable);
-        Assert.False(new AdventureSurface(navigation, id => id == "northern-crossing")
-            .IsSegmentWalkable(new(770, 691), new(880, 694)));
-        Assert.True(new AdventureSurface(navigation, id => id is "northern-crossing" or "southern-dam")
-            .IsSegmentWalkable(new(770, 691), new(880, 694)));
+        Assert.True(new AdventureSurface(navigation)
+            .IsSegmentWalkable(new(770, 691), new(880, 694)),
+            "The lower dam bridge must be traversable before choosing the undead route.");
     }
 
     [Fact]
@@ -149,7 +150,8 @@ public sealed class AdventureMapContentTests
         Assert.True(path.FindPath(westBank, citadel).IsReachable);
         var withoutDam = new AdventurePathfinder(new AdventureSurface(navigation,
             id => id != "southern-dam" && campaign.IsUnlocked(id)));
-        Assert.False(withoutDam.FindPath(westBank, citadel).IsReachable);
+        Assert.True(withoutDam.FindPath(westBank, citadel).IsReachable,
+            "The southern bridge is physically open; encounter requirements still protect the undead route.");
         Assert.True(path.FindPath(westBank, navigation.Points["west-bank-recruitment"]).IsReachable);
 
         var save = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);

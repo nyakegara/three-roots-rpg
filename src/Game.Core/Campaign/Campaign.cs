@@ -211,9 +211,15 @@ public sealed class Campaign
             return new(false, false, "The army cannot accept the configured safety stacks.", currentArmy);
         var resultArmy = Array.AsReadOnly(stacks.Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray());
         var willSupply = !stacks.SequenceEqual(currentArmy.Select(stack => (stack.UnitTypeId, stack.Count)));
+        var currentCounts = currentArmy.ToDictionary(stack => stack.UnitTypeId, stack => stack.Count,
+            StringComparer.Ordinal);
+        var addedTroops = resultArmy.Select(stack => (stack.UnitTypeId,
+                Count: Math.Max(0, stack.Count - currentCounts.GetValueOrDefault(stack.UnitTypeId))))
+            .Where(stack => stack.Count > 0)
+            .Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray();
         return new(true, willSupply,
             willSupply ? "Emergency supplies will be added before this battle." : "The army meets this encounter's safety minimum.",
-            resultArmy);
+            resultArmy, Array.AsReadOnly(addedTroops));
     }
 
     public EncounterStartResult TryStartEncounter(WorldPointOfInterest point, HexCoord heroPosition, UnitCatalog catalog)
@@ -551,6 +557,7 @@ public sealed class Campaign
             return Fail(out error, "Saved battle clock or restock timers are invalid.");
         IReadOnlyList<SavedRecruitmentStock> recruitmentStocks = save.RecruitmentStocks;
         SavedRecruitmentStock? relocatedKnightStock = null;
+        SavedRecruitmentStock? relocatedVetalaStock = null;
         // Human content v2 moves the existing knight offer from the citadel to the
         // post-crossing Order site. Its stock and restock clock belong to that same
         // offer; preserving both avoids replenishing a depleted legacy shop for free.
@@ -564,6 +571,26 @@ public sealed class Campaign
             relocatedKnightStock = oldKnightStocks[0] with { SiteId = "human-order-recruitment" };
             recruitmentStocks = recruitmentStocks.Where(stock => stock.SiteId != "citadel-recruitment" ||
                 stock.UnitId != "human.banner-knight").ToArray();
+        }
+        // Human content v4 moves Vetala out of the two T1 graveyards into its own
+        // T2 site. Merge the remaining legacy stock without granting more than one
+        // current offer could hold, and keep the longer existing restock delay.
+        if (campaignId == "human-01" && _contentVersion >= 4 && save.CampaignContentVersion < 4 &&
+            _recruitmentSites.ContainsKey("undead-vetala-recruitment"))
+        {
+            var oldVetalaStocks = recruitmentStocks.Where(stock =>
+                stock.UnitId == "undead.vetala" && stock.SiteId is "west-bank-recruitment" or "dam-recruitment")
+                .ToArray();
+            if (oldVetalaStocks.Length != 2 ||
+                !oldVetalaStocks.Select(stock => stock.SiteId).ToHashSet(StringComparer.Ordinal)
+                    .SetEquals(["west-bank-recruitment", "dam-recruitment"]) ||
+                oldVetalaStocks.Any(stock => stock.RemainingStock is < 0 or > 3))
+                return Fail(out error, "Legacy Vetala recruitment stock is missing or invalid.");
+            relocatedVetalaStock = new SavedRecruitmentStock("undead-vetala-recruitment", "undead.vetala",
+                Math.Min(3, oldVetalaStocks.Sum(stock => stock.RemainingStock)),
+                oldVetalaStocks.Max(stock => stock.BattlesUntilRestock));
+            recruitmentStocks = recruitmentStocks.Where(stock => stock.UnitId != "undead.vetala" ||
+                stock.SiteId is not ("west-bank-recruitment" or "dam-recruitment")).ToArray();
         }
         var savedStocks = recruitmentStocks.GroupBy(stock => (stock.SiteId, stock.UnitId))
             .ToDictionary(group => group.Key, group => group.First().RemainingStock);
@@ -588,7 +615,10 @@ public sealed class Campaign
                 if (recruitmentStocks.Any(stock => stock.SiteId == site.Id))
                     return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
                 stocksForRestore.AddRange(siteOffers.Select(stock =>
-                    relocatedKnightStock is { } knight && site.Id == knight.SiteId
+                    relocatedVetalaStock is { } vetala && site.Id == vetala.SiteId &&
+                        stock.Key.UnitTypeId == vetala.UnitId
+                        ? vetala
+                        : relocatedKnightStock is { } knight && site.Id == knight.SiteId
                         ? stock.Key.UnitTypeId == knight.UnitId
                             ? knight
                             : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId,
@@ -632,7 +662,10 @@ public sealed class Campaign
         if (save.CompletedBattleCount is null)
             foreach (var site in _recruitmentSites.Values.Where(site =>
                          site.Offers.Any(offer => offer.RemainingStock < offer.StartingStock)))
-                if (relocatedKnightStock is not { BattlesUntilRestock: > 0 } moved || site.Id != moved.SiteId)
+                if ((relocatedKnightStock is not { BattlesUntilRestock: > 0 } movedKnight ||
+                     site.Id != movedKnight.SiteId) &&
+                    (relocatedVetalaStock is not { BattlesUntilRestock: > 0 } movedVetala ||
+                     site.Id != movedVetala.SiteId))
                     site.RecordPurchase();
         return true;
 

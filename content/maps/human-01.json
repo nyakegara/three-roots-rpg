@@ -419,6 +419,14 @@
       "recruitmentSiteId": "undead-nachzehrer-recruitment"
     },
     {
+      "id": "undead-vetala-recruitment",
+      "type": "recruitment",
+      "name": "Двор стражей",
+      "q": 3,
+      "r": 6,
+      "recruitmentSiteId": "undead-vetala-recruitment"
+    },
+    {
       "id": "citadel-recruitment",
       "type": "recruitment",
       "name": "Гарнизон цитадели",
@@ -3088,15 +3096,6 @@
           { "x": 940, "y": 563 },
           { "x": 920, "y": 563 }
         ]
-      },
-      {
-        "unlockId": "southern-dam",
-        "points": [
-          { "x": 873, "y": 662 },
-          { "x": 891, "y": 662 },
-          { "x": 891, "y": 729 },
-          { "x": 873, "y": 729 }
-        ]
       }
     ],
     "points": {
@@ -3107,6 +3106,10 @@
       "undead-nachzehrer-recruitment": {
         "x": 714,
         "y": 690
+      },
+      "undead-vetala-recruitment": {
+        "x": 778,
+        "y": 692
       },
       "citadel-recruitment": {
         "x": 1365,
@@ -3197,8 +3200,8 @@
         "y": 700
       },
       "citadel-archive": {
-        "x": 1530,
-        "y": 430
+        "x": 1420,
+        "y": 338
       }
     }
   }

@@ -21,6 +21,7 @@ public sealed class HumanCampaignRouteSimulationTests
         var (definition, units) = LoadHumanCampaign();
         var campaign = definition.CreateGameState();
         var economy = new EconomyRules();
+        var battleHistory = new List<string>();
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
 
         Win("silent-ford");
@@ -28,7 +29,7 @@ public sealed class HumanCampaignRouteSimulationTests
         Assert.True(campaign.CanAccessRecruitmentSite("human-order-recruitment"));
         if (routeChoice == "stand-with-living")
         {
-            Recruit("citadel-recruitment", "human.longbow", 7);
+            Recruit("citadel-recruitment", "human.longbow", 6);
             Recruit("human-order-recruitment", "human.banner-knight", 1);
             Recruit("citadel-recruitment", "human.militia", 3);
             Win("flooded-road");
@@ -39,15 +40,16 @@ public sealed class HumanCampaignRouteSimulationTests
             Assert.DoesNotContain(campaign.CompletedQuestIds, id => id is "refugee-roll" or "boat-manifest" or "sluice-register");
             Assert.True(campaign.ApplyChoice("old-customs", routeChoice).Success);
 
-            Recruit("human-order-recruitment", "human.banner-knight", 1);
+            Recruit("human-order-recruitment", "human.order-hunter", 1);
+            Recruit("citadel-recruitment", "human.militia", 5);
+            Recruit("citadel-recruitment", "human.longbow", 1);
             Win("western-raiders");
-            Recruit("citadel-recruitment", "human.militia", 2);
+            Recruit("human-order-recruitment", "human.banner-knight", 1);
             Assert.False(campaign.CanAccessRecruitmentSite("western-inquisitor-recruitment"));
             Win("necropolis-approach");
             Assert.True(campaign.CanAccessEncounter("western-necropolis"));
             Assert.True(campaign.CanAccessRecruitmentSite("western-inquisitor-recruitment"));
             Recruit("western-inquisitor-recruitment", "human.inquisitor", 1);
-            Recruit("citadel-recruitment", "human.militia", 1);
             Win("western-necropolis");
         }
         else
@@ -70,6 +72,8 @@ public sealed class HumanCampaignRouteSimulationTests
             Recruit("undead-nachzehrer-recruitment", "undead.nachzehrer", 1);
             Recruit("dam-recruitment", "undead.utburd", 1);
             Win("dam-guard");
+            Assert.False(campaign.CanAccessEncounter("citadel-archive"),
+                "Crossing the dam opens the path but the archive remains gated by the eastern watch.");
             Recruit("dam-recruitment", "undead.utburd", 1);
             Assert.False(campaign.CanAccessRecruitmentSite("dam-asura-recruitment"));
             Win("eastern-watch");
@@ -123,10 +127,13 @@ public sealed class HumanCampaignRouteSimulationTests
                 .Where(unit => unit.IsAlive && unit.OriginalSide == BattleSide.Enemy)
                 .GroupBy(unit => unit.UnitTypeId, StringComparer.Ordinal)
                 .Select(group => $"{group.Key}:{group.Sum(unit => unit.Count)}");
+            battleHistory.Add($"{encounterId}: survivors=" + string.Join(", ", survivingPlayers.Select(stack =>
+                $"{stack.UnitTypeId}:{stack.Count}")));
             Assert.True(session.Battle.Winner == BattleSide.Player,
                 $"{encounterId} defeated the carried party. Gold={campaign.Hero.Gold}; " +
                 $"player={string.Join(", ", actualStartingArmy.Select(stack => $"{stack.UnitId}:{stack.Count}"))}; " +
                 $"survivors={string.Join(", ", survivingPlayers.Select(stack => $"{stack.UnitTypeId}:{stack.Count}"))}; " +
+                $"route={string.Join(" | ", battleHistory)}; " +
                 $"enemy survivors={string.Join(", ", survivingEnemies)}.");
             var resolved = campaign.ResolveEncounter(session);
             Assert.True(resolved.Success, resolved.Message);

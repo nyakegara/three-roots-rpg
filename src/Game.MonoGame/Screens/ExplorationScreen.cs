@@ -663,8 +663,11 @@ internal sealed class ExplorationScreen : IGameScreen
 
         foreach (var encounter in _campaign.Encounters.Where(encounter => _campaign.CanAccessEncounter(encounter.Id)))
         {
-            var representative = encounter.EnemyArmy.FirstOrDefault();
-            var unit = representative is null ? null : _units.Get(representative.UnitTypeId);
+            var unit = encounter.EnemyArmy
+                .Select(stack => _units.Get(stack.UnitTypeId))
+                .Where(candidate => candidate is not null)
+                .OrderByDescending(candidate => candidate!.RecruitmentCost)
+                .FirstOrDefault();
             if (unit is not null) actors[encounter.PointOfInterestId] = unit.ArtKey + ".idle";
         }
         return actors;

@@ -5,7 +5,7 @@ public sealed record EncounterStartResult(bool Success, string Message, Campaign
 public sealed record EncounterSupplyResult(bool Success, bool Supplied, string Message);
 
 public sealed record EncounterSafetyPreview(bool Success, bool WillSupply, string Message,
-    IReadOnlyList<EncounterTroop> Army);
+    IReadOnlyList<EncounterTroop> Army, IReadOnlyList<EncounterTroop>? AddedTroops = null);
 
 public sealed record EncounterResolution(bool Success, string Message, bool Victory = false,
     int GoldAwarded = 0, int ExperienceAwarded = 0);

@@ -1,6 +1,6 @@
 {
   "id": "human-01",
-  "contentVersion": 3,
+  "contentVersion": 4,
   "name": "Граница рассвета",
   "description": "Капитан Эдрик ведёт отряд через затопленную долину. Ему предстоит остановить нападения и выяснить, кто приказал закрыть затвор.",
   "playerFactionId": "human",
@@ -28,8 +28,8 @@
       "factionId": "human",
       "introducedInContentVersion": 2,
       "offers": [
-        { "unitId": "human.banner-knight", "startingStock": 3 },
-        { "unitId": "human.order-hunter", "startingStock": 3 }
+        { "unitId": "human.banner-knight", "startingStock": 3, "unitCost": 62 },
+        { "unitId": "human.order-hunter", "startingStock": 3, "unitCost": 49 }
       ]
     },
     {
@@ -38,8 +38,7 @@
       "factionId": "undead",
       "offers": [
         { "unitId": "undead.utburd", "startingStock": 8 },
-        { "unitId": "undead.silat", "startingStock": 5 },
-        { "unitId": "undead.vetala", "startingStock": 3 }
+        { "unitId": "undead.silat", "startingStock": 5 }
       ]
     },
     {
@@ -48,8 +47,7 @@
       "factionId": "undead",
       "offers": [
         { "unitId": "undead.utburd", "startingStock": 6 },
-        { "unitId": "undead.silat", "startingStock": 5 },
-        { "unitId": "undead.vetala", "startingStock": 3 }
+        { "unitId": "undead.silat", "startingStock": 5 }
       ]
     },
     {
@@ -58,7 +56,16 @@
       "factionId": "undead",
       "introducedInContentVersion": 2,
       "offers": [
-        { "unitId": "undead.nachzehrer", "startingStock": 2 }
+        { "unitId": "undead.nachzehrer", "startingStock": 2, "unitCost": 64 }
+      ]
+    },
+    {
+      "id": "undead-vetala-recruitment",
+      "pointOfInterestId": "undead-vetala-recruitment",
+      "factionId": "undead",
+      "introducedInContentVersion": 4,
+      "offers": [
+        { "unitId": "undead.vetala", "startingStock": 3, "unitCost": 53 }
       ]
     },
     {
@@ -380,7 +387,7 @@
         { "unitId": "human.militia", "count": 20 },
         { "unitId": "human.longbow", "count": 10 }
       ],
-      "goldReward": 65,
+      "goldReward": 98,
       "experienceReward": 85
     },
     {
@@ -400,7 +407,7 @@
         { "unitId": "human.banner-knight", "count": 2 },
         { "unitId": "human.order-hunter", "count": 1 }
       ],
-      "goldReward": 35,
+      "goldReward": 53,
       "experienceReward": 55
     },
     {
@@ -421,7 +428,7 @@
         { "unitId": "human.banner-knight", "count": 2 },
         { "unitId": "human.order-hunter", "count": 2 }
       ],
-      "goldReward": 40,
+      "goldReward": 60,
       "experienceReward": 65
     },
     {
@@ -435,7 +442,7 @@
         { "unitId": "human.longbow", "count": 4 },
         { "unitId": "human.banner-knight", "count": 1 }
       ],
-      "goldReward": 90,
+      "goldReward": 135,
       "experienceReward": 65
     },
     {
@@ -448,7 +455,7 @@
         { "unitId": "undead.silat", "count": 5 },
         { "unitId": "undead.vetala", "count": 1 }
       ],
-      "goldReward": 45,
+      "goldReward": 68,
       "experienceReward": 55
     },
     {
@@ -461,7 +468,7 @@
         { "unitId": "undead.silat", "count": 3 },
         { "unitId": "undead.silat", "count": 3 },
         { "unitId": "undead.vetala", "count": 2 },
-        { "unitId": "undead.nachzehrer", "count": 2 }
+        { "unitId": "undead.nachzehrer", "count": 1 }
       ],
       "safetyArmy": [
         { "unitId": "human.militia", "count": 18 },
@@ -469,7 +476,7 @@
         { "unitId": "human.banner-knight", "count": 2 },
         { "unitId": "human.order-hunter", "count": 2 }
       ],
-      "goldReward": 45,
+      "goldReward": 68,
       "experienceReward": 70
     },
     {
@@ -490,7 +497,7 @@
         { "unitId": "human.banner-knight", "count": 3 },
         { "unitId": "human.order-hunter", "count": 2 }
       ],
-      "goldReward": 50,
+      "goldReward": 75,
       "experienceReward": 80
     },
     {
@@ -532,7 +539,7 @@
         { "unitId": "undead.utburd", "count": 6 },
         { "unitId": "undead.vetala", "count": 5 }
       ],
-      "goldReward": 55,
+      "goldReward": 83,
       "experienceReward": 95
     },
     {
@@ -553,7 +560,7 @@
         { "unitId": "undead.vetala", "count": 7 },
         { "unitId": "undead.nachzehrer", "count": 2 }
       ],
-      "goldReward": 50,
+      "goldReward": 75,
       "experienceReward": 85
     },
     {
@@ -682,6 +689,10 @@
         "requiredEncounterIds": ["eastern-watch"]
       },
       "undead-nachzehrer-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
+      },
+      "undead-vetala-recruitment": {
         "questId": "old-customs",
         "choiceId": "raise-watch"
       },

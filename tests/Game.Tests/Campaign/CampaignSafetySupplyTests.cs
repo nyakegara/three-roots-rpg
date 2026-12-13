@@ -13,6 +13,27 @@ namespace Game.Tests.Campaigns;
 public sealed class CampaignSafetySupplyTests
 {
     [Fact]
+    public void SafetyPreviewListsTheExactFreePermanentArmyAdditions()
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var campaign = definition.CreateGameState();
+        Apply(campaign, "citadel-briefing", "begin");
+        var start = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value)
+            with { Gold = 0 };
+        Assert.True(campaign.TryRestoreSave(start, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out var error), error);
+
+        var preview = campaign.PreviewEncounterSafetySupply("silent-ford", units);
+
+        Assert.True(preview.Success, preview.Message);
+        Assert.True(preview.WillSupply);
+        Assert.Equal(new[] { ("human.militia", 4), ("human.longbow", 3) },
+            preview.AddedTroops!.Select(stack => (stack.UnitTypeId, stack.Count)));
+        Assert.Equal(0, campaign.Hero.Gold);
+        Assert.Equal(16, campaign.Hero.Army.Stacks.Single(stack => stack.UnitTypeId == "human.militia").Count);
+    }
+
+    [Fact]
     public void StartingEscortWinsTheFiveStackNorthernBattleWithoutFreeReinforcements()
     {
         var (definition, units) = LoadHumanCampaign();
