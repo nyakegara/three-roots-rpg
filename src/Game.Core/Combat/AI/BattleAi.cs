@@ -32,17 +32,9 @@ public sealed class BattleAi
                     .ThenBy(ally => ally.Id, StringComparer.Ordinal).FirstOrDefault();
                 if (wounded is not null) return BattleAction.Heal(wounded.Id);
             }
-            if (unit.Ability == UnitAbility.RadiantModes)
-            {
-                // Keep the hammer against adjacent enemies; use fire when a clear shot is available.
-                var desired = battle.GetEnemies(unit.Side).Any(enemy =>
-                    unit.Position.DistanceTo(enemy.Position) == 1) ? AttackMode.Hammer : AttackMode.HolyFire;
-                if (desired != unit.AttackMode)
-                    return BattleAction.SetMode(desired);
-            }
             var target = battle.GetEnemies(unit.Side)
                 .Where(enemy => BattleRules.CanAttack(unit, enemy, battle.Map))
-                .OrderBy(enemy => unit.Ability == UnitAbility.Hunter && IsRangedThreat(enemy) ? 0 : 1)
+                .OrderBy(enemy => unit.Ability == UnitAbility.Hunter && IsRangedThreat(enemy, unit.Position) ? 0 : 1)
                 .ThenBy(enemy => enemy.Count)
                 .ThenBy(enemy => enemy.Id, StringComparer.Ordinal)
                 .FirstOrDefault();
@@ -70,7 +62,7 @@ public sealed class BattleAi
         var approach = battle.Map.Tiles.Where(tile => tile.IsPassable && !occupied.Contains(tile.Coordinate) &&
                 enemies.Any(enemy => tile.Coordinate.DistanceTo(enemy.Position) == 1))
             .Select(tile => (Path: _pathfinder.FindPath(battle.Map, unit.Position, tile.Coordinate, occupied),
-                RangedTarget: enemies.Any(enemy => IsRangedThreat(enemy) &&
+                RangedTarget: enemies.Any(enemy => IsRangedThreat(enemy, tile.Coordinate) &&
                     tile.Coordinate.DistanceTo(enemy.Position) == 1)))
             .Where(candidate => candidate.Path.IsReachable)
             .OrderBy(candidate => unit.Ability == UnitAbility.Hunter && candidate.RangedTarget ? 0 : 1)
@@ -80,8 +72,7 @@ public sealed class BattleAi
             .FirstOrDefault();
         if (approach.Path is { Cost: > 0 })
             return BattleAction.MoveTo(approach.Path.Coordinates[Math.Min(unit.Movement, approach.Path.Cost)]);
-        if (approach.Path is not null || !(unit.IsRanged || unit.Ability == UnitAbility.RadiantModes &&
-                                     unit.AttackMode == AttackMode.HolyFire))
+        if (approach.Path is not null || !(unit.IsRanged || unit.Ability == UnitAbility.RadiantModes))
             return BattleAction.End();
 
         // A shooter may still approach an isolated enemy without a walking route
@@ -114,6 +105,6 @@ public sealed class BattleAi
         return best.Coordinate == unit.Position ? BattleAction.End() : BattleAction.MoveTo(best.Coordinate);
     }
 
-    private static bool IsRangedThreat(BattleUnit unit) => unit.IsRanged ||
-        unit.Ability == UnitAbility.RadiantModes && unit.AttackMode == AttackMode.HolyFire;
+    private static bool IsRangedThreat(BattleUnit unit, HexCoord target) =>
+        BattleRules.IsRangedAttack(unit, target);
 }

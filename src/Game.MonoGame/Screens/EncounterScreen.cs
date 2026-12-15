@@ -1,5 +1,4 @@
 using Game.Core.Campaigns;
-using Game.Core.Characters;
 using Game.Core.Content;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -13,7 +12,9 @@ internal sealed class EncounterScreen : IGameScreen
     private readonly AssetCatalog _assets;
     private readonly PixelFont _font;
     private readonly UnitCatalog _units;
-    private readonly Hero _hero;
+    private readonly IReadOnlyList<EncounterTroop> _previewArmy;
+    private readonly IReadOnlyList<EncounterTroop> _addedTroops;
+    private readonly bool _willSupply;
     private readonly CampaignEncounter _encounter;
     private readonly Action _start;
     private readonly Action _cancel;
@@ -28,14 +29,16 @@ internal sealed class EncounterScreen : IGameScreen
     private static readonly Rectangle FightButton = new(710, 550, 240, 36);
 
     public EncounterScreen(PixelCanvas canvas, AssetCatalog assets, UnitCatalog units,
-        Hero hero, CampaignEncounter encounter, Action start, Action cancel,
+        EncounterSafetyPreview safetyPreview, CampaignEncounter encounter, Action start, Action cancel,
         MouseState initialMouse, KeyboardState initialKeyboard)
     {
         _canvas = canvas;
         _assets = assets;
         _font = new PixelFont(canvas);
         _units = units;
-        _hero = hero;
+        _previewArmy = safetyPreview.Army;
+        _addedTroops = safetyPreview.AddedTroops ?? [];
+        _willSupply = safetyPreview.WillSupply;
         _encounter = encounter;
         _start = start;
         _cancel = cancel;
@@ -50,7 +53,7 @@ internal sealed class EncounterScreen : IGameScreen
         var clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
         if (keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape) ||
             clicked && CancelButton.Contains(mouse.Position)) _cancel();
-        else if (_hero.Army.Stacks.Count > 0 &&
+        else if (_previewArmy.Count > 0 &&
                  (keyboard.IsKeyDown(Keys.Enter) && !_previousKeyboard.IsKeyDown(Keys.Enter) ||
                   clicked && FightButton.Contains(mouse.Position))) _start();
         _previousMouse = mouse;
@@ -67,15 +70,15 @@ internal sealed class EncounterScreen : IGameScreen
         _font.Draw(title, 640 - title.Length * 9, 126, Gold, 3);
         _font.Draw("ВАША АРМИЯ", 260, 174, Gold, 2);
         _font.Draw("ПРОТИВНИК", 680, 174, Gold, 2);
-        _canvas.Line(new Vector2(640, 196), new Vector2(640, 475), Bronze * 0.45f, 1);
-        if (_hero.Army.Stacks.Count == 0)
+        _canvas.Line(new Vector2(640, 196), new Vector2(640, 452), Bronze * 0.45f, 1);
+        if (_previewArmy.Count == 0)
         {
             _font.Draw("НЕТ ОТРЯДОВ", 260, 244, Text, 2);
             _font.Draw("СНАЧАЛА НАЙМИТЕ БОЙЦОВ", 260, 278, Gold, 1);
         }
-        for (var i = 0; i < _hero.Army.Stacks.Count; i++)
+        for (var i = 0; i < _previewArmy.Count; i++)
         {
-            var stack = _hero.Army.Stacks[i];
+            var stack = _previewArmy[i];
             DrawTroop(stack.UnitTypeId, stack.Count, 260, 204 + i * 54);
         }
         for (var i = 0; i < _encounter.EnemyArmy.Count; i++)
@@ -83,14 +86,23 @@ internal sealed class EncounterScreen : IGameScreen
             var stack = _encounter.EnemyArmy[i];
             DrawTroop(stack.UnitTypeId, stack.Count, 680, 204 + i * 54);
         }
+        if (_willSupply && _addedTroops.Count > 0)
+        {
+            var additions = string.Join("  ", _addedTroops.Select(stack =>
+                $"{_units.Get(stack.UnitTypeId)!.Name} +{stack.Count}"));
+            var supply = Clip("АВАРИЙНОЕ СНАБЖЕНИЕ БЕСПЛАТНО: " + additions, 110);
+            _font.Draw(supply, 640 - supply.Length * 3, 464, Gold, 1);
+        }
         var reward = $"ЗА ПОБЕДУ: {_encounter.GoldReward} ЗОЛОТА И {_encounter.ExperienceReward} ОПЫТА";
         _font.Draw(reward, 640 - reward.Length * 6, 494, Gold, 2);
-        var hint = _error ?? (_hero.Army.Stacks.Count == 0
+        var hint = _error ?? (_previewArmy.Count == 0
             ? "БОЙ НЕДОСТУПЕН БЕЗ АРМИИ. ВЕРНИТЕСЬ К МЕСТУ НАЙМА."
-            : "ПОГИБШИЕ БОЙЦЫ НЕ ВЕРНУТСЯ. ВЫЖИВШИЕ ПОСЛЕ БОЯ ПОЛНОСТЬЮ ЛЕЧАТСЯ.");
+            : _willSupply
+                ? "СНАБЖЕНИЕ НЕ СПИСЫВАЕТ ЗОЛОТО И ЗАПАС НАЙМА. ВЫДАННЫЕ БОЙЦЫ ОСТАНУТСЯ В АРМИИ. ПОТЕРИ СОХРАНЯТСЯ."
+                : "ПОГИБШИЕ БОЙЦЫ НЕ ВЕРНУТСЯ. ВЫЖИВШИЕ ПОСЛЕ БОЯ ПОЛНОСТЬЮ ЛЕЧАТСЯ.");
         _font.Draw(Clip(hint, 115), 640 - Math.Min(hint.Length, 115) * 3, 525, Text, 1);
         DrawButton(CancelButton, "ESC: ОТОЙТИ", true);
-        DrawButton(FightButton, "ENTER: В БОЙ", _hero.Army.Stacks.Count > 0);
+        DrawButton(FightButton, "ENTER: В БОЙ", _previewArmy.Count > 0);
     }
 
     private void DrawTroop(string id, int count, int x, int y)

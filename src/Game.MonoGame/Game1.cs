@@ -18,8 +18,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     private AssetCatalog _assets = null!;
     private IGameScreen _screen = null!;
     private RenderTarget2D _frame = null!;
-    private CampaignDefinition? _floraCampaign;
-    private UnitCatalog? _floraUnits;
+    private CampaignDefinition? _campaignDefinition;
+    private UnitCatalog? _campaignUnits;
     private CampaignProgressWriter? _progressWriter;
 
     public Game1(GameLaunchOptions options)
@@ -41,7 +41,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _canvas = new PixelCanvas(GraphicsDevice, _spriteBatch);
-        _assets = new AssetCatalog(GraphicsDevice, _options.MapPixelSize, _options.MapDetailStyle);
+        _assets = new AssetCatalog(GraphicsDevice, _options.MapPixelSize, _options.MapDetailStyle,
+            _options.PreviewHumanCampaign || _options.CampaignId == "human-01");
         if (_options.PlayableCombat)
         {
             var units = LoadUnitCatalog();
@@ -53,14 +54,15 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         }
         else
         {
-            var (campaign, units) = LoadFloraCampaign();
-            _floraCampaign = campaign;
-            _floraUnits = units;
+            var campaignId = _options.PreviewHumanCampaign ? "human-01" : _options.CampaignId;
+            var (campaign, units) = LoadCampaign(campaignId);
+            _campaignDefinition = campaign;
+            _campaignUnits = units;
             CampaignSave? restoreSave = null;
             string? saveWarning = null;
             var canWriteSave = true;
-            var savePath = CampaignSavePath();
-            if (_options.ScreenshotPath is null && File.Exists(savePath))
+            var savePath = CampaignSavePath(campaign.Id);
+            if (_options.UseCampaignSave && File.Exists(savePath))
             {
                 var load = CampaignSerializer.Load(savePath);
                 if (load.Success) restoreSave = load.Save;
@@ -83,7 +85,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
                     ? "СОХРАНЕНИЕ НЕ СОВПАДАЕТ С ЭТОЙ ВЕРСИЕЙ КАМПАНИИ. НАЧИНАЕТСЯ НОВАЯ ИГРА."
                     : "СОХРАНЕНИЕ НЕ СОВПАДАЕТ С ВЕРСИЕЙ ИГРЫ И НЕ ИЗМЕНЕНО. НОВЫЙ ПРОГРЕСС НЕ АВТОСОХРАНЯЕТСЯ.";
             }
-            if (_options.ScreenshotPath is null && canWriteSave)
+            if (_options.UseCampaignSave && canWriteSave)
                 _progressWriter = NewProgressWriter(campaign, restoreSave?.RunId);
             _screen = new ExplorationScreen(_canvas, _assets, campaign, units,
                 _options.PreviewQuestHover, _options.PreviewRecruitmentSiteId, Exit, _options.CampaignCapture,
@@ -93,6 +95,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
                 saveWarning) { ShowNavigation = _options.PreviewNavigation };
             if (_options.ScreenshotPath is not null && _options.PreviewMapSiteId is { } sitePreview)
                 ((ExplorationScreen)_screen).PrepareSitePlacementPreview(sitePreview);
+            if (_options.PreviewHumanDam)
+                ((ExplorationScreen)_screen).PrepareHumanDamPreview();
             if (_options.ScreenshotPath is not null && _options.PreviewRecruitmentSiteId is not null)
                 ((ExplorationScreen)_screen).CaptureRecruitmentPurchasePreview();
             if (_options.Night) ((ExplorationScreen)_screen).PrepareNightPreview();
@@ -102,17 +106,17 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
             SurfaceFormat.Color, DepthFormat.None);
     }
 
-    private static (CampaignDefinition Campaign, UnitCatalog Units) LoadFloraCampaign()
+    private static (CampaignDefinition Campaign, UnitCatalog Units) LoadCampaign(string campaignId)
     {
         var root = Path.Combine(AppContext.BaseDirectory, "Content");
         var units = LoadUnitCatalog();
-        var campaignPath = Path.Combine(root, "campaigns", "flora-01.json");
+        var campaignPath = Path.Combine(root, "campaigns", campaignId + ".json");
         var campaignResult = new CampaignLoader(units).Load(campaignPath);
         if (campaignResult.Success && campaignResult.Definition is not null)
             return (campaignResult.Definition, units);
 
         throw new InvalidOperationException(
-            "Cannot load the flora campaign: " + string.Join("; ", campaignResult.Errors));
+            "Cannot load campaign '" + campaignId + "': " + string.Join("; ", campaignResult.Errors));
     }
 
     private static UnitCatalog LoadUnitCatalog()
@@ -126,14 +130,15 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         return unitsResult.Catalog;
     }
 
-    private static string CampaignSavePath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "saves", "flora-01.json");
+    private static string CampaignSavePath(string campaignId) => CampaignSavePaths.GetCampaignSavePath(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "saves"),
+        campaignId);
 
     private static string LeaderboardPath() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "leaderboard.json");
 
     private static CampaignProgressWriter NewProgressWriter(CampaignDefinition campaign, string? runId = null) =>
-        new(CampaignSavePath(), LeaderboardPath(), campaign.Id, campaign.Map.Id, runId);
+        new(CampaignSavePath(campaign.Id), LeaderboardPath(), campaign.Id, campaign.Map.Id, runId);
 
     private static bool PreserveInvalidSave(string savePath)
     {
@@ -165,10 +170,10 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         if (_screen is ExplorationScreen exploration &&
             (exploration.IsCampaignDefeated || exploration.IsCampaignVictory) &&
             keyboard.IsKeyDown(Keys.R) && !_previousKeyboard.IsKeyDown(Keys.R) &&
-            _floraCampaign is not null && _floraUnits is not null)
+            _campaignDefinition is not null && _campaignUnits is not null)
         {
-            if (_progressWriter is not null) _progressWriter = NewProgressWriter(_floraCampaign);
-            _screen = new ExplorationScreen(_canvas, _assets, _floraCampaign, _floraUnits,
+            if (_progressWriter is not null) _progressWriter = NewProgressWriter(_campaignDefinition);
+            _screen = new ExplorationScreen(_canvas, _assets, _campaignDefinition, _campaignUnits,
                 exit: Exit, saveProgress: _progressWriter is not null ? SaveCampaignProgress : null);
         }
         if (keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape) &&

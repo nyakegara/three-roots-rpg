@@ -122,6 +122,181 @@ public sealed class CampaignTests
     }
 
     [Fact]
+    public void ApplyChoice_RejectsQuestBeforeItsRequiredEncounterWithoutChangingState()
+    {
+        var hero = new HeroModel("edric", "Эдрик", startingGold: 50, factionId: "human");
+        var quest = new Quest("archive-choice", "Старая таможня", [
+            new QuestChoice("stand-with-people", "Остаться с людьми", 10, 1)
+        ]);
+        var encounter = new CampaignEncounter("north-ford", "north-ford", "Северный брод", 1,
+            [new EncounterTroop("undead.utburd", 1)], 0, 0, "undead");
+        var progression = new CampaignProgressionRules(questRequirements:
+            new Dictionary<string, CampaignAccessRequirement>
+            {
+                [quest.Id] = new([encounter.Id])
+            });
+        var campaign = new Campaign(hero, [quest], encounters: [encounter], progression: progression);
+
+        var result = campaign.ApplyChoice(quest.Id, "stand-with-people");
+
+        Assert.False(result.Success);
+        Assert.False(campaign.CanAccessQuest(quest.Id));
+        Assert.Empty(campaign.CompletedQuestIds);
+        Assert.Equal(50, hero.Gold);
+        Assert.Equal("human", hero.FactionId);
+        Assert.Empty(hero.Army.Stacks);
+    }
+
+    [Fact]
+    public void ApplyChoice_ReplacesFactionAndArmyAsOneBranchEffect()
+    {
+        var hero = new HeroModel("edric", "Эдрик", startingGold: 50, factionId: "human");
+        var quest = new Quest("archive-choice", "Старая таможня", [
+            new QuestChoice("raise-the-drowned", "Поднять погибших", 0, -2,
+                factionId: "undead", replacementArmy: [new EncounterTroop("undead.utburd", 6)])
+        ]);
+        var campaign = new Campaign(hero, [quest]);
+
+        var result = campaign.ApplyChoice(quest.Id, "raise-the-drowned");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal("undead", hero.FactionId);
+        Assert.Equal(-2, hero.Reputation);
+        var stack = Assert.Single(hero.Army.Stacks);
+        Assert.Equal("undead.utburd", stack.UnitTypeId);
+        Assert.Equal(6, stack.Count);
+        Assert.Equal("raise-the-drowned", campaign.SelectedChoiceIds[quest.Id]);
+    }
+
+    [Fact]
+    public void ApplyChoice_FailedBranchCostDoesNotPartiallyReplaceArmyOrFaction()
+    {
+        var hero = new HeroModel("edric", "Эдрик", startingGold: 5, factionId: "human");
+        var quest = new Quest("archive-choice", "Старая таможня", [
+            new QuestChoice("raise-the-drowned", "Поднять погибших", -10, -2,
+                factionId: "undead", replacementArmy: [new EncounterTroop("undead.utburd", 6)])
+        ]);
+        var campaign = new Campaign(hero, [quest]);
+
+        var result = campaign.ApplyChoice(quest.Id, "raise-the-drowned");
+
+        Assert.False(result.Success);
+        Assert.Equal("human", hero.FactionId);
+        Assert.Equal(5, hero.Gold);
+        Assert.Equal(0, hero.Reputation);
+        Assert.Empty(hero.Army.Stacks);
+        Assert.Empty(campaign.CompletedQuestIds);
+    }
+
+    [Fact]
+    public void RecruitmentAccess_FollowsCurrentBranchAndKeepsExplicitMixedSites()
+    {
+        var humanSite = new RecruitmentSite("citadel", [new RecruitmentOffer("human.militia", 8, 10)], "human");
+        var undeadSite = new RecruitmentSite("west-bank", [new RecruitmentOffer("undead.utburd", 6, 8)], "undead");
+        var humanMixedSite = new RecruitmentSite("human-mixed", [
+            new RecruitmentOffer("human.militia", 8, 10), new RecruitmentOffer("undead.utburd", 6, 8)
+        ], "human", allowForeignUnits: true);
+        var undeadMixedSite = new RecruitmentSite("undead-mixed", [
+            new RecruitmentOffer("undead.utburd", 6, 8), new RecruitmentOffer("human.militia", 8, 10)
+        ], "undead", allowForeignUnits: true);
+        var branch = new Quest("archive", "Архив", [
+            new QuestChoice("raise-dead", "Поднять погибших", 0, -1, "undead",
+                [new EncounterTroop("undead.utburd", 3)])
+        ]);
+        var campaign = new Campaign(new HeroModel("edric", "Эдрик", factionId: "human"), [branch],
+            [humanSite, undeadSite, humanMixedSite, undeadMixedSite]);
+
+        Assert.True(campaign.CanAccessRecruitmentSite("citadel"));
+        Assert.False(campaign.CanAccessRecruitmentSite("west-bank"));
+        Assert.True(campaign.CanAccessRecruitmentSite("human-mixed"));
+        Assert.True(campaign.CanAccessRecruitmentSite("undead-mixed"));
+        Assert.True(campaign.ApplyChoice("archive", "raise-dead").Success);
+        Assert.False(campaign.CanAccessRecruitmentSite("citadel"));
+        Assert.True(campaign.CanAccessRecruitmentSite("west-bank"));
+        Assert.False(campaign.CanAccessRecruitmentSite("human-mixed"));
+        Assert.False(campaign.CanAccessRecruitmentSite("undead-mixed"));
+    }
+
+    [Fact]
+    public void IsUnlocked_TracksTheSelectedBranchChoice()
+    {
+        var hero = new HeroModel("edric", "Эдрик", factionId: "human");
+        var quest = new Quest("archive-choice", "Старая таможня", [
+            new QuestChoice("stand-with-people", "Остаться с людьми", 0, 0),
+            new QuestChoice("raise-the-drowned", "Поднять погибших", 0, -2,
+                factionId: "undead", replacementArmy: [new EncounterTroop("undead.utburd", 6)])
+        ]);
+        var progression = new CampaignProgressionRules(choiceUnlockRequirements:
+            new Dictionary<string, CampaignAccessRequirement>
+            {
+                ["human-route"] = new([], quest.Id, "stand-with-people"),
+                ["undead-route"] = new([], quest.Id, "raise-the-drowned")
+            });
+        var campaign = new Campaign(hero, [quest], progression: progression);
+
+        Assert.False(campaign.IsUnlocked("human-route"));
+        Assert.False(campaign.IsUnlocked("undead-route"));
+        Assert.True(campaign.ApplyChoice(quest.Id, "raise-the-drowned").Success);
+
+        Assert.False(campaign.IsUnlocked("human-route"));
+        Assert.True(campaign.IsUnlocked("undead-route"));
+    }
+
+    [Fact]
+    public void IsVictory_RecognizesEitherFinalEncounter()
+    {
+        var encounters = new[]
+        {
+            new CampaignEncounter("human-finale", "human-finale", "У некрополя", 1,
+                [new EncounterTroop("undead.utburd", 1)], 0, 0, "undead"),
+            new CampaignEncounter("undead-finale", "undead-finale", "У цитадели", 2,
+                [new EncounterTroop("human.militia", 1)], 0, 0, "human")
+        };
+        var progression = new CampaignProgressionRules(victoryEncounterIds: ["human-finale", "undead-finale"]);
+        var campaign = new Campaign(new HeroModel("edric", "Эдрик", factionId: "human"), [],
+            encounters: encounters, progression: progression);
+
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["human-finale"], false)));
+
+        Assert.True(campaign.IsVictory);
+        Assert.False(campaign.CanAccessEncounter("undead-finale"));
+    }
+
+    [Fact]
+    public void ProgressionRules_RejectChoiceUnlockDependenciesThatCouldCycle()
+    {
+        var requirements = new Dictionary<string, CampaignAccessRequirement>
+        {
+            ["route-a"] = new([], "quest", "choice", ["route-b"]),
+            ["route-b"] = new([], "quest", "choice", ["route-a"])
+        };
+
+        Assert.Throws<ArgumentException>(() => new CampaignProgressionRules(
+            choiceUnlockRequirements: requirements));
+    }
+
+    [Fact]
+    public void TryRestoreProgress_RejectsTwoCompletedFinalesWithoutChangingState()
+    {
+        var encounters = new[]
+        {
+            new CampaignEncounter("human-finale", "human-finale", "У некрополя", 1,
+                [new EncounterTroop("undead.utburd", 1)], 0, 0, "undead"),
+            new CampaignEncounter("undead-finale", "undead-finale", "У цитадели", 2,
+                [new EncounterTroop("human.militia", 1)], 0, 0, "human")
+        };
+        var progression = new CampaignProgressionRules(victoryEncounterIds: ["human-finale", "undead-finale"]);
+        var campaign = new Campaign(new HeroModel("edric", "Эдрик", factionId: "human"), [],
+            encounters: encounters, progression: progression);
+
+        Assert.False(campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+            ["human-finale", "undead-finale"], false)));
+
+        Assert.Empty(campaign.CompletedEncounterIds);
+        Assert.False(campaign.IsVictory);
+    }
+
+    [Fact]
     public void ApplyChoice_UnknownQuestOrChoice_ReturnsFailureWithoutChanges()
     {
         var hero = new HeroModel("hero", "Hero", startingGold: 10);

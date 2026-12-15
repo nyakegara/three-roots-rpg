@@ -12,7 +12,16 @@ public static class BattleAnimationSelector
     {
         ArgumentNullException.ThrowIfNull(actor);
         return healing && actor.Ability == UnitAbility.HealAlly ||
-               conversion && actor.Ability == UnitAbility.ConvertOnHit ||
-               actor.Ability == UnitAbility.RadiantModes && actor.AttackMode == AttackMode.HolyFire;
+               conversion && actor.Ability == UnitAbility.ConvertOnHit;
+    }
+
+    public static bool UsesSecondaryClip(BattleUnit actor, BattleUnit target,
+        bool healing = false, bool conversion = false)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(target);
+        return UsesSecondaryClip(actor, healing, conversion) ||
+               actor.Ability == UnitAbility.RadiantModes &&
+               BattleRules.GetEffectiveAttackMode(actor, target.Position) == AttackMode.HolyFire;
     }
 }

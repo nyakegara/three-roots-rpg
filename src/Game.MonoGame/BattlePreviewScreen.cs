@@ -289,7 +289,7 @@ internal sealed class BattlePreviewScreen : Screens.IGameScreen
             {
                 BattlefieldPropKind.Rock => "КАМЕНЬ ПРЕГРАЖДАЕТ ПУТЬ",
                 BattlefieldPropKind.FallenLog => "БРЕВНО ПРЕГРАЖДАЕТ ПУТЬ",
-                BattlefieldPropKind.Shrub => "КУСТЫ: МОЖНО ПРОЙТИ",
+                BattlefieldPropKind.Shrub => "КУСТЫ: ЗАЩИТА ОТ СТРЕЛЬБЫ",
                 _ => "ВЫБЕРИТЕ КЛЕТКУ"
             };
         }

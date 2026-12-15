@@ -18,7 +18,7 @@ public sealed record BattleDemo(GeneratedBattlefield Field, Battle Battle)
                 Stack("undead.silat", BattleSide.Player, 5, 2, 2),
                 Stack("undead.nachzehrer", BattleSide.Player, 2, 1, 3),
                 Stack("undead.vetala", BattleSide.Player, 3, 2, 5),
-                Stack("undead.asura-preta", BattleSide.Player, 1, 1, 6),
+                Stack("undead.asura-preta", BattleSide.Player, 1, 1, 0),
                 Stack("human.militia", BattleSide.Enemy, 8, 10, 1),
                 Stack("human.longbow", BattleSide.Enemy, 5, 10, 3),
                 Stack("human.banner-knight", BattleSide.Enemy, 3, 10, 5)
