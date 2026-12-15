@@ -41,6 +41,7 @@ internal sealed class QuestChoiceScreen
     private int _selectedChoiceIndex;
     private int _dialoguePageIndex;
     private bool _closed;
+    private string? _pending;
 
     public QuestChoiceScreen(PixelCanvas canvas, AssetCatalog assets, Quest quest,
         Action<string> choose, Action cancel, MouseState initialMouse, KeyboardState initialKeyboard)
@@ -108,7 +109,8 @@ internal sealed class QuestChoiceScreen
         if (Pressed(keyboard, Keys.Escape) || Pressed(keyboard, Keys.Back))
         {
             _closed = true;
-            _cancel();
+            if (_pending is null) _cancel();
+            else _choose(_pending);
             RememberInput(mouse, keyboard);
             return;
         }
@@ -487,8 +489,14 @@ internal sealed class QuestChoiceScreen
     {
         if (_closed || index < 0 || index >= _choiceLayouts.Length ||
             !_playback.TrySelectChoice(_choiceLayouts[index].Id, out _)) return;
+        _pending = _choiceLayouts[index].Id;
+        if (_playback.ChoicesVisible) FinishChoice();
+    }
+
+    private void FinishChoice()
+    {
         _closed = true;
-        _choose(_choiceLayouts[index].Id);
+        _choose(_pending!);
     }
 
     private void DrawWrapped(string text, int x, int y, int columns, int scale, Color color,
@@ -512,6 +520,7 @@ internal sealed class QuestChoiceScreen
         }
         _dialoguePageIndex = 0;
         _playback.Advance();
+        if (_pending != null && _playback.ChoicesVisible) FinishChoice();
     }
 
     internal static IReadOnlyList<string> WrapText(string text, int columns)

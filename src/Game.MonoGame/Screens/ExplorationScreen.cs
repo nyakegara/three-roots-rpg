@@ -281,6 +281,9 @@ internal sealed class ExplorationScreen : IGameScreen
                 }
             }
         }
+        else if (campaignId == "human-01" && restoreSave is null && previewRecruitmentSiteId is null &&
+                 !previewIdleMap && !previewMapPanel && !previewJournalPanel && !previewQuestHover)
+            VisitPoint(map.PointsOfInterest.Single(point => point.Id == "citadel-briefing"));
         else if (!previewNorthTrail && !previewIdleMap && !previewMapPanel && !previewJournalPanel &&
                  restoreSave is null && startupMessage is null && floraMap && campaign is not null && units is not null &&
                  _pointsByCoordinate.Values.SelectMany(points => points).FirstOrDefault(point => point.Id == "guide-dialogue") is { } guide)
@@ -675,6 +678,46 @@ internal sealed class ExplorationScreen : IGameScreen
 
     private void DrawCampaignEndingPanel()
     {
+        if (_map.Id == "human-01" && _campaign?.IsVictory == true)
+        {
+            var choices = _campaign.SelectedChoiceIds;
+            var archive = choices.GetValueOrDefault("old-customs") == "raise-watch";
+            _assets.TryDraw(_canvas, archive ? "vn.scene.human.citadel" : "vn.scene.human.bell-house", new Rectangle(0, 0, 1280, 720));
+            _canvas.Rect(0, 0, 1280, 720, Color.Black * .35f);
+            _canvas.Rect(70, 235, 1140, 440, new Color(31, 24, 21) * .94f);
+            _canvas.Frame(70, 235, 1140, 440, Bronze, 3);
+            var paper = new Color(232, 214, 174);
+            _font.Draw("ГЛАВА II     /     НА СЛЕДУЮЩЕЕ УТРО", 115, 267, Color.Wheat, 2);
+            _font.Draw(archive ? "ИМЕНА ИЗ АРХИВА" : "ДВА ВЗМАХА ФАКЕЛОМ", 115, 308, paper, 3);
+            string[] lines = archive ?
+                ["Морвен вынесла из цитадели мокрую книгу. До утра они с Эдриком",
+                 "сушили листы у печи. Первой зашла женщина, которая ждала сына.",
+                 "Морвен нашла его имя среди погибших и придвинула ей стул.",
+                 "К полудню у дверей стояла очередь. Эдрик сам читал имена."] :
+                ["У некрополя стихло. Эдрик поднял факел и дважды махнул им.",
+                 "От берега отошла лодка. Следом ещё одна. На последней плыла",
+                 "смотрительница. Даже в лодке она пересчитывала детей.",
+                 "Утром Эдрик отнёс приказ коменданту. Кто вычеркнул верхние дворы?"];
+            var row = 370;
+            foreach (var line in lines)
+            {
+                _font.Draw(line, 115, row, paper, 2);
+                row += 30;
+            }
+            row += 14;
+            foreach (var note in new[] {
+                choices.GetValueOrDefault("refugee-roll") switch { "leave-copy" => "Семьи сами сверили список дворов.", "take-list" => "Писарь вычеркнул повторные записи.", _ => null },
+                choices.GetValueOrDefault("boat-manifest") switch { "leave-copy" => "В Доме колокола лоцман прочёл имена пассажиров.", "sell-rivets" => "Скобы разбитой лодки забрал снабженец.", _ => null },
+                choices.GetValueOrDefault("sluice-register") switch { "preserve-marks" => "У свидетелей осталась копия отметок воды.", "salvage-brass" => "На месте латунной шкалы осталась черта на камне.", _ => null }
+            })
+            {
+                if (note is null) continue;
+                _font.Draw(note, 115, row, Color.Wheat, 2);
+                row += 29;
+            }
+            _font.Draw("R — НАЧАТЬ ЗАНОВО     ESC — ВЫХОД", 115, 627, paper, 1);
+            return;
+        }
         const int x = 306;
         const int y = 250;
         const int width = 668;
@@ -792,7 +835,7 @@ internal sealed class ExplorationScreen : IGameScreen
                 var ground = new Point((int)artAnchor.X, (int)artAnchor.Y);
                 var actorHit = hitSprites && actors.ContainsKey(point.Id) && AdventureMapRenderer.IsIdleActorHit(
                     artPosition, artAnchor, _map.Id == "flora-01",
-                    activeQuests?.Contains(point.Id) == true);
+                    activeQuests?.Contains(point.Id) == true, actors[point.Id]);
                 var buildingHit = hitSprites && point.Type == "recruitment" &&
                     RecruitmentPointArt.GetAssetKey(point.RecruitmentSiteId) is not null &&
                     RecruitmentPointArt.Bounds(ground, _map.Id == "flora-01", point.RecruitmentSiteId)
