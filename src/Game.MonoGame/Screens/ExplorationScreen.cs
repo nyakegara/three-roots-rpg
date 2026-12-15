@@ -682,7 +682,7 @@ internal sealed class ExplorationScreen : IGameScreen
         {
             var choices = _campaign.SelectedChoiceIds;
             var archive = choices.GetValueOrDefault("old-customs") == "raise-watch";
-            _assets.TryDraw(_canvas, archive ? "vn.scene.human.citadel" : "vn.scene.human.bell-house", new Rectangle(0, 0, 1280, 720));
+            _assets.TryDraw(_canvas, archive ? AssetCatalog.HumanCitadelScene : AssetCatalog.HumanBellHouseScene, new Rectangle(0, 0, 1280, 720));
             _canvas.Rect(0, 0, 1280, 720, Color.Black * .35f);
             _canvas.Rect(70, 235, 1140, 440, new Color(31, 24, 21) * .94f);
             _canvas.Frame(70, 235, 1140, 440, Bronze, 3);
