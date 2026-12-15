@@ -59,6 +59,7 @@ internal sealed class RecruitmentScreen : IGameScreen
         _previousMouse = initialMouse;
         _previousKeyboard = initialKeyboard;
         _selectedOffer = site.Offers.Count == 0 ? -1 : 0;
+        SelectOffer(_selectedOffer);
     }
 
     public void Update(MouseState mouse, KeyboardState keyboard, float elapsedSeconds)
@@ -110,7 +111,7 @@ internal sealed class RecruitmentScreen : IGameScreen
         _canvas.Rect(52, 44, 1176, 3, Gold * 0.78f);
         _canvas.Rect(52, 107, 1176, 2, DeepWood);
         _font.Draw(_siteName.ToUpperInvariant(), 76, 61, Gold, 3);
-        _font.Draw("МЕСТО НАЙМА", 1020, 68, Parchment, 1);
+        _font.Draw($"ЗОЛОТО: {_hero.Gold}", 975, 64, Gold, 2);
 
         DrawOfferList();
         DrawSelectedOffer();
@@ -184,7 +185,7 @@ internal sealed class RecruitmentScreen : IGameScreen
         _font.Draw($"ИТОГО: {(unitCost is null ? "---" : total.ToString())} ЗОЛОТА", 990, 359, Ink, 1);
         _font.Draw($"АРМИЯ {_hero.Army.Stacks.Count}/{Army.MaximumStacks}", 800, 408, Ink, 1);
         DrawArmy();
-        _font.Draw($"ЗОЛОТО ГЕРОЯ: {_hero.Gold}", 800, 493, Ink, 1);
+        _font.Draw($"МОЖНО НАНЯТЬ: {Limit()}", 800, 493, Ink, 1);
         _font.Draw($"РЕПУТАЦИЯ: {_hero.Reputation:+#;-#;0}", 1010, 493, SoftInk, 1);
     }
 
@@ -208,14 +209,23 @@ internal sealed class RecruitmentScreen : IGameScreen
     {
         if (_site.Offers.Count == 0) return;
         _selectedOffer = Math.Clamp(index, 0, _site.Offers.Count - 1);
-        _quantity = 1;
+        _quantity = Math.Min(1, Limit());
         _message = "ВЫБЕРИТЕ ОТРЯД И КОЛИЧЕСТВО";
+    }
+
+    private int Limit()
+    {
+        var offer = _site.Offers[_selectedOffer];
+        if (_hero.Army.Stacks.Count >= Army.MaximumStacks &&
+            !_hero.Army.Stacks.Any(stack => stack.UnitTypeId == offer.UnitTypeId)) return 0;
+        return _economy.GetAdjustedUnitCost(_hero, _site, offer) is int price
+            ? Math.Min(offer.RemainingStock, _hero.Gold / price) : 0;
     }
 
     private void ChangeQuantity(int amount)
     {
         if (_selectedOffer < 0 || _selectedOffer >= _site.Offers.Count) return;
-        var stock = _site.Offers[_selectedOffer].RemainingStock;
+        var stock = Limit();
         if (stock == 0) { _quantity = 0; return; }
         _quantity = Math.Clamp(_quantity + amount, 1, stock);
         _message = "ВЫБЕРИТЕ ОТРЯД И КОЛИЧЕСТВО";
@@ -227,7 +237,9 @@ internal sealed class RecruitmentScreen : IGameScreen
         var offer = _site.Offers[_selectedOffer];
         if (_quantity <= 0)
         {
-            _message = "ЭТО ПРЕДЛОЖЕНИЕ ЗАКОНЧИЛОСЬ";
+            _message = offer.RemainingStock == 0 ? "ЭТО ПРЕДЛОЖЕНИЕ ЗАКОНЧИЛОСЬ" :
+                _hero.Gold < _economy.GetAdjustedUnitCost(_hero, _site, offer)
+                    ? "НЕ ХВАТАЕТ ЗОЛОТА" : "В АРМИИ НЕТ МЕСТА";
             return;
         }
         var result = _economy.TryRecruit(_hero, _site, offer.UnitTypeId, _quantity);
@@ -236,7 +248,7 @@ internal sealed class RecruitmentScreen : IGameScreen
             : result.Message.ToUpperInvariant();
         if (result.Success)
         {
-            _quantity = offer.RemainingStock == 0 ? 0 : Math.Min(1, offer.RemainingStock);
+            _quantity = Math.Min(1, Limit());
             _onChange();
         }
     }

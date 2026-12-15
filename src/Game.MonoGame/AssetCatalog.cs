@@ -103,6 +103,7 @@ internal sealed class AssetCatalog : IDisposable
                      "unit.human.banner-knight.attack", "unit.human.order-hunter.attack",
                      "unit.human.inquisitor.attack", "unit.human.inquisitor.cast", "unit.human.longbow.released",
                      RootGreenhouse, SunnyClearing, SporeCircle,
+                     "poi.human.camp", "poi.human.cathedral", "poi.undead.hut", "poi.undead.crypt",
                      HumanBellHouse, HumanOldCustoms, HumanOrderBarracks, UndeadBurialYard,
                      BattlefieldForestDay, BattlefieldForestNight })
         {

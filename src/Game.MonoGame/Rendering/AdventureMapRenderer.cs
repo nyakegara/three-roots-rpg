@@ -23,13 +23,15 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
     internal static WorldVector2 IdleActorOffset(string pointId) =>
         pointId == "guide-dialogue" ? new WorldVector2(-56, 5) : WorldVector2.Zero;
 
-    internal static Rectangle IdleActorBounds(WorldVector2 ground, bool compact) => compact
+    internal static Rectangle IdleActorBounds(WorldVector2 ground, bool compact, string? key = null) => !compact && key is "unit.undead.nachzehrer.idle" or "unit.human.inquisitor.idle"
+        ? new Rectangle((int)ground.X - 36, (int)ground.Y - 80, 72, 88)
+        : compact || key != null
         ? new Rectangle((int)ground.X - 32, (int)ground.Y - 72, 64, 80)
         : new Rectangle((int)ground.X - 40, (int)ground.Y - 82, 80, 100);
 
-    internal static bool IsIdleActorHit(WorldVector2 pointer, WorldVector2 ground, bool compact, bool questMarker)
+    internal static bool IsIdleActorHit(WorldVector2 pointer, WorldVector2 ground, bool compact, bool questMarker, string? key = null)
     {
-        var bounds = IdleActorBounds(ground, compact);
+        var bounds = IdleActorBounds(ground, compact, key);
         if (questMarker) bounds = new(bounds.X, bounds.Y - 22, bounds.Width, bounds.Height + 22);
         return bounds.Contains((int)pointer.X, (int)pointer.Y);
     }
@@ -317,7 +319,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         var phase = point.Id.Sum(character => (int)character) & 3;
         var frameMs = idleKey.StartsWith("unit.human.", StringComparison.Ordinal) ? 320f : 260f;
         var frame = ((int)(seconds * 1000f / frameMs) + phase) % 4;
-        var size = IdleActorBounds(p, _compactMap);
+        var size = IdleActorBounds(p, _compactMap, idleKey);
         ContactShadow.Draw(canvas, new Rectangle((int)p.X - 17, (int)p.Y - 1, 34, 4));
         if (!assets.TryDrawIdle(canvas, idleKey, size, frame, out var visibleTop))
         {
