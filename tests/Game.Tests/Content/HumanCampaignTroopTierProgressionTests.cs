@@ -193,7 +193,7 @@ public sealed class HumanCampaignTroopTierProgressionTests
         Assert.True(humanCampaign.CanAccessEncounter("western-necropolis"));
         Assert.True(humanCampaign.CanAccessRecruitmentSite("western-inquisitor-recruitment"));
         Assert.Single(definition.RecruitmentSites.Single(site => site.Id == "western-inquisitor-recruitment")
-            .Offers, offer => offer.UnitId == "human.inquisitor" && offer.StartingStock == 1);
+            .Offers, offer => offer.UnitId == "human.inquisitor" && offer.StartingStock == 4);
         AssertRoutePointReachable(humanCampaign, navigation, "old-customs", "western-inquisitor-recruitment");
         AssertRoutePointReachable(humanCampaign, navigation, "old-customs", "western-necropolis");
 
@@ -216,7 +216,7 @@ public sealed class HumanCampaignTroopTierProgressionTests
         Assert.True(undeadCampaign.CanAccessRecruitmentSite("dam-recruitment"));
         Assert.True(undeadCampaign.CanAccessRecruitmentSite("dam-asura-recruitment"));
         Assert.Single(definition.RecruitmentSites.Single(site => site.Id == "dam-asura-recruitment")
-            .Offers, offer => offer.UnitId == "undead.asura-preta" && offer.StartingStock == 1);
+            .Offers, offer => offer.UnitId == "undead.asura-preta" && offer.StartingStock == 4);
         AssertRoutePointReachable(undeadCampaign, navigation, "dam-guard", "dam-recruitment");
         AssertRoutePointReachable(undeadCampaign, navigation, "dam-guard", "dam-asura-recruitment");
         AssertRoutePointReachable(undeadCampaign, navigation, "dam-guard", "citadel-archive");

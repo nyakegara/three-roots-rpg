@@ -74,7 +74,7 @@
       "factionId": "undead",
       "introducedInContentVersion": 1,
       "offers": [
-        { "unitId": "undead.asura-preta", "startingStock": 1 }
+        { "unitId": "undead.asura-preta", "startingStock": 4 }
       ]
     },
     {
@@ -83,7 +83,7 @@
       "factionId": "human",
       "introducedInContentVersion": 1,
       "offers": [
-        { "unitId": "human.inquisitor", "startingStock": 1 }
+        { "unitId": "human.inquisitor", "startingStock": 4 }
       ]
     }
   ],

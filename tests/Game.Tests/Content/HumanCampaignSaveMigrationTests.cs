@@ -147,9 +147,9 @@ public sealed class HumanCampaignSaveMigrationTests
         var stock = restored.GetRecruitmentStockSnapshot();
         Assert.Equal(4, Assert.Single(stock, item => item.SiteId == "citadel-recruitment" &&
             item.UnitId == "human.militia").RemainingStock);
-        Assert.Equal(1, Assert.Single(stock, item => item.SiteId == "western-inquisitor-recruitment" &&
+        Assert.Equal(4, Assert.Single(stock, item => item.SiteId == "western-inquisitor-recruitment" &&
             item.UnitId == "human.inquisitor").RemainingStock);
-        Assert.Equal(1, Assert.Single(stock, item => item.SiteId == "dam-asura-recruitment" &&
+        Assert.Equal(4, Assert.Single(stock, item => item.SiteId == "dam-asura-recruitment" &&
             item.UnitId == "undead.asura-preta").RemainingStock);
     }
 

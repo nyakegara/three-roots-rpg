@@ -739,6 +739,7 @@ internal sealed class BattleScreen : IGameScreen
                 {
                     AttackFailureReason.OutOfRange => $"ВНЕ ДАЛЬНОСТИ: {active.Position.DistanceTo(unit.Position)} КЛЕТОК. " +
                         $"РАДИУС {BattleRules.GetEffectiveRange(active, Battle.Map.GetTile(unit.Position)!)}.",
+                    AttackFailureReason.InCover => "ЦЕЛЬ В КУСТАХ. ПОДОЙДИТЕ ВПЛОТНУЮ.",
                     AttackFailureReason.BlockedLineOfSight => "ВЫСТРЕЛ ПЕРЕКРЫТ: МЕЖДУ ОТРЯДАМИ ПРЕПЯТСТВИЕ ИЛИ ВЫСОТА.",
                     AttackFailureReason.FriendlyTarget => "НЕЛЬЗЯ АТАКОВАТЬ СОЮЗНИКА.",
                     _ => "ЦЕЛЬ НЕ МОЖЕТ БЫТЬ АТАКОВАНА."

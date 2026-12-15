@@ -2,7 +2,7 @@ using Game.Core.Geometry;
 
 namespace Game.Core.Combat;
 
-public enum AttackFailureReason { None, UnavailableUnit, FriendlyTarget, ImpassableTarget, NotAdjacent, OutOfRange, BlockedLineOfSight }
+public enum AttackFailureReason { None, UnavailableUnit, FriendlyTarget, ImpassableTarget, NotAdjacent, OutOfRange, BlockedLineOfSight, InCover }
 
 public static class BattleRules
 {
@@ -79,6 +79,7 @@ public static class BattleRules
         var ranged = IsRangedAttack(attacker, target.Coordinate);
         if (!ranged && distance != 1) return AttackFailureReason.NotAdjacent;
         if (ranged && distance > GetEffectiveRange(attacker, target)) return AttackFailureReason.OutOfRange;
+        if (ranged && distance > 1 && target.HasCover) return AttackFailureReason.InCover;
         if (ranged && !HasLineOfSight(attacker.Position, attacker.Height, target.Coordinate, target.Height, map))
             return AttackFailureReason.BlockedLineOfSight;
         return AttackFailureReason.None;
