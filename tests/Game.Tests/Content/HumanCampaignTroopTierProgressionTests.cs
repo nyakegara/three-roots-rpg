@@ -36,17 +36,17 @@ public sealed class HumanCampaignTroopTierProgressionTests
         StartBranch(undead, "raise-watch");
         Assert.False(undead.CanAccessRecruitmentSite("human-order-recruitment"));
         Assert.True(undead.CanAccessRecruitmentSite("undead-nachzehrer-recruitment"));
-        Assert.Equal(new[] { "undead.nachzehrer" }, definition.RecruitmentSites
+        Assert.Equal(new[] { "undead.nachzehrer", "undead.vetala" }, definition.RecruitmentSites
             .Single(site => site.Id == "undead-nachzehrer-recruitment").Offers.Select(offer => offer.UnitId));
-        Assert.True(undead.CanAccessRecruitmentSite("undead-vetala-recruitment"));
-        Assert.Equal(53, definition.RecruitmentSites.Single(site => site.Id == "undead-vetala-recruitment")
+        Assert.False(undead.CanAccessRecruitmentSite("undead-vetala-recruitment"));
+        Assert.Equal(53, definition.RecruitmentSites.Single(site => site.Id == "undead-nachzehrer-recruitment")
             .Offers.Single(offer => offer.UnitId == "undead.vetala").UnitCost);
         Assert.DoesNotContain("undead.vetala", definition.RecruitmentSites
             .Single(site => site.Id == "west-bank-recruitment").Offers.Select(offer => offer.UnitId));
         Assert.DoesNotContain("undead.vetala", definition.RecruitmentSites
             .Single(site => site.Id == "dam-recruitment").Offers.Select(offer => offer.UnitId));
         AssertRoutePointReachable(undead, navigation, "old-customs", "undead-nachzehrer-recruitment");
-        AssertRoutePointReachable(undead, navigation, "old-customs", "undead-vetala-recruitment");
+        Assert.False(navigation.Points.ContainsKey("undead-vetala-recruitment"));
         Assert.True(undead.ApplyChoice("dam-approach", "mark-crossing").Success);
         Assert.True(undead.CanAccessEncounter("dam-guard"));
         AssertRoutePointReachable(undead, navigation, "undead-nachzehrer-recruitment", "dam-guard");

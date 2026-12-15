@@ -19,7 +19,6 @@ public sealed class RecruitmentPointArtTests
     [InlineData("order-barracks", "poi.human.order-barracks")]
     [InlineData("human-order-recruitment", "poi.human.order-barracks")]
     [InlineData("undead-nachzehrer-recruitment", "poi.undead.burial-yard")]
-    [InlineData("undead-vetala-recruitment", "poi.undead.burial-yard")]
     public void GetAssetKey_ReturnsArtForKnownRecruitmentSites(string siteId, string expectedKey)
     {
         Assert.Equal(expectedKey, RecruitmentPointArt.GetAssetKey(siteId));

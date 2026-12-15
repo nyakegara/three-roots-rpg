@@ -14,7 +14,7 @@ public sealed class HumanCampaignSaveMigrationTests
     private static readonly HashSet<string> NewTierThreeSites =
         ["western-inquisitor-recruitment", "dam-asura-recruitment"];
     private static readonly HashSet<string> NewTierTwoSites =
-        ["human-order-recruitment", "undead-nachzehrer-recruitment", "undead-vetala-recruitment"];
+        ["human-order-recruitment", "undead-nachzehrer-recruitment"];
 
     [Theory]
     [InlineData(0, 0, 2)]
@@ -47,7 +47,7 @@ public sealed class HumanCampaignSaveMigrationTests
             definition.Map, units, out var error), error);
 
         var migrated = restored.CreateSave(definition.Id, definition.Map.Id, legacy.HeroPosition);
-        Assert.Equal(4, migrated.CampaignContentVersion);
+        Assert.Equal(5, migrated.CampaignContentVersion);
         Assert.Equal(contentVersion, migrated.ProgressionContentVersion);
         Assert.Equal(legacyArmy, migrated.Army);
         Assert.DoesNotContain(migrated.RecruitmentStocks, stock => stock.SiteId == "citadel-recruitment" &&
@@ -153,6 +153,35 @@ public sealed class HumanCampaignSaveMigrationTests
             item.UnitId == "undead.asura-preta").RemainingStock);
     }
 
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(3, 1)]
+    [InlineData(0, 2)]
+    public void VersionFourMergesBothYardsWithoutRestocking(int first, int second)
+    {
+        var (definition, units) = LoadHumanCampaign();
+        var save = definition.CreateGameState().CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
+        var legacy = save with
+        {
+            CompletedBattleCount = first == 0 ? null : save.CompletedBattleCount,
+            CampaignContentVersion = 4,
+            ProgressionContentVersion = 4,
+            RecruitmentStocks = save.RecruitmentStocks.Select(stock => stock.UnitId switch
+            {
+                "undead.vetala" => stock with { SiteId = "undead-vetala-recruitment", RemainingStock = 1, BattlesUntilRestock = first },
+                "undead.nachzehrer" => stock with { RemainingStock = 0, BattlesUntilRestock = second },
+                _ => stock
+            }).ToArray()
+        };
+        var restored = definition.CreateGameState();
+        Assert.True(restored.TryRestoreSave(legacy, definition.Id, definition.PlayerFactionId,
+            definition.Map, units, out var error), error);
+        var yard = restored.RecruitmentSites.Single(site => site.Id == "undead-nachzehrer-recruitment");
+        Assert.Equal(Math.Max(first, second), yard.BattlesUntilRestock);
+        Assert.Equal(1, yard.GetOffer("undead.vetala")!.RemainingStock);
+        Assert.Equal(0, yard.GetOffer("undead.nachzehrer")!.RemainingStock);
+    }
+
     [Fact]
     public void VersionThreeVetalaStockMovesToItsTierTwoSiteWithoutFreeRestock()
     {
@@ -160,7 +189,7 @@ public sealed class HumanCampaignSaveMigrationTests
         var source = definition.CreateGameState();
         var current = source.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
         var legacyStocks = current.RecruitmentStocks
-            .Where(stock => stock.SiteId != "undead-vetala-recruitment")
+            .Where(stock => stock.UnitId != "undead.vetala")
             .Select(stock => stock.SiteId switch
             {
                 "west-bank-recruitment" => stock with { BattlesUntilRestock = 2 },
@@ -184,7 +213,7 @@ public sealed class HumanCampaignSaveMigrationTests
         var migrated = restored.GetRecruitmentStockSnapshot();
         Assert.DoesNotContain(migrated, stock => stock.UnitId == "undead.vetala" &&
             stock.SiteId is "west-bank-recruitment" or "dam-recruitment");
-        var vetala = Assert.Single(migrated, stock => stock.SiteId == "undead-vetala-recruitment" &&
+        var vetala = Assert.Single(migrated, stock => stock.SiteId == "undead-nachzehrer-recruitment" &&
             stock.UnitId == "undead.vetala");
         Assert.Equal(3, vetala.RemainingStock);
         Assert.Equal(2, vetala.BattlesUntilRestock);
@@ -235,8 +264,8 @@ public sealed class HumanCampaignSaveMigrationTests
         Assert.Equal(1, restored.RecruitmentSites.Single(site => site.Id == "human-order-recruitment")
             .GetOffer("human.banner-knight")!.RemainingStock);
         Assert.Equal(expectedTimer, restored.RecruitmentSites.Single(site =>
-            site.Id == "undead-vetala-recruitment").BattlesUntilRestock);
-        Assert.Equal(1, restored.RecruitmentSites.Single(site => site.Id == "undead-vetala-recruitment")
+            site.Id == "undead-nachzehrer-recruitment").BattlesUntilRestock);
+        Assert.Equal(1, restored.RecruitmentSites.Single(site => site.Id == "undead-nachzehrer-recruitment")
             .GetOffer("undead.vetala")!.RemainingStock);
     }
 
@@ -324,7 +353,7 @@ public sealed class HumanCampaignSaveMigrationTests
         Assert.True(campaign.TryRestoreProgress(new Game.Core.Campaigns.CampaignProgressSnapshot(completed, false)));
         var currentSave = campaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
         var versionTwoStocks = currentSave.RecruitmentStocks
-            .Where(stock => stock.SiteId != "undead-vetala-recruitment")
+            .Where(stock => stock.UnitId != "undead.vetala")
             .Select(stock => stock.SiteId is "west-bank-recruitment" or "dam-recruitment"
                 ? stock with { BattlesUntilRestock = 0 }
                 : stock)
@@ -348,13 +377,13 @@ public sealed class HumanCampaignSaveMigrationTests
             definition.Map, units, out var error), error);
 
         var migrated = restored.CreateSave(definition.Id, definition.Map.Id, legacy.HeroPosition);
-        Assert.Equal(4, migrated.CampaignContentVersion);
+        Assert.Equal(5, migrated.CampaignContentVersion);
         Assert.Equal(2, migrated.ProgressionContentVersion);
         Assert.Equal(completed.Order(StringComparer.Ordinal), migrated.CompletedEncounterIds.Order(StringComparer.Ordinal));
         Assert.Equal(legacy.SelectedChoices.OrderBy(choice => choice.QuestId, StringComparer.Ordinal),
             migrated.SelectedChoices.OrderBy(choice => choice.QuestId, StringComparer.Ordinal));
         Assert.Equal(3, Assert.Single(migrated.RecruitmentStocks, stock =>
-            stock.SiteId == "undead-vetala-recruitment" && stock.UnitId == "undead.vetala").RemainingStock);
+            stock.SiteId == "undead-nachzehrer-recruitment" && stock.UnitId == "undead.vetala").RemainingStock);
         Assert.DoesNotContain(migrated.RecruitmentStocks, stock => stock.UnitId == "undead.vetala" &&
             stock.SiteId is "west-bank-recruitment" or "dam-recruitment");
         Assert.Equal(legacy.Army, migrated.Army);

@@ -1,6 +1,6 @@
 {
   "id": "human-01",
-  "contentVersion": 4,
+  "contentVersion": 5,
   "name": "Граница рассвета",
   "description": "Капитан Эдрик ведёт отряд через затопленную долину. Переправы заняты мёртвыми, а в списке эвакуации не хватает целых посёлков. Эдрик хочет понять, кто закрыл затвор, и успеть помочь тем, кого ещё можно спасти.",
   "playerFactionId": "human",
@@ -56,15 +56,7 @@
       "factionId": "undead",
       "introducedInContentVersion": 2,
       "offers": [
-        { "unitId": "undead.nachzehrer", "startingStock": 2, "unitCost": 64 }
-      ]
-    },
-    {
-      "id": "undead-vetala-recruitment",
-      "pointOfInterestId": "undead-vetala-recruitment",
-      "factionId": "undead",
-      "introducedInContentVersion": 4,
-      "offers": [
+        { "unitId": "undead.nachzehrer", "startingStock": 2, "unitCost": 64 },
         { "unitId": "undead.vetala", "startingStock": 3, "unitCost": 53 }
       ]
     },
@@ -687,10 +679,6 @@
         "requiredEncounterIds": ["eastern-watch"]
       },
       "undead-nachzehrer-recruitment": {
-        "questId": "old-customs",
-        "choiceId": "raise-watch"
-      },
-      "undead-vetala-recruitment": {
         "questId": "old-customs",
         "choiceId": "raise-watch"
       },

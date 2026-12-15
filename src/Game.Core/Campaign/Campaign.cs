@@ -572,11 +572,11 @@ public sealed class Campaign
             recruitmentStocks = recruitmentStocks.Where(stock => stock.SiteId != "citadel-recruitment" ||
                 stock.UnitId != "human.banner-knight").ToArray();
         }
-        // Human content v4 moves Vetala out of the two T1 graveyards into its own
+        // Pre-v4 saves kept Vetala in two T1 graveyards. Move both into the shared
         // T2 site. Merge the remaining legacy stock without granting more than one
         // current offer could hold, and keep the longer existing restock delay.
         if (campaignId == "human-01" && _contentVersion >= 4 && save.CampaignContentVersion < 4 &&
-            _recruitmentSites.ContainsKey("undead-vetala-recruitment"))
+            _recruitmentSites.ContainsKey("undead-nachzehrer-recruitment"))
         {
             var oldVetalaStocks = recruitmentStocks.Where(stock =>
                 stock.UnitId == "undead.vetala" && stock.SiteId is "west-bank-recruitment" or "dam-recruitment")
@@ -586,11 +586,32 @@ public sealed class Campaign
                     .SetEquals(["west-bank-recruitment", "dam-recruitment"]) ||
                 oldVetalaStocks.Any(stock => stock.RemainingStock is < 0 or > 3))
                 return Fail(out error, "Legacy Vetala recruitment stock is missing or invalid.");
-            relocatedVetalaStock = new SavedRecruitmentStock("undead-vetala-recruitment", "undead.vetala",
+            relocatedVetalaStock = new SavedRecruitmentStock("undead-nachzehrer-recruitment", "undead.vetala",
                 Math.Min(3, oldVetalaStocks.Sum(stock => stock.RemainingStock)),
                 oldVetalaStocks.Max(stock => stock.BattlesUntilRestock));
             recruitmentStocks = recruitmentStocks.Where(stock => stock.UnitId != "undead.vetala" ||
                 stock.SiteId is not ("west-bank-recruitment" or "dam-recruitment")).ToArray();
+        }
+        if (campaignId == "human-01" && _contentVersion >= 5 && save.CampaignContentVersion is >= 2 and < 5)
+        {
+            const string yard = "undead-nachzehrer-recruitment";
+            if (save.CampaignContentVersion == 4)
+            {
+                var old = recruitmentStocks.Where(stock => stock.SiteId == "undead-vetala-recruitment").ToArray();
+                if (old.Length != 1 || old[0].UnitId != "undead.vetala")
+                    return Fail(out error, "Missing or invalid Vetala yard.");
+                relocatedVetalaStock = old[0] with { SiteId = yard };
+                recruitmentStocks = recruitmentStocks.Except(old).ToArray();
+            }
+            if (relocatedVetalaStock is not null)
+            {
+                // Both offers now share one clock. Never replenish either early.
+                var delay = Math.Max(relocatedVetalaStock.BattlesUntilRestock, recruitmentStocks
+                    .Where(stock => stock.SiteId == yard).Select(stock => stock.BattlesUntilRestock).DefaultIfEmpty().Max());
+                relocatedVetalaStock = relocatedVetalaStock with { BattlesUntilRestock = delay };
+                recruitmentStocks = recruitmentStocks.Append(relocatedVetalaStock)
+                    .Select(stock => stock.SiteId == yard ? stock with { BattlesUntilRestock = delay } : stock).ToArray();
+            }
         }
         var savedStocks = recruitmentStocks.GroupBy(stock => (stock.SiteId, stock.UnitId))
             .ToDictionary(group => group.Key, group => group.First().RemainingStock);
@@ -623,7 +644,8 @@ public sealed class Campaign
                             ? knight
                             : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId,
                                 stock.Offer.StartingStock, knight.BattlesUntilRestock)
-                        : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId, stock.Offer.StartingStock)));
+                        : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId, stock.Offer.StartingStock,
+                            relocatedVetalaStock?.SiteId == site.Id ? relocatedVetalaStock.BattlesUntilRestock : 0)));
             }
             else
             {
