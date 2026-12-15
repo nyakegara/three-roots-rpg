@@ -161,11 +161,11 @@
       "enemyArmy": [
         {
           "unitId": "flora.thorn-guard",
-          "count": 5
+          "count": 4
         },
         {
           "unitId": "flora.pod-slinger",
-          "count": 2
+          "count": 1
         }
       ],
       "goldReward": 35,
@@ -179,19 +179,19 @@
       "enemyArmy": [
         {
           "unitId": "human.militia",
-          "count": 5
+          "count": 2
         },
         {
           "unitId": "human.militia",
-          "count": 5
+          "count": 2
         },
         {
           "unitId": "human.militia",
-          "count": 5
+          "count": 2
         },
         {
           "unitId": "human.militia",
-          "count": 5
+          "count": 2
         }
       ],
       "goldReward": 25,
@@ -205,15 +205,15 @@
       "enemyArmy": [
         {
           "unitId": "human.banner-knight",
-          "count": 3
+          "count": 1
         },
         {
           "unitId": "human.militia",
-          "count": 5
+          "count": 3
         },
         {
           "unitId": "human.longbow",
-          "count": 3
+          "count": 1
         }
       ],
       "goldReward": 55,
@@ -236,11 +236,11 @@
         },
         {
           "unitId": "human.longbow",
-          "count": 4
+          "count": 1
         },
         {
           "unitId": "human.longbow",
-          "count": 4
+          "count": 1
         }
       ],
       "goldReward": 70,
@@ -254,19 +254,19 @@
       "enemyArmy": [
         {
           "unitId": "human.banner-knight",
-          "count": 2
+          "count": 1
         },
         {
           "unitId": "human.order-hunter",
-          "count": 2
+          "count": 1
         },
         {
           "unitId": "human.militia",
-          "count": 4
+          "count": 2
         },
         {
           "unitId": "human.longbow",
-          "count": 3
+          "count": 1
         }
       ],
       "goldReward": 90,
@@ -280,23 +280,23 @@
       "enemyArmy": [
         {
           "unitId": "human.militia",
-          "count": 6
-        },
-        {
-          "unitId": "human.longbow",
           "count": 4
         },
         {
+          "unitId": "human.longbow",
+          "count": 2
+        },
+        {
           "unitId": "human.banner-knight",
-          "count": 3
+          "count": 1
         },
         {
           "unitId": "human.order-hunter",
-          "count": 2
+          "count": 1
         },
         {
           "unitId": "human.inquisitor",
-          "count": 2
+          "count": 1
         }
       ],
       "goldReward": 0,

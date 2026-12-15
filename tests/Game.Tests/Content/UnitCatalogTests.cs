@@ -38,11 +38,10 @@ public sealed class UnitCatalogTests : IDisposable
 
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
         var units = Assert.IsType<UnitCatalog>(result.Catalog).Units;
-        Assert.Equal(17, units.Count);
+        Assert.Equal(15, units.Count);
         Assert.Equal(new[]
         {
-            "human.banner-knight", "human.field-medic", "human.inquisitor", "human.longbow", "human.militia",
-            "human.order-hunter", "human.spearman",
+            "human.banner-knight", "human.inquisitor", "human.longbow", "human.militia", "human.order-hunter",
             "undead.asura-preta", "undead.nachzehrer", "undead.silat", "undead.utburd", "undead.vetala"
         }, units.Where(unit => unit.FactionId != "flora").Select(unit => unit.Id).Order(StringComparer.Ordinal));
 
@@ -68,6 +67,20 @@ public sealed class UnitCatalogTests : IDisposable
             Assert.Equal(cost, unit.RecruitmentCost);
             Assert.Equal(ability, unit.Ability);
         }
+    }
+
+    [Fact]
+    public void Load_CatalogContainsOnlyUnitsWithSpriteAssets()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "content", "units", "units.json");
+        var result = UnitCatalog.Load(path);
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)));
+        var units = Assert.IsType<UnitCatalog>(result.Catalog).Units;
+        Assert.Equal(15, units.Count);
+        Assert.All(units, unit => Assert.True(
+            File.Exists(Path.Combine(AppContext.BaseDirectory, "content", "art", unit.ArtKey + ".png")),
+            $"Unit '{unit.Id}' has no sprite at '{unit.ArtKey}.png'."));
     }
 
     [Fact]

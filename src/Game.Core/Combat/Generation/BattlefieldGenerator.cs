@@ -57,7 +57,8 @@ public sealed class BattlefieldGenerator
 
         var rocks = props.Where(p => p.Kind == BattlefieldPropKind.Rock).Select(p => p.Coordinate).ToHashSet();
         var map = new BattleMap(coordinates.Select(c => new BattleTile(c, heights[c],
-            isPassable: !blocked.Contains(c), blocksLineOfSight: rocks.Contains(c))));
+            isPassable: !blocked.Contains(c), blocksLineOfSight: rocks.Contains(c),
+            hasCover: props.Any(prop => prop.Coordinate == c && prop.Kind == BattlefieldPropKind.Shrub))));
         return new GeneratedBattlefield(seed, map, props, Offset(2, 5), Offset(9, 5));
     }
 

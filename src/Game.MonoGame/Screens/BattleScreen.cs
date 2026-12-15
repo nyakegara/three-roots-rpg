@@ -79,13 +79,13 @@ internal sealed class BattleScreen : IGameScreen
             var caster = Battle.Units.First(unit => unit.UnitTypeId == "human.inquisitor");
             for (var step = 0; step < Battle.Units.Count && Battle.ActiveUnit != caster; step++)
                 Battle.EndActivation();
-            Battle.TrySetAttackMode(caster.Id, AttackMode.HolyFire);
             RefreshReachable();
-            var target = Battle.Units.First(unit => unit.Side != caster.Side);
+            var target = Battle.Units.First(unit => unit.Side != caster.Side &&
+                caster.Position.DistanceTo(unit.Position) > 1);
             BeginAttackAnimation(caster, target);
             for (var frame = 0; frame < 4; frame++) _attackEffect!.Advance(0.08f);
             _actionSeconds = 0.48f;
-            _message = "ПРЕДПРОСМОТР: СВЯЩЕННЫЙ ОГОНЬ ИНКВИЗИТОРА.";
+            _message = "ПРЕДПРОСМОТР: АВТОМАТИЧЕСКАЯ АТАКА ИНКВИЗИТОРА.";
             return;
         }
         if (capture == BattleCaptureStage.Initiative)
@@ -212,6 +212,8 @@ internal sealed class BattleScreen : IGameScreen
         Func<EncounterResolution> returnToMap, Action exit, MouseState initialMouse, KeyboardState initialKeyboard)
         : this(canvas, assets, catalog, exit, session.IsNight)
     {
+        _hud.HeroId = session.HeroId;
+        _hud.HeroFactionId = session.PlayerFactionId;
         _seed = session.Encounter.Seed;
         _campaignBattle = session;
         _returnToMap = returnToMap;
@@ -256,7 +258,17 @@ internal sealed class BattleScreen : IGameScreen
     {
         _nightBlend = BattleLighting.AdvanceFade(_nightBlend, _nightTarget, elapsedSeconds);
         _currentMouse = mouse;
-        _hover = mouse.Y < 600 && mouse.Y >= 0 ? HitTestBattle(mouse.Position) : null;
+        if (mouse.Y < 610 && mouse.Y >= 0)
+        {
+            var spriteHit = HitTestBattle(mouse.Position);
+            _hover = _healMode
+                ? spriteHit
+                : ResolveGroundPriority(spriteHit, _field.HitTest(mouse.Position));
+        }
+        else
+        {
+            _hover = null;
+        }
         var clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
         if (Pressed(Keys.G) || clicked && BattleHud.GridButton.Contains(mouse.Position)) _showGrid = !_showGrid;
         if (Pressed(Keys.N)) _nightTarget = 1f - _nightTarget;
@@ -294,23 +306,20 @@ internal sealed class BattleScreen : IGameScreen
                 _message = "ХОД ПЕРЕДАН СЛЕДУЮЩЕМУ ОТРЯДУ.";
                 RefreshReachable();
             }
+            else if (Pressed(Keys.A) && Battle.ActiveUnit is { Ability: UnitAbility.SacrificePulse } pulse)
+            {
+                if (_interaction.TryAttackArea())
+                {
+                    BeginAreaAttackAnimation(pulse);
+                    _message = "НАХЦЕРЕР: УДАРНАЯ ВОЛНА ПО ВСЕМ ВРАГАМ В РАДИУСЕ 4.";
+                }
+                else _message = "В РАДИУСЕ УДАРНОЙ ВОЛНЫ НЕТ ВРАГОВ ИЛИ АТАКА УЖЕ ИСПОЛЬЗОВАНА.";
+                RefreshReachable();
+            }
             else if (Pressed(Keys.H) && Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } ||
-                     Pressed(Keys.M) && Battle.ActiveUnit is { Ability: UnitAbility.RadiantModes } ||
                      clicked && BattleHud.HealButton.Contains(mouse.Position))
             {
-                if (Battle.ActiveUnit is { Ability: UnitAbility.RadiantModes } inquisitor &&
-                    !Battle.HasAttacked(inquisitor.Id))
-                {
-                    var nextMode = inquisitor.AttackMode == AttackMode.Hammer ? AttackMode.HolyFire : AttackMode.Hammer;
-                    if (_interaction.TrySetAttackMode(nextMode))
-                    {
-                        _message = nextMode == AttackMode.HolyFire
-                            ? $"ИНКВИЗИТОР: СВЯЩЕННЫЙ ОГОНЬ, ДАЛЬНОСТЬ {BattleRules.HolyFireRange}."
-                            : "ИНКВИЗИТОР: МОЛОТ, УДАР ПО СОСЕДНЕЙ КЛЕТКЕ.";
-                        RefreshReachable();
-                    }
-                }
-                else if (Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } active && !Battle.HasAttacked(active.Id))
+                if (Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } active && !Battle.HasAttacked(active.Id))
                 {
                     _healMode = !_healMode;
                     _message = _healMode ? "ЛЕЧЕНИЕ: ЛКМ ПО РАНЕНОМУ СОЮЗНИКУ. +10 ОЗ ДО НАЧАЛЬНОГО МАКСИМУМА."
@@ -329,17 +338,20 @@ internal sealed class BattleScreen : IGameScreen
                 var action = _interaction.StepOpponent();
                 _opponentDelay = 0.7f;
                 if (actor is not null && action?.Type == BattleActionType.Attack && Find(action.TargetId) is { } enemyTarget)
-                    BeginAttackAnimation(actor, enemyTarget, conversion: enemyTarget.Side == actor.Side);
+                {
+                    if (actor.Ability == UnitAbility.SacrificePulse) BeginAreaAttackAnimation(actor);
+                    else BeginAttackAnimation(actor, enemyTarget, conversion: enemyTarget.Side == actor.Side);
+                }
                 if (actor is not null && action?.Type == BattleActionType.Heal && Find(action.TargetId) is { } healed)
                     BeginAttackAnimation(actor, healed, healing: true);
                 if (actor is not null && action is not null)
                     _message = action.Type switch
                     {
-                        BattleActionType.Attack => Name(actor) + ": АТАКА ПО " + Name(Find(action.TargetId)!),
+                        BattleActionType.Attack => actor.Ability == UnitAbility.SacrificePulse
+                            ? Name(actor) + ": УДАРНАЯ ВОЛНА ПО ПЛОЩАДИ."
+                            : Name(actor) + ": АТАКА ПО " + Name(Find(action.TargetId)!),
                         BattleActionType.Heal => Name(actor) + ": ЛЕЧЕНИЕ " + Name(Find(action.TargetId)!),
                         BattleActionType.Move => Name(actor) + ": ПЕРЕМЕЩЕНИЕ.",
-                        BattleActionType.SetAttackMode => Name(actor) + (action.Mode == AttackMode.HolyFire
-                            ? ": СВЯЩЕННЫЙ ОГОНЬ." : ": МОЛОТ."),
                         _ => Name(actor) + ": ХОД ЗАВЕРШЁН."
                     };
                 RefreshReachable();
@@ -369,6 +381,11 @@ internal sealed class BattleScreen : IGameScreen
         }
         else if (target is not null && target.Side != active.Side)
         {
+            if (active.Ability == UnitAbility.SacrificePulse)
+            {
+                _message = "НАХЦЕРЕР БЬЁТ ПО ПЛОЩАДИ. НАЖМИТЕ A: УДАРНАЯ ВОЛНА БЕЗ ВЫБОРА ЦЕЛИ.";
+                return;
+            }
             var before = target.RemainingHitPoints;
             if (_interaction.TryAttack(target.Id))
             {
@@ -413,11 +430,21 @@ internal sealed class BattleScreen : IGameScreen
     {
         _actionUnitId = actor.Id;
         _actionTargetId = target.Id;
-        _actionSecondary = BattleAnimationSelector.UsesSecondaryClip(actor, healing, conversion);
+        _actionSecondary = BattleAnimationSelector.UsesSecondaryClip(actor, target, healing, conversion);
         _actionSeconds = AttackAnimationTiming.Duration;
-        _attackEffect = new BattleAttackEffect(actor,
+        _attackEffect = new BattleAttackEffect(actor, target,
             _field.Layout.Center(Battle.Map.GetTile(actor.Position)!),
             _field.Layout.Center(Battle.Map.GetTile(target.Position)!), healing);
+    }
+
+    private void BeginAreaAttackAnimation(BattleUnit actor)
+    {
+        _actionUnitId = actor.Id;
+        _actionTargetId = null;
+        _actionSecondary = false;
+        _actionSeconds = AttackAnimationTiming.Duration;
+        _attackEffect = new BattleAttackEffect(actor,
+            _field.Layout.Center(Battle.Map.GetTile(actor.Position)!));
     }
 
     public void Draw()
@@ -467,9 +494,17 @@ internal sealed class BattleScreen : IGameScreen
                         _canvas.Line(center + new Vector2(7, -6), center + new Vector2(-7, 6), muted, 2);
                         continue;
                     }
-                    _canvas.Polygon(corners, new Color(218, 150, 45) * 0.23f);
-                    _canvas.Outline(corners, new Color(34, 27, 20) * 0.82f, 3);
-                    _canvas.Outline(corners, new Color(255, 226, 142) * 0.96f, 1);
+                    if (active.Ability == UnitAbility.SacrificePulse)
+                    {
+                        _canvas.Polygon(corners, new Color(116, 61, 142) * 0.2f);
+                        _canvas.Outline(corners, new Color(177, 115, 195) * 0.95f, 2);
+                    }
+                    else
+                    {
+                        _canvas.Polygon(corners, new Color(218, 150, 45) * 0.23f);
+                        _canvas.Outline(corners, new Color(34, 27, 20) * 0.82f, 3);
+                        _canvas.Outline(corners, new Color(255, 226, 142) * 0.96f, 1);
+                    }
                 }
             }
         }
@@ -484,7 +519,8 @@ internal sealed class BattleScreen : IGameScreen
         if (Battle.ActiveUnit is { } actor)
         {
             _canvas.Outline(_field.Layout.Corners(Battle.Map.GetTile(actor.Position)!, 6), Gold, 2);
-            if (CanIssueCommands && !Battle.HasAttacked(actor.Id))
+            if (CanIssueCommands && !Battle.HasAttacked(actor.Id) &&
+                actor.Ability != UnitAbility.SacrificePulse)
             foreach (var unit in Battle.Units.Where(unit => unit.IsAlive && unit.Id != actor.Id))
             {
                 var healable = _healMode && unit.Side == actor.Side && unit.RemainingHitPoints < unit.MaximumHitPointsAtBattleStart;
@@ -618,6 +654,11 @@ internal sealed class BattleScreen : IGameScreen
     private HexCoord? HitTestBattle(Point pointer)
     {
         // Commands are locked during action poses. Resting sprites are the selectable shapes.
+        // The occupied ground cell wins over a neighboring oversized sprite, so the
+        // Asura and Nachzehrer art cannot steal clicks from a nearby stack.
+        var groundCell = _field.HitTest(pointer);
+        if (groundCell is { } ground && Battle.Units.Any(unit => unit.IsAlive && unit.Position == ground))
+            return ground;
         if (_actionSeconds <= 0)
         foreach (var unit in Battle.Units.Where(unit => unit.IsAlive)
                      .OrderByDescending(unit => unit.Position.R).ThenByDescending(unit => unit.Position.Q))
@@ -631,7 +672,14 @@ internal sealed class BattleScreen : IGameScreen
             if (_assets.IsCroppedPixelHit(key, bounds, pointer, unit.Side == BattleSide.Enemy))
                 return unit.Position;
         }
-        return _field.HitTest(pointer);
+        return groundCell;
+    }
+
+    private HexCoord? ResolveGroundPriority(HexCoord? spriteHit, HexCoord? groundHit)
+    {
+        var groundOccupied = groundHit is { } ground &&
+            Battle.Units.Any(unit => unit.IsAlive && unit.Position == ground);
+        return BattleCellClickResolution.Resolve(spriteHit, groundHit, _reachable, groundOccupied);
     }
 
     private void CaptureSpriteTarget()
@@ -673,12 +721,16 @@ internal sealed class BattleScreen : IGameScreen
         {
             if (unit.Side != active.Side)
             {
+                if (active.Ability == UnitAbility.SacrificePulse)
+                    return Battle.HasAttacked(active.Id) ? "ДЕЙСТВИЕ УЖЕ ИСПОЛЬЗОВАНО."
+                        : active.Position.DistanceTo(unit.Position) <= 4
+                        ? "В РАДИУСЕ: НАЖМИТЕ A ДЛЯ УДАРНОЙ ВОЛНЫ ПО ПЛОЩАДИ."
+                        : "ВРАГ ВНЕ РАДИУСА УДАРНОЙ ВОЛНЫ (4 КЛЕТКИ).";
                 if (Battle.HasAttacked(active.Id)) return "ДЕЙСТВИЕ УЖЕ ИСПОЛЬЗОВАНО.";
                 var reason = BattleRules.GetAttackFailureReason(active, unit, Battle.Map);
                 if (reason == AttackFailureReason.None)
                 {
-                    var ranged = active.IsRanged || active.Ability == UnitAbility.RadiantModes &&
-                        active.AttackMode == AttackMode.HolyFire;
+                    var ranged = BattleRules.IsRangedAttack(active, unit.Position);
                     return (ranged ? "ЛКМ: ВЫСТРЕЛИТЬ. " : "ЛКМ: АТАКОВАТЬ. ") +
                            "УРОН " + BattleRules.GetAttackDamage(active, unit);
                 }
@@ -687,6 +739,7 @@ internal sealed class BattleScreen : IGameScreen
                 {
                     AttackFailureReason.OutOfRange => $"ВНЕ ДАЛЬНОСТИ: {active.Position.DistanceTo(unit.Position)} КЛЕТОК. " +
                         $"РАДИУС {BattleRules.GetEffectiveRange(active, Battle.Map.GetTile(unit.Position)!)}.",
+                    AttackFailureReason.InCover => "ЦЕЛЬ В КУСТАХ. ПОДОЙДИТЕ ВПЛОТНУЮ.",
                     AttackFailureReason.BlockedLineOfSight => "ВЫСТРЕЛ ПЕРЕКРЫТ: МЕЖДУ ОТРЯДАМИ ПРЕПЯТСТВИЕ ИЛИ ВЫСОТА.",
                     AttackFailureReason.FriendlyTarget => "НЕЛЬЗЯ АТАКОВАТЬ СОЮЗНИКА.",
                     _ => "ЦЕЛЬ НЕ МОЖЕТ БЫТЬ АТАКОВАНА."
@@ -696,7 +749,7 @@ internal sealed class BattleScreen : IGameScreen
         if (_hover is { } coordinate && Battle.ActiveUnit is { } actor)
         {
             var tile = Battle.Map.GetTile(coordinate)!;
-            var ranged = actor.IsRanged || actor.Ability == UnitAbility.RadiantModes && actor.AttackMode == AttackMode.HolyFire;
+            var ranged = BattleRules.IsRangedAttack(actor, coordinate);
             if (ranged && !Battle.HasAttacked(actor.Id) &&
                 BattleRules.IsRangedShotBlocked(actor, tile, Battle.Map))
                 return "ДАЛЬНОСТЬ ДОСТАТОЧНА, НО ЛИНИЯ ВЫСТРЕЛА ПЕРЕКРЫТА.";

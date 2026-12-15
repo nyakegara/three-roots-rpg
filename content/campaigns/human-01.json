@@ -1,30 +1,712 @@
 {
   "id": "human-01",
+  "contentVersion": 5,
   "name": "Граница рассвета",
-  "description": "Капитан Эдрик ведёт людей через затопленную границу, где чужие голоса зовут живых по именам.",
+  "description": "Капитан Эдрик ведёт отряд через затопленную долину. Переправы заняты мёртвыми, а в списке эвакуации не хватает целых посёлков. Эдрик хочет понять, кто закрыл затвор, и успеть помочь тем, кого ещё можно спасти.",
   "playerFactionId": "human",
   "enemyFactionId": "undead",
   "mapFile": "../maps/human-01.json",
-  "hero": { "id": "edric", "name": "Эдрик", "startingGold": 280 },
-  "recruitment": [
-    { "unitId": "human.militia", "startingStock": 20 },
-    { "unitId": "human.spearman", "startingStock": 12 },
-    { "unitId": "human.longbow", "startingStock": 9 },
-    { "unitId": "human.field-medic", "startingStock": 5 },
-    { "unitId": "human.banner-knight", "startingStock": 3 }
+  "hero": { "id": "edric", "name": "Эдрик", "startingGold": 220 },
+  "startingArmy": [
+    { "unitId": "human.militia", "count": 16 },
+    { "unitId": "human.longbow", "count": 7 },
+    { "unitId": "human.banner-knight", "count": 2 }
+  ],
+  "recruitmentSites": [
+    {
+      "id": "citadel-recruitment",
+      "pointOfInterestId": "citadel-recruitment",
+      "factionId": "human",
+      "offers": [
+        { "unitId": "human.militia", "startingStock": 10 },
+        { "unitId": "human.longbow", "startingStock": 7 }
+      ]
+    },
+    {
+      "id": "human-order-recruitment",
+      "pointOfInterestId": "human-order-recruitment",
+      "factionId": "human",
+      "introducedInContentVersion": 2,
+      "offers": [
+        { "unitId": "human.banner-knight", "startingStock": 3, "unitCost": 62 },
+        { "unitId": "human.order-hunter", "startingStock": 3, "unitCost": 49 }
+      ]
+    },
+    {
+      "id": "west-bank-recruitment",
+      "pointOfInterestId": "west-bank-recruitment",
+      "factionId": "undead",
+      "offers": [
+        { "unitId": "undead.utburd", "startingStock": 8 },
+        { "unitId": "undead.silat", "startingStock": 5 }
+      ]
+    },
+    {
+      "id": "dam-recruitment",
+      "pointOfInterestId": "dam-recruitment",
+      "factionId": "undead",
+      "offers": [
+        { "unitId": "undead.utburd", "startingStock": 6 },
+        { "unitId": "undead.silat", "startingStock": 5 }
+      ]
+    },
+    {
+      "id": "undead-nachzehrer-recruitment",
+      "pointOfInterestId": "undead-nachzehrer-recruitment",
+      "factionId": "undead",
+      "introducedInContentVersion": 2,
+      "offers": [
+        { "unitId": "undead.nachzehrer", "startingStock": 2, "unitCost": 64 },
+        { "unitId": "undead.vetala", "startingStock": 3, "unitCost": 53 }
+      ]
+    },
+    {
+      "id": "dam-asura-recruitment",
+      "pointOfInterestId": "dam-asura-recruitment",
+      "factionId": "undead",
+      "introducedInContentVersion": 1,
+      "offers": [
+        { "unitId": "undead.asura-preta", "startingStock": 4 }
+      ]
+    },
+    {
+      "id": "western-inquisitor-recruitment",
+      "pointOfInterestId": "western-inquisitor-recruitment",
+      "factionId": "human",
+      "introducedInContentVersion": 1,
+      "offers": [
+        { "unitId": "human.inquisitor", "startingStock": 4 }
+      ]
+    }
   ],
   "quests": [
-    { "id": "silent-ford", "title": "Безмолвный брод", "pointOfInterestId": "silent-ford", "choices": [
-      { "id": "evacuate", "description": "Вывести семьи к холмам: -20 золота, +2 репутация.", "goldChange": -20, "reputationChange": 2 },
-      { "id": "hold", "description": "Удерживать переправу: +40 золота, -1 репутация.", "goldChange": 40, "reputationChange": -1 }
-    ] },
-    { "id": "bell-house", "title": "Дом без колокола", "pointOfInterestId": "bell-house", "choices": [
-      { "id": "melt", "description": "Переплавить металл: +55 золота.", "goldChange": 55, "reputationChange": 0 },
-      { "id": "bury", "description": "Похоронить обломки: +10 золота, +1 репутация.", "goldChange": 10, "reputationChange": 1 }
-    ] },
-    { "id": "last-watch", "title": "Последняя стража", "pointOfInterestId": "last-watch", "choices": [
-      { "id": "march", "description": "Отправить отряд в поход: +30 золота, +1 репутация.", "goldChange": 30, "reputationChange": 1 },
-      { "id": "fortify", "description": "Остаться за стенами: +65 золота, -1 репутация.", "goldChange": 65, "reputationChange": -1 }
-    ] }
-  ]
+    {
+      "id": "citadel-briefing",
+      "title": "Дозор у цитадели",
+      "pointOfInterestId": "citadel-briefing",
+      "narrative": "Мёртвые держат северную переправу. Семьям из низины приготовили лодки, но верхних дворов нет в списке. Копия приказа пришла уже после закрытия затвора. Оригинал и список эвакуации лежат в старой таможне. Сначала Эдрику нужно расчистить переправу и вывести людей.",
+      "dialogue": {
+        "backgroundKey": "scene.human.citadel",
+        "stageBackgroundKey": "vn.scene.human.citadel",
+        "participants": [
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "commander", "name": "Комендант", "portraitKey": "portrait.human.commander", "actorSpriteKey": "vn.actor.commander", "avatarKey": "vn.avatar.commander" }
+        ],
+        "lines": [
+          { "speakerId": "commander", "text": "С севера опять подали знак. Брод заняли мёртвые, к переправе не подступиться." },
+          { "speakerId": "edric", "text": "Людей успели вывести?" },
+          { "speakerId": "commander", "text": "Из низины — да. Им приготовили лодки и места на сухом берегу." },
+          { "speakerId": "edric", "text": "А верхние дворы?" },
+          { "speakerId": "commander", "text": "Их в списке нет. Ни одного имени." },
+          { "speakerId": "edric", "text": "Значит, список неполный." },
+          { "speakerId": "commander", "text": "Похоже. Копия приказа пришла уже после смены. Затвор к тому времени закрыли." },
+          { "speakerId": "edric", "text": "Кто её привёз?" },
+          { "speakerId": "commander", "text": "Посыльный из цитадели. Сам приказ и список вывоза отправили в старую таможню." },
+          { "speakerId": "edric", "text": "Сначала расчистим переправу. Потом я выясню, кого успели записать, а кого нет." }
+        ]
+      },
+      "choices": [
+        {
+          "id": "begin",
+          "description": "Принять приказ и расчистить путь к северной переправе."
+        }
+      ]
+    },
+    {
+      "id": "bell-house",
+      "title": "Дом колокола",
+      "pointOfInterestId": "bell-house",
+      "narrative": "В Доме колокола укрылись семьи из верхних дворов. Смотрительница помнит, как вода добралась до порога. Звонарь ушёл за лодкой и не вернулся, а мёртвые увели кормчего. В старой таможне лежит список семей на вывоз. Копия списка пассажиров осталась в судовом журнале у разбитой лодки на нижней косе. Сначала Эдрику нужно пройти затопленный тракт, потом лодочный спуск.",
+      "dialogue": {
+        "backgroundKey": "scene.human.bell-house",
+        "stageBackgroundKey": "vn.scene.human.bell-house",
+        "participants": [
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "caretaker", "name": "Смотрительница", "portraitKey": "portrait.human.caretaker", "actorSpriteKey": "vn.actor.caretaker", "avatarKey": "vn.avatar.caretaker" }
+        ],
+        "lines": [
+          { "speakerId": "caretaker", "text": "Детей я увела на чердак. Остальные держатся здесь — уходить им некуда." },
+          { "speakerId": "edric", "text": "А вы сами?" },
+          { "speakerId": "caretaker", "text": "Кто-то должен открыть дверь тем, кто доберётся следом. Я осталась считать людей, но каждую ночь выходило по-разному." },
+          { "speakerId": "edric", "text": "Вода поднялась быстро?" },
+          { "speakerId": "caretaker", "text": "После закрытия затвора. Сначала залила нижние ступени, а к рассвету уже стояла у порога." },
+          { "speakerId": "edric", "text": "Колокол никто не услышал?" },
+          { "speakerId": "caretaker", "text": "Улицы отрезало раньше, чем мы добрались до башни." },
+          { "speakerId": "caretaker", "text": "Звонарь всё-таки ушёл к переправе — хотел привести лодку. С тех пор его никто не видел." },
+          { "speakerId": "edric", "text": "Лодка вернулась?" },
+          { "speakerId": "caretaker", "text": "Нет. Ночью мёртвые напали на судно и увели кормчего. Лодку потом нашли разбитой." },
+          { "speakerId": "edric", "text": "Вы знали, кто был на борту?" },
+          { "speakerId": "caretaker", "text": "Нет. Я считала тех, кто пришёл в этот дом. А пассажиров лоцман записывал отдельно." },
+          { "speakerId": "edric", "text": "Где искать его записи?" },
+          { "speakerId": "caretaker", "text": "В судовом журнале у разбитой лодки, на нижней косе. В таможне лежит другой список — кого собирались вывезти. Верхних дворов в нём нет." },
+          { "speakerId": "edric", "text": "Один список — кого хотели вывезти, другой — кого записали на лодку. Ни один не скажет, кто спасся." },
+          { "speakerId": "caretaker", "text": "Если в судовом списке найдутся имена наших, родные будут знать, кого ещё ждать." },
+          { "speakerId": "edric", "text": "Сначала пройдём затопленный тракт, потом лодочный спуск. Оба заняты мёртвыми." },
+          { "speakerId": "caretaker", "text": "Тогда другого пути у вас нет." }
+        ]
+      },
+      "choices": [
+        {
+          "id": "take-testimony",
+          "description": "Пройти затопленный тракт, затем лодочный спуск и проверить список семей в таможне. +1 репутация.",
+          "reputationChange": 1
+        }
+      ]
+    },
+    {
+      "id": "old-customs",
+      "title": "Приказ о затворе",
+      "pointOfInterestId": "old-customs",
+      "narrative": "В старой таможне Эдрик находит приказ и список эвакуации. В приказе сказано закрыть затвор ради низины, но список не объясняет, почему из него выпали верхние дворы. Перед уходом ему придётся решить, куда вести отряд дальше и кто защитит беженцев.",
+      "dialogue": {
+        "backgroundKey": "scene.human.old-customs",
+        "stageBackgroundKey": "vn.scene.human.old-customs",
+        "participants": [
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "caretaker", "name": "Смотрительница", "portraitKey": "portrait.human.caretaker", "actorSpriteKey": "vn.actor.caretaker", "avatarKey": "vn.avatar.caretaker" },
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen", "visibleFromLine": 3 }
+        ],
+        "lines": [
+          { "speakerId": "caretaker", "text": "Нижним дворам отвели лодки. А нас в списке будто и не было." },
+          { "speakerId": "edric", "text": "Я нашёл приказ. Затвор велели закрыть, чтобы спасти низину. Верхние дома остались под водой." },
+          { "speakerId": "caretaker", "text": "Хочу знать, кто решил, что нас можно вычеркнуть." },
+          { "speakerId": "morwen", "text": "Меня зовут Морвен. Я слышала вас из коридора." },
+          { "speakerId": "edric", "text": "Тогда заходи. Чего ты ищешь?" },
+          { "speakerId": "morwen", "text": "В цитадели есть список стражей, погибших у затвора. Хочу вернуть их имена родным." },
+          { "speakerId": "caretaker", "text": "А живые тебя не заботят? Здесь люди до сих пор ждут лодку." },
+          { "speakerId": "edric", "text": "И мёртвые нападали на лодки. Кормчего увели." },
+          { "speakerId": "morwen", "text": "Я знаю. Не прошу их оправдать. Нападение остаётся нападением." },
+          { "speakerId": "edric", "text": "А кто закрыл затвор, в этом списке есть?" },
+          { "speakerId": "morwen", "text": "Нет. Там только имена погибших стражей. Ни причины, ни подписи под приказом." },
+          { "speakerId": "caretaker", "text": "Значит, про верхние дворы он ничего не скажет." },
+          { "speakerId": "morwen", "text": "Не скажет. Но погибших хотя бы перестанут считать пропавшими." },
+          { "speakerId": "edric", "text": "Как ты собираешься попасть в архив?" },
+          { "speakerId": "morwen", "text": "Подниму павших стражей. Они знают дорогу. Прежнюю жизнь им это не вернёт." },
+          { "speakerId": "edric", "text": "А мои люди?" },
+          { "speakerId": "morwen", "text": "Уведут беженцев на восток. С тобой пойдёт гвардия павших." },
+          { "speakerId": "edric", "text": "Северные мосты останутся открыты?" },
+          { "speakerId": "morwen", "text": "Нет. Гарнизон их закроет. Вернуться севером уже не получится." },
+          { "speakerId": "edric", "text": "А до архива как добраться?" },
+          { "speakerId": "morwen", "text": "Через плотину: сперва стража у пролома, потом восточный дозор. Дальше — южная дорога к цитадели." },
+          { "speakerId": "edric", "text": "Если останусь с людьми, что успеем сделать?" },
+          { "speakerId": "caretaker", "text": "Остановить налёты и вывести тех, кто ещё здесь. Нам нужны живые защитники." },
+          { "speakerId": "morwen", "text": "А записи могут пропасть. Без них в цитадели нам не поверят." },
+          { "speakerId": "edric", "text": "Я понял. Выбор мой — и отвечать за него мне." }
+        ]
+      },
+      "choices": [
+        {
+          "id": "stand-with-living",
+          "description": "Остаться с людьми. Идти к западному некрополю, остановить налёты и вывести жителей. +1 репутация.",
+          "reputationChange": 1
+        },
+        {
+          "id": "raise-watch",
+          "description": "Идти с Морвен через плотину за списком погибших. Живые воины уведут беженцев, северные мосты закроют. Вместо отряда получишь 8 утбурдов, 7 силатов и 4 веталы. Откроется наём нежити. −2 репутации. После сохранения выбор не отменить.",
+          "reputationChange": -2,
+          "factionId": "undead",
+          "replacementArmy": [
+            { "unitId": "undead.utburd", "count": 8 },
+            { "unitId": "undead.silat", "count": 7 },
+            { "unitId": "undead.vetala", "count": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dam-approach",
+      "title": "Дорога к затвору",
+      "pointOfInterestId": "dam-approach",
+      "narrative": "К архиву ведёт дорога через плотину. Сначала придётся пройти стражу у пролома, потом — восточный дозор. Нижняя тропа приводит к дозору, но обойти его не выйдет. У затвора ещё видны отметки уровня воды. Их можно сравнить с записью смотрителя.",
+      "dialogue": {
+        "backgroundKey": "scene.human.dam-approach",
+        "stageBackgroundKey": "vn.scene.human.dam-approach",
+        "participants": [
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" }
+        ],
+        "lines": [
+          { "speakerId": "morwen", "text": "У пролома стоит стража плотины. Пока она держит проход, дальше не пройти." },
+          { "speakerId": "edric", "text": "А за ней — восточный дозор?" },
+          { "speakerId": "morwen", "text": "Да. Он держит дорогу к архиву." },
+          { "speakerId": "edric", "text": "Нижней тропой можно его обойти?" },
+          { "speakerId": "morwen", "text": "Нет. Она только выводит к дозору. Придётся оттеснить стражу." },
+          { "speakerId": "edric", "text": "Тогда найдём сухую тропу и выйдем к дозору." },
+          { "speakerId": "morwen", "text": "Она выведет прямо к нему. По пути у затвора ещё видны отметки уровня воды." },
+          { "speakerId": "edric", "text": "Снимем копию. Смотритель поможет сверить время." },
+          { "speakerId": "morwen", "text": "Только не принимай их за доказательство. Час там уже не прочесть точно." }
+        ]
+      },
+      "choices": [
+        {
+          "id": "mark-crossing",
+          "description": "Отметить проход и идти к затвору.",
+          "reputationChange": -1
+        }
+      ]
+    },
+    {
+      "id": "refugee-roll",
+      "title": "Список эвакуации",
+      "pointOfInterestId": "refugee-roll",
+      "isOptional": true,
+      "narrative": "Писарь пытается понять, сколько семей ждут эвакуации. В одном доме могли жить две семьи, а одну и ту же семью могли записать по старому и новому адресу. Эдрик может оставить исправленный список людям или помочь писарю за плату.",
+      "dialogue": {
+        "backgroundKey": "scene.human.refugee-roll",
+        "stageBackgroundKey": "vn.scene.human.refugee-roll",
+        "participants": [
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "scribe", "name": "Писарь", "portraitKey": "portrait.human.scribe", "actorSpriteKey": "vn.actor.scribe", "avatarKey": "vn.avatar.scribe" }
+        ],
+        "lines": [
+          { "speakerId": "scribe", "text": "Я уже не понимаю, сколько здесь семей. В списке стоят адреса, а койки считают отдельно." },
+          { "speakerId": "edric", "text": "Кто-нибудь сверял списки с семьями?" },
+          { "speakerId": "scribe", "text": "Нет. И одного адреса мало: под одной крышей могли жить две семьи." },
+          { "speakerId": "edric", "text": "А если одну семью записали дважды?" },
+          { "speakerId": "scribe", "text": "После переезда её могли внести по новому адресу и забыть вычеркнуть старый. Имена те же, адреса разные." },
+          { "speakerId": "edric", "text": "Тогда надо спросить людей, а не просто считать двери." },
+          { "speakerId": "scribe", "text": "Оставьте копию здесь, пусть семьи найдут друг друга. Или помогите мне сверить имена. За работу заплачу." }
+        ]
+      },
+      "choices": [
+        {
+          "id": "leave-copy",
+          "description": "Оставить имена семьям. +1 репутация.",
+          "reputationChange": 1
+        },
+        {
+          "id": "take-list",
+          "description": "Сверить имена за плату писаря. +25 золота.",
+          "goldChange": 25
+        }
+      ]
+    },
+    {
+      "id": "boat-manifest",
+      "title": "Список пассажиров",
+      "pointOfInterestId": "boat-manifest",
+      "isOptional": true,
+      "narrative": "Перед отплытием лоцман переписал список пассажиров в судовой журнал. Оригинальный лист пропал, но копия уцелела. Она не говорит, кто действительно сел в лодку. После ночного нападения судно выбросило на нижнюю косу, кормчего не нашли. Скобы можно отдать на ремонт пристани или продать снабженцу.",
+      "dialogue": {
+        "backgroundKey": "scene.human.boat-manifest",
+        "stageBackgroundKey": "vn.scene.human.boat-manifest",
+        "participants": [
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "pilot", "name": "Лоцман", "portraitKey": "portrait.human.pilot", "actorSpriteKey": "vn.actor.pilot", "avatarKey": "vn.avatar.pilot" }
+        ],
+        "lines": [
+          { "speakerId": "pilot", "text": "Перед отплытием я переписал список в судовой журнал. Оригинал потом пропал." },
+          { "speakerId": "edric", "text": "Зачем делать копию заранее?" },
+          { "speakerId": "pilot", "text": "Бумага в сыром месте долго не живёт. Хотел, чтобы семьи могли проверить имена." },
+          { "speakerId": "edric", "text": "Журнал показывает, кто отплыл?" },
+          { "speakerId": "pilot", "text": "Нет. Только кого записали на лодку. Кто поднялся на борт, я не отмечал." },
+          { "speakerId": "edric", "text": "Что случилось с лодкой ночью?" },
+          { "speakerId": "pilot", "text": "Самого нападения я не видел. Утром на косе нашли разбитый корпус." },
+          { "speakerId": "edric", "text": "Кормчего нашли?" },
+          { "speakerId": "pilot", "text": "С берега сказали, что мёртвые увели его. Больше о нём я не слышал." },
+          { "speakerId": "edric", "text": "А скобы с корпуса?" },
+          { "speakerId": "pilot", "text": "Уцелевшие скобы снял с корпуса. Их можно отдать на ремонт пристани или продать снабженцу, а список оставить семьям." }
+        ]
+      },
+      "choices": [
+        {
+          "id": "leave-copy",
+          "description": "Оставить список пассажиров семьям. +1 репутация.",
+          "reputationChange": 1
+        },
+        {
+          "id": "sell-rivets",
+          "description": "Сдать уцелевшие скобы снабженцу. +20 золота.",
+          "goldChange": 20
+        }
+      ]
+    },
+    {
+      "id": "sluice-register",
+      "title": "Отметка уровня воды",
+      "pointOfInterestId": "sluice-register",
+      "isOptional": true,
+      "narrative": "На камне закреплена латунная планка для замера уровня воды. Отметка говорит, что вода поднялась примерно за час до записи о закрытии затвора. Трещина повредила метку времени, поэтому смотритель не уверен в точном часу. Эдрик может оставить копию свидетелям или сдать планку на металл.",
+      "dialogue": {
+        "backgroundKey": "scene.human.sluice-register",
+        "stageBackgroundKey": "vn.scene.human.sluice-register",
+        "participants": [
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "keeper", "name": "Смотритель", "portraitKey": "portrait.human.keeper", "actorSpriteKey": "vn.actor.keeper", "avatarKey": "vn.avatar.keeper" }
+        ],
+        "lines": [
+          { "speakerId": "keeper", "text": "Эта латунная планка отмечала уровень воды. По ней вода поднялась примерно за час до записи о закрытии затвора." },
+          { "speakerId": "edric", "text": "Тогда затвор закрыли позже?" },
+          { "speakerId": "keeper", "text": "Может быть. Трещина прошла по метке времени. За точный час я не поручусь." },
+          { "speakerId": "edric", "text": "Отметка уровня цела?" },
+          { "speakerId": "keeper", "text": "Да. Сам уровень виден, но точное время уже не восстановить." },
+          { "speakerId": "edric", "text": "А в книге время откуда?" },
+          { "speakerId": "keeper", "text": "Не знаю. Так записали, но по этой ли планке сверяли — мне не сказали." },
+          { "speakerId": "edric", "text": "Значит, записи расходятся, но приказа эта отметка не докажет." },
+          { "speakerId": "keeper", "text": "Верно. Оставьте копию свидетелям или сдайте планку на металл." }
+        ]
+      },
+      "choices": [
+        {
+          "id": "preserve-marks",
+          "description": "Оставить копию свидетелям. +1 репутация.",
+          "reputationChange": 1
+        },
+        {
+          "id": "salvage-brass",
+          "description": "Сдать латунную планку на металл. +15 золота.",
+          "goldChange": 15
+        }
+      ]
+    }
+  ],
+  "encounters": [
+    {
+      "id": "silent-ford",
+      "pointOfInterestId": "silent-ford",
+      "name": "Нежить у северной переправы",
+      "seed": 50311,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 6 },
+        { "unitId": "undead.utburd", "count": 6 },
+        { "unitId": "undead.utburd", "count": 6 },
+        { "unitId": "undead.silat", "count": 4 },
+        { "unitId": "undead.silat", "count": 4 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 20 },
+        { "unitId": "human.longbow", "count": 10 }
+      ],
+      "goldReward": 98,
+      "experienceReward": 85
+    },
+    {
+      "id": "flooded-road",
+      "pointOfInterestId": "flooded-road",
+      "name": "Засада на затопленном тракте",
+      "seed": 50316,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 9 },
+        { "unitId": "undead.silat", "count": 4 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.vetala", "count": 2 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 16 },
+        { "unitId": "human.longbow", "count": 8 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 1 }
+      ],
+      "goldReward": 53,
+      "experienceReward": 55
+    },
+    {
+      "id": "evacuation-road",
+      "pointOfInterestId": "evacuation-road",
+      "name": "Нежить у лодочного спуска",
+      "seed": 50317,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 8 },
+        { "unitId": "undead.silat", "count": 4 },
+        { "unitId": "undead.silat", "count": 2 },
+        { "unitId": "undead.vetala", "count": 3 },
+        { "unitId": "undead.nachzehrer", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 18 },
+        { "unitId": "human.longbow", "count": 9 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "goldReward": 60,
+      "experienceReward": 65
+    },
+    {
+      "id": "supply-cache",
+      "pointOfInterestId": "supply-cache",
+      "name": "Мародёры у склада",
+      "seed": 50312,
+      "enemyFactionId": "human",
+      "enemyArmy": [
+        { "unitId": "human.militia", "count": 7 },
+        { "unitId": "human.longbow", "count": 4 },
+        { "unitId": "human.banner-knight", "count": 1 }
+      ],
+      "goldReward": 135,
+      "experienceReward": 65
+    },
+    {
+      "id": "empty-hamlet",
+      "pointOfInterestId": "empty-hamlet",
+      "name": "Затопленный хутор",
+      "seed": 50318,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 7 },
+        { "unitId": "undead.silat", "count": 5 },
+        { "unitId": "undead.vetala", "count": 1 }
+      ],
+      "goldReward": 68,
+      "experienceReward": 55
+    },
+    {
+      "id": "western-raiders",
+      "pointOfInterestId": "western-raiders",
+      "name": "Налётчики на обозной дороге",
+      "seed": 50319,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 9 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.vetala", "count": 2 },
+        { "unitId": "undead.nachzehrer", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 18 },
+        { "unitId": "human.longbow", "count": 10 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "goldReward": 68,
+      "experienceReward": 70
+    },
+    {
+      "id": "necropolis-approach",
+      "pointOfInterestId": "necropolis-approach",
+      "name": "Дозор у ворот некрополя",
+      "seed": 50320,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 10 },
+        { "unitId": "undead.silat", "count": 4 },
+        { "unitId": "undead.silat", "count": 3 },
+        { "unitId": "undead.vetala", "count": 3 },
+        { "unitId": "undead.nachzehrer", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 20 },
+        { "unitId": "human.longbow", "count": 11 },
+        { "unitId": "human.banner-knight", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "goldReward": 75,
+      "experienceReward": 80
+    },
+    {
+      "id": "western-necropolis",
+      "pointOfInterestId": "western-necropolis",
+      "name": "Последний бой у западного некрополя",
+      "seed": 50313,
+      "enemyArmy": [
+        { "unitId": "undead.utburd", "count": 7 },
+        { "unitId": "undead.silat", "count": 7 },
+        { "unitId": "undead.vetala", "count": 5 },
+        { "unitId": "undead.nachzehrer", "count": 1 },
+        { "unitId": "undead.asura-preta", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "human.militia", "count": 20 },
+        { "unitId": "human.longbow", "count": 10 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "goldReward": 0,
+      "experienceReward": 200
+    },
+    {
+      "id": "dam-guard",
+      "pointOfInterestId": "dam-guard",
+      "name": "Стража южной плотины",
+      "seed": 50315,
+      "enemyFactionId": "human",
+      "enemyArmy": [
+        { "unitId": "human.militia", "count": 10 },
+        { "unitId": "human.longbow", "count": 5 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "undead.silat", "count": 5 },
+        { "unitId": "undead.nachzehrer", "count": 1 },
+        { "unitId": "undead.utburd", "count": 6 },
+        { "unitId": "undead.vetala", "count": 5 }
+      ],
+      "goldReward": 83,
+      "experienceReward": 95
+    },
+    {
+      "id": "eastern-watch",
+      "pointOfInterestId": "eastern-watch",
+      "name": "Восточный дозор Ордена",
+      "seed": 50321,
+      "enemyFactionId": "human",
+      "enemyArmy": [
+        { "unitId": "human.militia", "count": 11 },
+        { "unitId": "human.longbow", "count": 5 },
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.order-hunter", "count": 2 }
+      ],
+      "safetyArmy": [
+        { "unitId": "undead.utburd", "count": 8 },
+        { "unitId": "undead.silat", "count": 7 },
+        { "unitId": "undead.vetala", "count": 7 },
+        { "unitId": "undead.nachzehrer", "count": 2 }
+      ],
+      "goldReward": 75,
+      "experienceReward": 85
+    },
+    {
+      "id": "citadel-archive",
+      "pointOfInterestId": "citadel-archive",
+      "name": "Гарнизон у архива цитадели",
+      "seed": 50314,
+      "enemyFactionId": "human",
+      "enemyArmy": [
+        { "unitId": "human.militia", "count": 11 },
+        { "unitId": "human.longbow", "count": 7 },
+        { "unitId": "human.banner-knight", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 2 },
+        { "unitId": "human.inquisitor", "count": 1 }
+      ],
+      "safetyArmy": [
+        { "unitId": "undead.utburd", "count": 8 },
+        { "unitId": "undead.silat", "count": 6 },
+        { "unitId": "undead.vetala", "count": 8 },
+        { "unitId": "undead.asura-preta", "count": 2 },
+        { "unitId": "undead.nachzehrer", "count": 2 }
+      ],
+      "goldReward": 0,
+      "experienceReward": 200
+    }
+  ],
+  "progression": {
+    "encounters": {
+      "silent-ford": {
+        "questId": "citadel-briefing",
+        "choiceId": "begin"
+      },
+      "supply-cache": {
+        "questId": "citadel-briefing",
+        "choiceId": "begin",
+        "requiredEncounterIds": ["silent-ford"]
+      },
+      "flooded-road": {
+        "questId": "bell-house",
+        "choiceId": "take-testimony",
+        "requiredUnlockIds": ["northern-crossing"]
+      },
+      "evacuation-road": {
+        "requiredEncounterIds": ["flooded-road"],
+        "requiredUnlockIds": ["northern-crossing"]
+      },
+      "empty-hamlet": {
+        "requiredEncounterIds": ["flooded-road"],
+        "requiredUnlockIds": ["northern-crossing"]
+      },
+      "western-raiders": {
+        "questId": "old-customs",
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["evacuation-road"]
+      },
+      "necropolis-approach": {
+        "questId": "old-customs",
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["western-raiders"]
+      },
+      "western-necropolis": {
+        "questId": "old-customs",
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["necropolis-approach"]
+      },
+      "dam-guard": {
+        "questId": "dam-approach",
+        "choiceId": "mark-crossing",
+        "requiredUnlockIds": ["southern-dam"]
+      },
+      "eastern-watch": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch",
+        "requiredEncounterIds": ["dam-guard"],
+        "requiredUnlockIds": ["southern-dam"]
+      },
+      "citadel-archive": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch",
+        "requiredEncounterIds": ["eastern-watch"],
+        "requiredUnlockIds": ["southern-dam"]
+      }
+    },
+    "quests": {
+      "bell-house": {
+        "requiredEncounterIds": [
+          "silent-ford"
+        ]
+      },
+      "old-customs": {
+        "questId": "bell-house",
+        "choiceId": "take-testimony",
+        "requiredEncounterIds": ["evacuation-road"]
+      },
+      "dam-approach": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
+      },
+      "refugee-roll": {
+        "requiredEncounterIds": ["silent-ford"]
+      },
+      "boat-manifest": {
+        "questId": "bell-house",
+        "choiceId": "take-testimony"
+      },
+      "sluice-register": {
+        "questId": "bell-house",
+        "choiceId": "take-testimony"
+      }
+    },
+    "recruitmentSites": {
+      "human-order-recruitment": {
+        "requiredEncounterIds": ["silent-ford"]
+      },
+      "west-bank-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
+      },
+      "dam-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
+      },
+      "dam-asura-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch",
+        "requiredEncounterIds": ["eastern-watch"]
+      },
+      "undead-nachzehrer-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
+      },
+      "western-inquisitor-recruitment": {
+        "questId": "old-customs",
+        "choiceId": "stand-with-living",
+        "requiredEncounterIds": ["necropolis-approach"]
+      }
+    },
+    "unlockEncounterIds": {
+      "northern-crossing": "silent-ford"
+    },
+    "choiceUnlocks": {
+      "southern-dam": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
+      }
+    },
+    "unlockRevocations": {
+      "northern-crossing": {
+        "questId": "old-customs",
+        "choiceId": "raise-watch"
+      }
+    },
+    "victoryEncounterIds": [
+      "western-necropolis",
+      "citadel-archive"
+    ],
+    "defeatOnArmyWipe": true
+  }
 }

@@ -17,26 +17,35 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
     private static readonly Color Water = new(54, 91, 105);
     private static readonly Color Ink = new(39, 40, 23);
     private bool _compactMap;
+    private string _heroId = "flora";
     private IReadOnlySet<string>? _activeQuestPoints;
 
     internal static WorldVector2 IdleActorOffset(string pointId) =>
         pointId == "guide-dialogue" ? new WorldVector2(-56, 5) : WorldVector2.Zero;
 
-    internal static Rectangle IdleActorBounds(WorldVector2 ground, bool compact) => compact
+    internal static Rectangle IdleActorBounds(WorldVector2 ground, bool compact, string? key = null) => !compact && key is "unit.undead.nachzehrer.idle" or "unit.human.inquisitor.idle"
+        ? new Rectangle((int)ground.X - 36, (int)ground.Y - 80, 72, 88)
+        : compact || key != null
         ? new Rectangle((int)ground.X - 32, (int)ground.Y - 72, 64, 80)
         : new Rectangle((int)ground.X - 40, (int)ground.Y - 82, 80, 100);
 
-    internal static bool IsIdleActorHit(WorldVector2 pointer, WorldVector2 ground, bool compact, bool questMarker)
+    internal static bool IsIdleActorHit(WorldVector2 pointer, WorldVector2 ground, bool compact, bool questMarker, string? key = null)
     {
-        var bounds = IdleActorBounds(ground, compact);
+        var bounds = IdleActorBounds(ground, compact, key);
         if (questMarker) bounds = new(bounds.X, bounds.Y - 22, bounds.Width, bounds.Height + 22);
         return bounds.Contains((int)pointer.X, (int)pointer.Y);
     }
 
     internal static bool IsPointVisible(WorldPointOfInterest point, bool compactMap,
-        IReadOnlyDictionary<string, string> idleActors, IReadOnlySet<string>? activeQuestPoints)
+        IReadOnlyDictionary<string, string> idleActors, IReadOnlySet<string>? activeQuestPoints,
+        IReadOnlySet<string>? activeEncounterPoints = null,
+        IReadOnlySet<string>? activeRecruitmentPoints = null)
     {
         if (point.Type.Equals("gate", StringComparison.OrdinalIgnoreCase)) return false;
+        if (point.Type.Equals("encounter", StringComparison.OrdinalIgnoreCase) &&
+            activeEncounterPoints is not null && !activeEncounterPoints.Contains(point.Id)) return false;
+        if (point.Type.Equals("recruitment", StringComparison.OrdinalIgnoreCase) &&
+            activeRecruitmentPoints is not null && !activeRecruitmentPoints.Contains(point.Id)) return false;
         if (compactMap && point.Type.Equals("encounter", StringComparison.OrdinalIgnoreCase))
             return idleActors.ContainsKey(point.Id);
         if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase) && activeQuestPoints is not null)
@@ -48,17 +57,21 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         HexCoord heroPosition, IReadOnlyList<HexCoord> route, HexCoord? hoveredTile,
         IReadOnlyDictionary<string, string> idleActors, float idleSeconds, bool drawHero = true,
         AdventureTravel? travel = null, MapPosition? hoverPosition = null, bool showNavigation = false,
-        IReadOnlySet<string>? activeQuestPoints = null)
+        IReadOnlySet<string>? activeQuestPoints = null,
+        IReadOnlySet<string>? activeEncounterPoints = null,
+        IReadOnlySet<string>? activeRecruitmentPoints = null)
     {
         _compactMap = map.Id == "flora-01";
+        _heroId = map.Id switch { "human-01" => "edric", "undead-01" => "morven", _ => "flora" };
         _activeQuestPoints = activeQuestPoints;
         var viewport = new Rectangle(0, 0, 1280, 600);
         using var clip = canvas.PushClip(viewport);
         var hasScenicGround = DrawGround(map, projection, camera);
         if (!hasScenicGround) DrawWater(map, projection, camera);
-        // Flora's authored landscape already contains its main trails.
+        // Authored landscapes already contain their main trails.
         // The graph stays invisible so it cannot draw straight lines across the art.
-        if (map.Id != "flora-01") DrawRoadNetwork(map, projection, camera);
+        if (map.Id != "flora-01" && (map.Id != "human-01" || !assets.HasAsset(AssetCatalog.HumanBorderGround)))
+            DrawRoadNetwork(map, projection, camera);
         if (travel is null) DrawRoute(map, projection, camera, route);
         else DrawFreeRoute(projection, camera, travel, hoverPosition);
         if (showNavigation && map.Navigation is { } navigation)
@@ -84,7 +97,8 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         foreach (var point in map.PointsOfInterest)
         {
             if (map.GetTile(point.Coordinate) is not { } tile) continue;
-            if (!IsPointVisible(point, _compactMap, idleActors, activeQuestPoints)) continue;
+            if (!IsPointVisible(point, _compactMap, idleActors, activeQuestPoints,
+                    activeEncounterPoints, activeRecruitmentPoints)) continue;
             var screen = camera.ToScreen(projection.ProjectPoint(point));
             if (idleActors.TryGetValue(point.Id, out var idleKey))
                 objects.Add((screen.Y, () => DrawIdleActor(point, idleKey, screen, idleSeconds)));
@@ -151,9 +165,9 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             canvas.Line(new(p.X + MathF.Cos(a) * 18, p.Y + MathF.Sin(a) * 6),
                 new(p.X + MathF.Cos(b) * 18, p.Y + MathF.Sin(b) * 6), new Color(230, 192, 107), 1);
         }
-        if (!assets.TryDrawHeroWalk(canvas, new((int)p.X - 32, (int)p.Y - 72, 64, 80),
+        if (!assets.TryDrawHeroWalk(canvas, _heroId, new((int)p.X - 32, (int)p.Y - 72, 64, 80),
                 travel.IsMoving, travel.Direction, travel.AnimationSeconds))
-            assets.TryDraw(canvas, AssetCatalog.FloraHero, new((int)p.X - 22, (int)p.Y - 56, 44, 56));
+            assets.TryDraw(canvas, AssetCatalog.HeroKey(_heroId), new((int)p.X - 22, (int)p.Y - 56, 44, 56));
     }
 
     private bool DrawGround(WorldMap map, AdventureMapProjection projection, AdventureMapCamera camera)
@@ -166,9 +180,15 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             return true;
         }
 
-        var groundKey = map.Id == "flora-01" ? AssetCatalog.FloraIslandGround : AssetCatalog.AdventureGround;
+        var groundKey = map.Id switch
+        {
+            "flora-01" => AssetCatalog.FloraIslandGround,
+            "human-01" when assets.HasAsset(AssetCatalog.HumanBorderGround) => AssetCatalog.HumanBorderGround,
+            _ => AssetCatalog.AdventureGround
+        };
         if (assets.TryDraw(canvas, groundKey, worldRect))
         {
+            if (map.Id == "human-01") HumanBorderArt.DrawDamEdit(canvas, assets, worldRect);
             canvas.Rect(0, 0, 1280, MapViewportHeight, new Color(32, 36, 25) * 0.19f);
             return true;
         }
@@ -299,7 +319,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         var phase = point.Id.Sum(character => (int)character) & 3;
         var frameMs = idleKey.StartsWith("unit.human.", StringComparison.Ordinal) ? 320f : 260f;
         var frame = ((int)(seconds * 1000f / frameMs) + phase) % 4;
-        var size = IdleActorBounds(p, _compactMap);
+        var size = IdleActorBounds(p, _compactMap, idleKey);
         ContactShadow.Draw(canvas, new Rectangle((int)p.X - 17, (int)p.Y - 1, 34, 4));
         if (!assets.TryDrawIdle(canvas, idleKey, size, frame, out var visibleTop))
         {
@@ -331,6 +351,19 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         }
         else if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase))
         {
+            if (point.Id.Equals("refugee-roll", StringComparison.OrdinalIgnoreCase))
+            {
+                HumanLocationArt.DrawRefugeeRollMarker(canvas, new Point((int)p.X, (int)p.Y),
+                    _activeQuestPoints?.Contains(point.Id) == true);
+                return;
+            }
+            var locationArt = HumanLocationArt.GetAssetKey(point.Id);
+            if (locationArt is not null)
+            {
+                var bounds = HumanLocationArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap);
+                ContactShadow.Draw(canvas, assets.GetVisibleDestination(locationArt, bounds));
+                if (assets.TryDraw(canvas, locationArt, bounds)) return;
+            }
             ContactShadow.Draw(canvas, new Rectangle((int)p.X - 12, (int)p.Y + 2, 24, 4));
             canvas.Rect((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(211, 168, 73));
             canvas.Frame((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(81, 56, 32), 2);
@@ -355,7 +388,8 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             var assetKey = RecruitmentPointArt.GetAssetKey(point.RecruitmentSiteId);
             if (assetKey is not null)
             {
-                var bounds = RecruitmentPointArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap);
+                var bounds = RecruitmentPointArt.Bounds(new Point((int)p.X, (int)p.Y), _compactMap,
+                    point.RecruitmentSiteId);
                 ContactShadow.Draw(canvas, assets.GetVisibleDestination(assetKey, bounds));
                 if (!assets.TryDraw(canvas, assetKey, bounds))
                     DrawRecruitmentFallback(p);
@@ -388,7 +422,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
                 new XnaVector2(p.X + MathF.Cos(next) * 21, p.Y + 19 + MathF.Sin(next) * 8),
                 new Color(230, 192, 107) * 0.9f, 2);
         }
-        if (!assets.TryDraw(canvas, AssetCatalog.FloraHero, _compactMap
+        if (!assets.TryDraw(canvas, AssetCatalog.HeroKey(_heroId), _compactMap
                 ? new Rectangle((int)p.X - 22, (int)p.Y - 48, 44, 56)
                 : new Rectangle((int)p.X - 37, (int)p.Y - 78, 74, 96)))
             FantasyArt.DrawHero(canvas, (int)p.X, (int)p.Y);

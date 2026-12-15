@@ -16,14 +16,15 @@ public sealed class UndeadUnitMechanicsTests
         var outside = new BattleUnit("outside", BattleSide.Enemy, new(5, 0), 3, 10, 2, 4, 3, 1, false);
         var map = new BattleMap(Enumerable.Range(0, 6).Select(q => new BattleTile(new HexCoord(q, 0))));
         var battle = new Battle(map, [caster, near, far, outside]);
-        battle.StartRound();
+        var interaction = new BattleInteraction(battle);
 
-        Assert.True(battle.Attack(caster.Id, near.Id));
+        Assert.Equal(BattleCellAction.InRange, interaction.GetCellAction(near.Position));
+        Assert.True(interaction.TryAttackArea());
         Assert.Equal(18, near.RemainingHitPoints);
         Assert.Equal(18, far.RemainingHitPoints);
         Assert.Equal(30, outside.RemainingHitPoints);
         Assert.Equal(54, caster.RemainingHitPoints);
-        Assert.False(battle.Attack(caster.Id, far.Id));
+        Assert.False(interaction.TryAttackArea());
     }
 
     [Fact]

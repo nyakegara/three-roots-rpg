@@ -133,6 +133,11 @@ public sealed class EncounterContentTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_folder, "campaigns"));
         Directory.CreateDirectory(Path.Combine(_folder, "maps"));
         File.Copy(Path.Combine(content, "maps", "flora-01.json"), Path.Combine(_folder, "maps", "flora-01.json"), true);
+        var mapPath = Path.Combine(_folder, "maps", "flora-01.json");
+        var map = JsonNode.Parse(File.ReadAllText(mapPath))!.AsObject();
+        map.Remove("navigation");
+        foreach (var tile in map["tiles"]!.AsArray()) tile?.AsObject().Remove("requiredUnlock");
+        File.WriteAllText(mapPath, map.ToJsonString());
         var campaign = JsonNode.Parse(File.ReadAllText(Path.Combine(content, "campaigns", "flora-01.json")))!.AsObject();
         campaign.Remove("progression");
         if (encounters is null) campaign.Remove("encounters");

@@ -14,10 +14,12 @@ public sealed class CampaignEncounter
     public int ExperienceReward { get; }
     public string? EnemyFactionId { get; }
     public string? BattlefieldId { get; }
+    public IReadOnlyList<EncounterTroop> SafetyArmy { get; }
 
     public CampaignEncounter(string id, string pointOfInterestId, string name, int seed,
         IEnumerable<EncounterTroop> enemyArmy, int goldReward, int experienceReward,
-        string? enemyFactionId = null, string? battlefieldId = null)
+        string? enemyFactionId = null, string? battlefieldId = null,
+        IEnumerable<EncounterTroop>? safetyArmy = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(pointOfInterestId);
@@ -28,6 +30,10 @@ public sealed class CampaignEncounter
         var troops = enemyArmy.ToArray();
         if (troops.Length is < 1 or > Army.MaximumStacks || troops.Any(troop => troop is null))
             throw new ArgumentException("An encounter must contain between one and five enemy stacks.", nameof(enemyArmy));
+        var safety = (safetyArmy ?? []).ToArray();
+        if (safety.Length > Army.MaximumStacks || safety.Any(troop => troop is null) ||
+            safety.Select(troop => troop.UnitTypeId).Distinct(StringComparer.Ordinal).Count() != safety.Length)
+            throw new ArgumentException("An encounter safety army must contain at most five unique stacks.", nameof(safetyArmy));
         Id = id;
         PointOfInterestId = pointOfInterestId;
         Name = name;
@@ -37,6 +43,7 @@ public sealed class CampaignEncounter
         ExperienceReward = experienceReward;
         EnemyFactionId = string.IsNullOrWhiteSpace(enemyFactionId) ? null : enemyFactionId;
         BattlefieldId = string.IsNullOrWhiteSpace(battlefieldId) ? null : battlefieldId;
+        SafetyArmy = Array.AsReadOnly(safety);
     }
 }
 

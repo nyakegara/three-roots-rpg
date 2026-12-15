@@ -7,7 +7,7 @@ public sealed class AdventureTravel
 {
     public const float ApproachDistance = 20;
     public const float InteractionRadius = 21;
-    private readonly AdventurePathfinder _pathfinder;
+    private AdventurePathfinder _pathfinder;
     private readonly float _speed;
     private IReadOnlyList<MapPosition> _activePath = [];
     private int _next;
@@ -65,6 +65,14 @@ public sealed class AdventureTravel
         _next = 0;
         Destination = null;
         Preview = AdventurePath.Unreachable;
+    }
+
+    /// <summary>Refreshes story gates and path caches without moving the hero.</summary>
+    public void RefreshNavigation()
+    {
+        Surface.RefreshUnlocks();
+        _pathfinder = new(Surface);
+        Stop();
     }
 
     public bool CanInteractWith(MapPosition landmark, float radius = InteractionRadius) =>

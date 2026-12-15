@@ -11,14 +11,32 @@ namespace Game.MonoGame;
 internal sealed class AssetCatalog : IDisposable
 {
     public const string FloraHero = "hero.flora";
+    public const string HumanHero = "hero.human";
+    public const string UndeadHero = "hero.undead";
     public const string HumanGuard = "unit.human.guard";
     public const string Rock = "terrain.rock";
     public const string FloraPortrait = "portrait.flora";
+    public const string HumanPortrait = "portrait.human";
+    public const string UndeadPortrait = "portrait.undead";
+    public const string HumanCommanderPortrait = "portrait.human.commander";
+    public const string HumanCaretakerPortrait = "portrait.human.caretaker";
+    public const string HumanScribePortrait = "portrait.human.scribe";
+    public const string HumanPilotPortrait = "portrait.human.pilot";
+    public const string HumanKeeperPortrait = "portrait.human.keeper";
+    public const string HumanCitadelScene = "scene.human.citadel";
+    public const string HumanBellHouseScene = "scene.human.bell-house";
+    public const string HumanOldCustomsScene = "scene.human.old-customs";
+    public const string HumanDamApproachScene = "scene.human.dam-approach";
+    public const string HumanRefugeeRollScene = "scene.human.refugee-roll";
+    public const string HumanBoatManifestScene = "scene.human.boat-manifest";
+    public const string HumanSluiceRegisterScene = "scene.human.sluice-register";
     public const string AncientOak = "terrain.old-oak";
     public const string ForestTree = "terrain.forest-tree";
     public const string Treasure = "poi.treasure";
     public const string AdventureGround = "exploration.ground";
     public const string FloraIslandGround = "exploration.flora-island";
+    public const string HumanBorderGround = "exploration.human-border";
+    public const string HumanBorderDamEdit = "exploration.human-border-dam-edit-v3";
     public const string FloraIslandNorthWest = "exploration.flora-island-v5-nw";
     public const string FloraIslandNorthEast = "exploration.flora-island-v5-ne";
     public const string FloraIslandSouthWest = "exploration.flora-island-v5-sw";
@@ -26,6 +44,10 @@ internal sealed class AssetCatalog : IDisposable
     public const string RootGreenhouse = "poi.flora.root-greenhouse";
     public const string SunnyClearing = "poi.flora.sunny-clearing";
     public const string SporeCircle = "poi.flora.spore-circle";
+    public const string HumanBellHouse = "poi.human.bell-house";
+    public const string HumanOldCustoms = "poi.human.old-customs";
+    public const string HumanOrderBarracks = "poi.human.order-barracks";
+    public const string UndeadBurialYard = "poi.undead.burial-yard";
     public const string BattlefieldForestDay = "battlefield.forest.day";
     public const string BattlefieldForestNight = "battlefield.forest.night";
     private readonly Dictionary<string, TextureAsset> _textures = new();
@@ -34,12 +56,41 @@ internal sealed class AssetCatalog : IDisposable
     private readonly Dictionary<string, Texture2D> _actionTextures = new();
     private readonly Dictionary<string, Rectangle[]> _actionFrameBounds = new();
     private readonly Dictionary<string, byte[]> _hitAlpha = new();
-    private Texture2D? _heroWalkTexture;
+    private readonly Dictionary<string, Texture2D> _heroWalkTextures = new();
 
-    public AssetCatalog(GraphicsDevice device, int mapPixelSize = 0, string mapDetailStyle = "original")
+    public static string HeroKey(string heroId) => heroId switch
     {
-        foreach (var key in new[] { FloraHero, HumanGuard, Rock, FloraPortrait,
+        "edric" or "human" => HumanHero,
+        "morven" or "undead" => UndeadHero,
+        _ => FloraHero
+    };
+
+    public static string PortraitKey(string heroId) => heroId switch
+    {
+        "edric" or "human" => HumanPortrait,
+        "morven" or "undead" => UndeadPortrait,
+        _ => FloraPortrait
+    };
+
+    public AssetCatalog(GraphicsDevice device, int mapPixelSize = 0, string mapDetailStyle = "original",
+        bool loadHumanBorder = false)
+    {
+        foreach (var key in new[] { FloraHero, HumanHero, UndeadHero, HumanGuard, Rock,
+                     FloraPortrait, HumanPortrait, UndeadPortrait,
+                     HumanCommanderPortrait, HumanCaretakerPortrait, HumanScribePortrait,
+                     HumanPilotPortrait, HumanKeeperPortrait,
+                     HumanCitadelScene, HumanBellHouseScene, HumanOldCustomsScene,
+                     HumanDamApproachScene, HumanRefugeeRollScene, HumanBoatManifestScene,
+                     HumanSluiceRegisterScene,
+                     "vn.scene.human.citadel", "vn.scene.human.bell-house", "vn.scene.human.old-customs",
+                     "vn.scene.human.dam-approach", "vn.scene.human.refugee-roll",
+                     "vn.scene.human.boat-manifest", "vn.scene.human.sluice-register",
+                     "vn.actor.edric", "vn.actor.morwen", "vn.actor.commander", "vn.actor.caretaker",
+                     "vn.actor.scribe", "vn.actor.pilot", "vn.actor.keeper",
+                     "vn.avatar.edric", "vn.avatar.morwen", "vn.avatar.commander", "vn.avatar.caretaker",
+                     "vn.avatar.scribe", "vn.avatar.pilot", "vn.avatar.keeper",
                      AncientOak, ForestTree, Treasure, AdventureGround, FloraIslandGround,
+                     HumanBorderGround, HumanBorderDamEdit,
                      FloraIslandNorthWest, FloraIslandNorthEast,
                      FloraIslandSouthWest, FloraIslandSouthEast,
                      "unit.flora.sprout", "unit.flora.thorn-guard", "unit.flora.ember-bloom",
@@ -52,8 +103,11 @@ internal sealed class AssetCatalog : IDisposable
                      "unit.human.banner-knight.attack", "unit.human.order-hunter.attack",
                      "unit.human.inquisitor.attack", "unit.human.inquisitor.cast", "unit.human.longbow.released",
                      RootGreenhouse, SunnyClearing, SporeCircle,
+                     "poi.human.camp", "poi.human.cathedral", "poi.undead.hut", "poi.undead.crypt",
+                     HumanBellHouse, HumanOldCustoms, HumanOrderBarracks, UndeadBurialYard,
                      BattlefieldForestDay, BattlefieldForestNight })
         {
+            if (key is HumanBorderGround or HumanBorderDamEdit && !loadHumanBorder) continue;
             var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", key + ".png");
             if (!File.Exists(path))
                 continue;
@@ -62,6 +116,8 @@ internal sealed class AssetCatalog : IDisposable
             {
                 using var stream = File.OpenRead(path);
                 var texture = LoadPremultiplied(device, stream, out var contentBounds);
+                if (key == HumanBorderDamEdit)
+                    HumanBorderArt.ApplyDamEditMask(texture);
                 if (mapPixelSize > 0 && key is FloraIslandNorthWest or FloraIslandNorthEast or
                     FloraIslandSouthWest or FloraIslandSouthEast)
                 {
@@ -167,14 +223,15 @@ internal sealed class AssetCatalog : IDisposable
                 System.Diagnostics.Trace.TraceWarning("Cannot load action art '{0}': {1}", path, exception.Message);
             }
         }
-        var heroPath = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", "hero.flora.walk.png");
-        if (File.Exists(heroPath))
+        foreach (var faction in new[] { "flora", "human", "undead" })
         {
+            var heroPath = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", $"hero.{faction}.walk.png");
+            if (!File.Exists(heroPath)) continue;
             try
             {
                 using var stream = File.OpenRead(heroPath);
                 var texture = LoadPremultiplied(device, stream, out _);
-                if (texture.Width == 256 && texture.Height == 720) _heroWalkTexture = texture;
+                if (texture.Width == 256 && texture.Height == 720) _heroWalkTextures.Add(faction, texture);
                 else texture.Dispose();
             }
             catch (Exception exception) when (exception is IOException or InvalidOperationException)
@@ -207,15 +264,16 @@ internal sealed class AssetCatalog : IDisposable
 
     public bool HasAsset(string key) => _textures.ContainsKey(key);
 
-    public bool TryDrawHeroWalk(PixelCanvas canvas, Rectangle destination,
+    public bool TryDrawHeroWalk(PixelCanvas canvas, string heroId, Rectangle destination,
         bool moving, System.Numerics.Vector2 direction, float seconds)
     {
-        if (_heroWalkTexture is null) return false;
+        var faction = heroId switch { "edric" => "human", "morven" => "undead", _ => "flora" };
+        if (!_heroWalkTextures.TryGetValue(faction, out var texture)) return false;
         var octant = ((int)MathF.Round(MathF.Atan2(direction.Y, direction.X) / (MathF.PI / 4)) + 8) % 8;
         var row = moving ? (octant + 2) % 8 : 8;
         var cardinal = row is 0 or 4;
         var frame = moving ? (int)(seconds / (cardinal ? 0.44f : 0.22f)) % (cardinal ? 2 : 4) : 0;
-        canvas.Texture(_heroWalkTexture, new Rectangle(frame * 64, row * 80, 64, 80), destination);
+        canvas.Texture(texture, new Rectangle(frame * 64, row * 80, 64, 80), destination);
         return true;
     }
 
@@ -269,6 +327,21 @@ internal sealed class AssetCatalog : IDisposable
             return false;
 
         canvas.Texture(asset.Texture, destination, opacity);
+        return true;
+    }
+
+    public bool TryDrawIntegerScaled(PixelCanvas canvas, string key, Rectangle destination, int scale = 2,
+        bool flipHorizontally = false)
+    {
+        if (scale <= 0) throw new ArgumentOutOfRangeException(nameof(scale));
+        if (!_textures.TryGetValue(key, out var asset) ||
+            asset.Texture.Width * scale != destination.Width ||
+            asset.Texture.Height * scale != destination.Height ||
+            destination.X % scale != 0 || destination.Y % scale != 0)
+            return false;
+
+        canvas.Texture(asset.Texture, new Rectangle(0, 0, asset.Texture.Width, asset.Texture.Height), destination,
+            flipHorizontally);
         return true;
     }
 
@@ -339,7 +412,8 @@ internal sealed class AssetCatalog : IDisposable
 
     public void Dispose()
     {
-        _heroWalkTexture?.Dispose();
+        foreach (var texture in _heroWalkTextures.Values) texture.Dispose();
+        _heroWalkTextures.Clear();
         foreach (var asset in _textures.Values)
             asset.Texture.Dispose();
         _textures.Clear();

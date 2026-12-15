@@ -166,16 +166,14 @@ public sealed class Battle
 
         if (attacker.Ability == UnitAbility.SacrificePulse)
         {
-            // One activation strikes every enemy in the pulse radius. The cost is
-            // based on current stack health before damage and can kill the caster.
-            var cost = Math.Max(1, (attacker.RemainingHitPoints + 9) / 10);
-            foreach (var enemy in GetEnemies(attacker.Side)
-                         .Where(enemy => attacker.Position.DistanceTo(enemy.Position) <= 4))
-                ApplyAttackDamage(attacker, enemy);
-            attacker.ApplyDamage(cost);
+            if (!GetEnemies(attacker.Side).Any(enemy => enemy.Id == targetId &&
+                    attacker.Position.DistanceTo(enemy.Position) <= 4)) return false;
+            ResolveSacrificePulse(attacker);
         }
         else
         {
+            if (attacker.Ability == UnitAbility.RadiantModes)
+                attacker.SetAttackMode(BattleRules.GetEffectiveAttackMode(attacker, target.Position));
             var dodged = !ApplyAttackDamage(attacker, target);
             if (!dodged && attacker.Ability == UnitAbility.ConvertOnHit && target.IsAlive && _random.Next(8) == 0)
                 target.ConvertTo(attacker.Side);
@@ -185,14 +183,34 @@ public sealed class Battle
         return true;
     }
 
+    /// <summary>Activates a sacrifice pulse directly, without choosing an enemy as its target.</summary>
+    public bool Attack(string unitId)
+    {
+        if (IsFinished || _hasAttacked.GetValueOrDefault(unitId) ||
+            GetActiveUnit(unitId) is not { Ability: UnitAbility.SacrificePulse } attacker ||
+            !GetEnemies(attacker.Side).Any(enemy => attacker.Position.DistanceTo(enemy.Position) <= 4))
+            return false;
+
+        ResolveSacrificePulse(attacker);
+        _hasAttacked[unitId] = true;
+        return true;
+    }
+
+    private void ResolveSacrificePulse(BattleUnit attacker)
+    {
+        // One activation strikes every enemy in the pulse radius. The cost is
+        // based on current stack health before damage and can kill the caster.
+        var cost = Math.Max(1, (attacker.RemainingHitPoints + 9) / 10);
+        foreach (var enemy in GetEnemies(attacker.Side)
+                     .Where(enemy => attacker.Position.DistanceTo(enemy.Position) <= 4))
+            ApplyAttackDamage(attacker, enemy);
+        attacker.ApplyDamage(cost);
+    }
+
     public bool TrySetAttackMode(string unitId, AttackMode mode)
     {
-        if (IsFinished || !Enum.IsDefined(mode)) return false;
-        var unit = GetActiveUnit(unitId);
-        if (unit is null || unit.Ability != UnitAbility.RadiantModes ||
-            _hasAttacked.GetValueOrDefault(unitId) || unit.AttackMode == mode) return false;
-        unit.SetAttackMode(mode);
-        return true;
+        // Radiant attacks are selected automatically from target distance.
+        return false;
     }
 
     public bool TryHeal(string healerId, string targetId)

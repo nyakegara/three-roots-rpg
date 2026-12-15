@@ -46,6 +46,9 @@ public sealed class ExplorationFlowTests
         Assert.True(screen.HasOpenModal);
         Assert.NotNull(Field<QuestChoiceScreen>(screen, "_questScreen"));
         screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
+        Assert.DoesNotContain("guide-introduction", Field<Campaign>(screen, "_campaign").CompletedQuestIds);
+        screen.Update(Pointer(), default, 0.016f);
+        screen.Update(Pointer(), new KeyboardState(Keys.D1), 0.016f);
         Assert.Contains("guide-introduction", Field<Campaign>(screen, "_campaign").CompletedQuestIds);
         Assert.False(screen.HasOpenModal);
     }
@@ -65,6 +68,10 @@ public sealed class ExplorationFlowTests
         Assert.True(travel.CanInteractWith(landmark));
         screen.Update(Pointer(), new KeyboardState(Keys.E), 0.016f);
         Assert.NotNull(Field<QuestChoiceScreen>(screen, "_questScreen"));
+        screen.Update(Pointer(), default, 0.016f);
+        screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
+        Assert.DoesNotContain("pasture-choice", Field<Campaign>(screen, "_campaign").SelectedChoiceIds.Keys);
+        screen.Update(Pointer(), default, 0.016f);
         screen.Update(Pointer(), new KeyboardState(Keys.D1), 0.016f);
         Assert.Equal("help", Field<Campaign>(screen, "_campaign").SelectedChoiceIds["pasture-choice"]);
         Assert.False(screen.HasOpenModal); // The plants are a separate destination, not an immediate battle.
@@ -93,7 +100,25 @@ public sealed class ExplorationFlowTests
 
     private static void CloseIntroduction(ExplorationScreen screen)
     {
-        screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
+        AdvanceDialogue(screen);
+        screen.Update(Pointer(), new KeyboardState(Keys.D1), 0.016f);
+        screen.Update(Pointer(), default, 0.016f);
+    }
+
+    private static void AdvanceDialogue(ExplorationScreen screen)
+    {
+        var questScreen = Field<QuestChoiceScreen>(screen, "_questScreen");
+        if (questScreen is null) return;
+        var playback = typeof(QuestChoiceScreen).GetField("_playback", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(questScreen)!;
+        var dialogue = (Game.Core.Campaigns.QuestDialogue)playback.GetType()
+            .GetProperty("Dialogue")!.GetValue(playback)!;
+        var lineCount = dialogue.Lines.Count;
+        for (var line = 0; line < lineCount; line++)
+        {
+            screen.Update(Pointer(), default, 0.016f);
+            screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
+        }
         screen.Update(Pointer(), default, 0.016f);
     }
 
