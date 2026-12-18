@@ -48,9 +48,9 @@
       "frame": 0,
       "empty": false,
       "visibleBounds": {
-        "left": 8,
-        "top": 24,
-        "right": 51,
+        "left": 13,
+        "top": 31,
+        "right": 53,
         "bottom": 71
       },
       "edgePixels": 0
@@ -59,9 +59,9 @@
       "frame": 1,
       "empty": false,
       "visibleBounds": {
-        "left": 8,
-        "top": 23,
-        "right": 52,
+        "left": 13,
+        "top": 31,
+        "right": 55,
         "bottom": 71
       },
       "edgePixels": 0
@@ -70,9 +70,9 @@
       "frame": 2,
       "empty": false,
       "visibleBounds": {
-        "left": 8,
-        "top": 24,
-        "right": 51,
+        "left": 13,
+        "top": 32,
+        "right": 55,
         "bottom": 71
       },
       "edgePixels": 0
@@ -81,9 +81,9 @@
       "frame": 3,
       "empty": false,
       "visibleBounds": {
-        "left": 9,
-        "top": 26,
-        "right": 51,
+        "left": 13,
+        "top": 31,
+        "right": 55,
         "bottom": 71
       },
       "edgePixels": 0
@@ -132,21 +132,21 @@
     "sources": [
       {
         "source": "../../../docs/art/animations/sources/flora-thorn-guard.idle.source.png",
-        "Width": 2180,
-        "Height": 721,
+        "Width": 1760,
+        "Height": 440,
         "Columns": 4,
         "Rows": 1,
         "expected": 4,
         "primaryComponents": 4,
         "totalComponents": 4,
         "detachedComponents": 0,
-        "Scale": 0.09808770704850611,
-        "FitScale": 0.09808770704850611,
+        "Scale": 0.1578821472466233,
+        "FitScale": 0.1578821472466233,
         "RowGrounds": [
-          643
+          387
         ],
         "Attachments": [],
-        "sha256": "eb3e84df0326c1427a98b46716309b1ffe2f1279dce1cdb9f1100ccc59ea2a1f"
+        "sha256": "5563f7316a7c594269fd9394addd029ca2a24389a4fd5e2a22f04269111b14db"
       }
     ],
     "frames": [
@@ -161,29 +161,29 @@
           3
         ],
         "sourceCropBounds": {
-          "left": 63,
-          "top": 156,
-          "right": 513,
-          "bottom": 643
+          "left": 97,
+          "top": 129,
+          "right": 357,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 63,
-          "top": 156,
-          "right": 513,
-          "bottom": 643
+          "left": 97,
+          "top": 129,
+          "right": 357,
+          "bottom": 387
         },
-        "scale": 0.09808770704850611,
-        "pivotX": 306.25049341058127,
-        "pivotY": 643,
-        "primaryBottom": 643,
+        "scale": 0.1578821472466233,
+        "pivotX": 214.76433750823995,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": 1.9605913188824537,
-          "offsetY": 8.929604367810569
+          "offsetX": -1.9074547577994423,
+          "offsetY": 10.899609015556784
         },
         "nativeBounds": {
-          "left": 8,
-          "top": 24,
-          "rightExclusive": 52,
+          "left": 13,
+          "top": 31,
+          "rightExclusive": 54,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -200,29 +200,29 @@
           1
         ],
         "sourceCropBounds": {
-          "left": 613,
-          "top": 144,
-          "right": 1068,
-          "bottom": 643
+          "left": 531,
+          "top": 128,
+          "right": 800,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 613,
-          "top": 144,
-          "right": 1068,
-          "bottom": 643
+          "left": 531,
+          "top": 128,
+          "right": 800,
+          "bottom": 387
         },
-        "scale": 0.09808770704850611,
-        "pivotX": 857.6789788666542,
-        "pivotY": 643,
-        "primaryBottom": 643,
+        "scale": 0.1578821472466233,
+        "pivotX": 650.0283466264281,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": -52.12776442073425,
-          "offsetY": 8.929604367810569
+          "offsetX": -70.62787113655281,
+          "offsetY": 10.899609015556784
         },
         "nativeBounds": {
-          "left": 8,
-          "top": 23,
-          "rightExclusive": 53,
+          "left": 13,
+          "top": 31,
+          "rightExclusive": 56,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -234,34 +234,34 @@
         "sourceFrame": 2,
         "sourceColumn": 2,
         "sourceRow": 0,
-        "primaryComponent": 2,
+        "primaryComponent": 4,
         "componentIds": [
-          2
+          4
         ],
         "sourceCropBounds": {
-          "left": 1150,
-          "top": 154,
-          "right": 1600,
-          "bottom": 643
+          "left": 971,
+          "top": 134,
+          "right": 1245,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 1150,
-          "top": 154,
-          "right": 1600,
-          "bottom": 643
+          "left": 971,
+          "top": 134,
+          "right": 1245,
+          "bottom": 387
         },
-        "scale": 0.09808770704850611,
-        "pivotX": 1392.4818771461275,
-        "pivotY": 643,
-        "primaryBottom": 643,
+        "scale": 0.1578821472466233,
+        "pivotX": 1092.9878794496615,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": -104.58535443586322,
-          "offsetY": 8.929604367810569
+          "offsetX": -140.56327332204603,
+          "offsetY": 10.899609015556784
         },
         "nativeBounds": {
-          "left": 8,
-          "top": 24,
-          "rightExclusive": 52,
+          "left": 13,
+          "top": 32,
+          "rightExclusive": 56,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -273,34 +273,34 @@
         "sourceFrame": 3,
         "sourceColumn": 3,
         "sourceRow": 0,
-        "primaryComponent": 4,
+        "primaryComponent": 2,
         "componentIds": [
-          4
+          2
         ],
         "sourceCropBounds": {
-          "left": 1682,
-          "top": 171,
-          "right": 2122,
-          "bottom": 643
+          "left": 1411,
+          "top": 128,
+          "right": 1680,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 1682,
-          "top": 171,
-          "right": 2122,
-          "bottom": 643
+          "left": 1411,
+          "top": 128,
+          "right": 1680,
+          "bottom": 387
         },
-        "scale": 0.09808770704850611,
-        "pivotX": 1917.0772926335055,
-        "pivotY": 643,
-        "primaryBottom": 643,
+        "scale": 0.1578821472466233,
+        "pivotX": 1530.0283466264282,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": -156.04171586917852,
-          "offsetY": 8.929604367810569
+          "offsetX": -209.56416071358134,
+          "offsetY": 10.899609015556784
         },
         "nativeBounds": {
-          "left": 9,
-          "top": 26,
-          "rightExclusive": 52,
+          "left": 13,
+          "top": 31,
+          "rightExclusive": 56,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -310,10 +310,10 @@
   },
   "source": {
     "image": "../../../docs/art/animations/sources/flora-thorn-guard.idle.source.png",
-    "width": 2180,
-    "height": 721,
-    "transparentPixels": 975996,
-    "partialAlphaPixels": 592523,
-    "opaquePixels": 3261
+    "width": 1760,
+    "height": 440,
+    "transparentPixels": 546594,
+    "partialAlphaPixels": 227387,
+    "opaquePixels": 419
   }
 }

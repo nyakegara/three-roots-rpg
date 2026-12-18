@@ -27,7 +27,7 @@
     <Content Include="..\..\content\art\animations\*.idle.v2.png"
              Link="Content\art\animations\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\content\art\animations\unit.*.actions.png"
+    <Content Include="..\..\content\art\animations\unit.*.actions.png;..\..\content\art\animations\unit.*.actions.v2.png"
              Link="Content\art\animations\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\content\maps\*.json"

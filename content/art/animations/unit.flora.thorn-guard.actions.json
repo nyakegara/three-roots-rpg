@@ -23,7 +23,12 @@
   },
   "alphaCutoff": 128,
   "alignBottom": 72,
+  "anchorMode": "body",
   "frameOrder": "row-major",
+  "heroTwoFrame": false,
+  "heroCompactWalk": false,
+  "usedFrameCount": 8,
+  "unusedSlots": [],
   "clips": [
     {
       "name": "attack",
@@ -47,9 +52,9 @@
       "frame": 0,
       "empty": false,
       "visibleBounds": {
-        "left": 19,
-        "top": 46,
-        "right": 42,
+        "left": 21,
+        "top": 48,
+        "right": 44,
         "bottom": 71
       },
       "edgePixels": 0
@@ -58,9 +63,9 @@
       "frame": 1,
       "empty": false,
       "visibleBounds": {
-        "left": 13,
-        "top": 46,
-        "right": 43,
+        "left": 20,
+        "top": 48,
+        "right": 45,
         "bottom": 71
       },
       "edgePixels": 0
@@ -69,9 +74,9 @@
       "frame": 2,
       "empty": false,
       "visibleBounds": {
-        "left": 19,
-        "top": 40,
-        "right": 42,
+        "left": 15,
+        "top": 49,
+        "right": 47,
         "bottom": 71
       },
       "edgePixels": 0
@@ -81,8 +86,8 @@
       "empty": false,
       "visibleBounds": {
         "left": 22,
-        "top": 47,
-        "right": 48,
+        "top": 38,
+        "right": 46,
         "bottom": 71
       },
       "edgePixels": 0
@@ -91,8 +96,8 @@
       "frame": 4,
       "empty": false,
       "visibleBounds": {
-        "left": 21,
-        "top": 47,
+        "left": 20,
+        "top": 51,
         "right": 55,
         "bottom": 71
       },
@@ -103,8 +108,8 @@
       "empty": false,
       "visibleBounds": {
         "left": 18,
-        "top": 47,
-        "right": 46,
+        "top": 53,
+        "right": 50,
         "bottom": 71
       },
       "edgePixels": 0
@@ -113,9 +118,9 @@
       "frame": 6,
       "empty": false,
       "visibleBounds": {
-        "left": 17,
-        "top": 47,
-        "right": 43,
+        "left": 20,
+        "top": 48,
+        "right": 44,
         "bottom": 71
       },
       "edgePixels": 0
@@ -124,9 +129,9 @@
       "frame": 7,
       "empty": false,
       "visibleBounds": {
-        "left": 19,
-        "top": 46,
-        "right": 42,
+        "left": 21,
+        "top": 48,
+        "right": 45,
         "bottom": 71
       },
       "edgePixels": 0
@@ -199,6 +204,7 @@
     "attachment": "nearest main bounding-box distance; actual boundary pixel distance breaks ties; far threshold0.3cellmax; ambiguous/far attachments reported",
     "pivot": "mean pixel-center X of bottom15% primary body; primary exclusive bottom to baseline",
     "scale": "one constant scale per source path, fitting maximum anchored group extents into content box",
+    "sampling": "sourceX=floor(pivotX\u002B(x\u002B0.5-anchorX)/scale); sourceY=floor(pivotY\u002B(y-translationY\u002B0.5-anchorY)/scale); use this pivot form to reproduce floating-point sampling",
     "sources": [
       {
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
@@ -210,10 +216,14 @@
         "primaryComponents": 8,
         "totalComponents": 8,
         "detachedComponents": 0,
-        "Scale": 0.09405633174063664,
-        "FitScale": 0.09405633174063664,
+        "Scale": 0.09448457230696054,
+        "FitScale": 0.09448457230696054,
+        "RowGrounds": [
+          387,
+          831
+        ],
         "Attachments": [],
-        "sha256": "ffe3b436981f034721c38673bbf344eeeb1d00f97e9ad0695ddc556a50221afb"
+        "sha256": "21136b7edafdb504b78e5575c554fdc7b0d59a4e24681bbddfeba1edeeb50521"
       }
     ],
     "frames": [
@@ -221,33 +231,36 @@
         "frame": 0,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 0,
+        "sourceColumn": 0,
+        "sourceRow": 0,
         "primaryComponent": 2,
         "componentIds": [
           2
         ],
         "sourceCropBounds": {
-          "left": 112,
-          "top": 124,
-          "right": 363,
-          "bottom": 402
+          "left": 97,
+          "top": 129,
+          "right": 357,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 112,
-          "top": 124,
-          "right": 363,
-          "bottom": 402
+          "left": 97,
+          "top": 129,
+          "right": 357,
+          "bottom": 387
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 249.35114000376862,
-        "primaryBottom": 402,
+        "scale": 0.09448457230696054,
+        "pivotX": 214.76433750823995,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": 8.546946455899608,
-          "offsetY": 34.18935464026407
+          "offsetX": 11.708083423746224,
+          "offsetY": 35.43447051720627
         },
         "nativeBounds": {
-          "left": 19,
-          "top": 46,
-          "rightExclusive": 43,
+          "left": 21,
+          "top": 48,
+          "rightExclusive": 45,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -257,33 +270,36 @@
         "frame": 1,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 1,
+        "sourceColumn": 1,
+        "sourceRow": 0,
         "primaryComponent": 3,
         "componentIds": [
           3
         ],
         "sourceCropBounds": {
-          "left": 490,
-          "top": 124,
-          "right": 816,
-          "bottom": 403
+          "left": 535,
+          "top": 134,
+          "right": 809,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 490,
-          "top": 124,
-          "right": 816,
-          "bottom": 403
+          "left": 535,
+          "top": 134,
+          "right": 809,
+          "bottom": 387
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 690.9410768072289,
-        "primaryBottom": 403,
+        "scale": 0.09448457230696054,
+        "pivotX": 656.9878794496615,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": -32.98738313341343,
-          "offsetY": 34.09529830852343
+          "offsetX": -30.075218800658213,
+          "offsetY": 35.43447051720627
         },
         "nativeBounds": {
-          "left": 13,
-          "top": 46,
-          "rightExclusive": 44,
+          "left": 20,
+          "top": 48,
+          "rightExclusive": 46,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -293,33 +309,36 @@
         "frame": 2,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 2,
-        "primaryComponent": 1,
+        "sourceColumn": 2,
+        "sourceRow": 0,
+        "primaryComponent": 4,
         "componentIds": [
-          1
+          4
         ],
         "sourceCropBounds": {
-          "left": 962,
-          "top": 60,
-          "right": 1217,
-          "bottom": 403
+          "left": 915,
+          "top": 148,
+          "right": 1265,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 962,
-          "top": 60,
-          "right": 1217,
-          "bottom": 403
+          "left": 915,
+          "top": 148,
+          "right": 1265,
+          "bottom": 387
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 1100.1579065253097,
-        "primaryBottom": 403,
+        "scale": 0.09448457230696054,
+        "pivotX": 1098.338841104572,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": -71.47681702322885,
-          "offsetY": 34.09529830852343
+          "offsetX": -71.77607564988818,
+          "offsetY": 35.43447051720627
         },
         "nativeBounds": {
-          "left": 19,
-          "top": 40,
-          "rightExclusive": 43,
+          "left": 15,
+          "top": 49,
+          "rightExclusive": 48,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -329,33 +348,36 @@
         "frame": 3,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 3,
-        "primaryComponent": 4,
+        "sourceColumn": 3,
+        "sourceRow": 0,
+        "primaryComponent": 1,
         "componentIds": [
-          4
+          1
         ],
         "sourceCropBounds": {
-          "left": 1370,
-          "top": 140,
-          "right": 1662,
-          "bottom": 402
+          "left": 1432,
+          "top": 26,
+          "right": 1704,
+          "bottom": 387
         },
         "primaryBounds": {
-          "left": 1370,
-          "top": 140,
-          "right": 1662,
-          "bottom": 402
+          "left": 1432,
+          "top": 26,
+          "right": 1704,
+          "bottom": 387
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 1476.040174249758,
-        "primaryBottom": 402,
+        "scale": 0.09448457230696054,
+        "pivotX": 1543.6437004553889,
+        "pivotY": 387,
+        "primaryBottom": 387,
         "transform": {
-          "offsetX": -106.83092429174235,
-          "offsetY": 34.18935464026407
+          "offsetX": -113.85051483186132,
+          "offsetY": 35.43447051720627
         },
         "nativeBounds": {
           "left": 22,
-          "top": 47,
-          "rightExclusive": 49,
+          "top": 38,
+          "rightExclusive": 47,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -365,32 +387,35 @@
         "frame": 4,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 4,
-        "primaryComponent": 8,
+        "sourceColumn": 0,
+        "sourceRow": 1,
+        "primaryComponent": 7,
         "componentIds": [
-          8
+          7
         ],
         "sourceCropBounds": {
-          "left": 96,
-          "top": 540,
-          "right": 465,
-          "bottom": 803
+          "left": 59,
+          "top": 610,
+          "right": 441,
+          "bottom": 830
         },
         "primaryBounds": {
-          "left": 96,
-          "top": 540,
-          "right": 465,
-          "bottom": 803
+          "left": 59,
+          "top": 610,
+          "right": 441,
+          "bottom": 830
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 209.8337655121319,
-        "primaryBottom": 803,
+        "scale": 0.09448457230696054,
+        "pivotX": 186.99027741768214,
+        "pivotY": 830,
+        "primaryBottom": 830,
         "transform": {
-          "offsetX": 12.263805740603964,
-          "offsetY": -3.5272343877312267
+          "offsetX": 14.332303612630401,
+          "offsetY": -6.422195014777245
         },
         "nativeBounds": {
-          "left": 21,
-          "top": 47,
+          "left": 20,
+          "top": 51,
           "rightExclusive": 56,
           "bottomExclusive": 72
         },
@@ -401,33 +426,36 @@
         "frame": 5,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 5,
-        "primaryComponent": 7,
+        "sourceColumn": 1,
+        "sourceRow": 1,
+        "primaryComponent": 8,
         "componentIds": [
-          7
+          8
         ],
         "sourceCropBounds": {
-          "left": 547,
-          "top": 539,
+          "left": 508,
+          "top": 627,
           "right": 856,
-          "bottom": 804
+          "bottom": 830
         },
         "primaryBounds": {
-          "left": 547,
-          "top": 539,
+          "left": 508,
+          "top": 627,
           "right": 856,
-          "bottom": 804
+          "bottom": 830
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 697.284667899303,
-        "primaryBottom": 804,
+        "scale": 0.09448457230696054,
+        "pivotX": 652.8432304038005,
+        "pivotY": 830,
+        "primaryBottom": 830,
         "transform": {
-          "offsetX": -33.5840380415965,
-          "offsetY": -3.621290719471858
+          "offsetX": -29.683613408197587,
+          "offsetY": -6.422195014777245
         },
         "nativeBounds": {
           "left": 18,
-          "top": 47,
-          "rightExclusive": 47,
+          "top": 53,
+          "rightExclusive": 51,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -437,33 +465,36 @@
         "frame": 6,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 6,
+        "sourceColumn": 2,
+        "sourceRow": 1,
         "primaryComponent": 6,
         "componentIds": [
           6
         ],
         "sourceCropBounds": {
-          "left": 947,
-          "top": 536,
-          "right": 1233,
-          "bottom": 804
+          "left": 969,
+          "top": 579,
+          "right": 1237,
+          "bottom": 831
         },
         "primaryBounds": {
-          "left": 947,
-          "top": 536,
-          "right": 1233,
-          "bottom": 804
+          "left": 969,
+          "top": 579,
+          "right": 1237,
+          "bottom": 831
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 1108.9867821330902,
-        "primaryBottom": 804,
+        "scale": 0.09448457230696054,
+        "pivotX": 1100.8097147950089,
+        "pivotY": 831,
+        "primaryBottom": 831,
         "transform": {
-          "offsetX": -72.30722867629106,
-          "offsetY": -3.621290719471858
+          "offsetX": -72.00953509375363,
+          "offsetY": -6.516679587084212
         },
         "nativeBounds": {
-          "left": 17,
-          "top": 47,
-          "rightExclusive": 44,
+          "left": 20,
+          "top": 48,
+          "rightExclusive": 45,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -473,33 +504,36 @@
         "frame": 7,
         "source": "../../../docs/art/animations/sources/thorn-guard.source.png",
         "sourceFrame": 7,
+        "sourceColumn": 3,
+        "sourceRow": 1,
         "primaryComponent": 5,
         "componentIds": [
           5
         ],
         "sourceCropBounds": {
-          "left": 1394,
-          "top": 527,
-          "right": 1645,
-          "bottom": 804
+          "left": 1425,
+          "top": 572,
+          "right": 1694,
+          "bottom": 831
         },
         "primaryBounds": {
-          "left": 1394,
-          "top": 527,
-          "right": 1645,
-          "bottom": 804
+          "left": 1425,
+          "top": 572,
+          "right": 1694,
+          "bottom": 831
         },
-        "scale": 0.09405633174063664,
-        "pivotX": 1530.9466019417475,
-        "primaryBottom": 804,
+        "scale": 0.09448457230696054,
+        "pivotX": 1544.0283466264282,
+        "pivotY": 831,
+        "primaryBottom": 831,
         "transform": {
-          "offsetX": -111.9952214694334,
-          "offsetY": -3.621290719471858
+          "offsetX": -113.88685796082149,
+          "offsetY": -6.516679587084212
         },
         "nativeBounds": {
-          "left": 19,
-          "top": 46,
-          "rightExclusive": 43,
+          "left": 21,
+          "top": 48,
+          "rightExclusive": 46,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -511,8 +545,8 @@
     "image": "../../../docs/art/animations/sources/thorn-guard.source.png",
     "width": 1774,
     "height": 887,
-    "transparentPixels": 1145172,
-    "partialAlphaPixels": 426861,
-    "opaquePixels": 1505
+    "transparentPixels": 1126491,
+    "partialAlphaPixels": 446290,
+    "opaquePixels": 757
   }
 }

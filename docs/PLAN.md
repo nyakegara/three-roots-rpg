@@ -2,6 +2,9 @@
 
 ## Current State — 18 декабря 2026
 
+Обновлены [Кабачок-крепыш и камень](screenshots/guard-combat.png), [проводник](screenshots/guard-guide-introduction.png) и [удар](screenshots/guard-hd-combat-melee.png).
+Release и 903 теста прошли. Для атаки используется лист v2 с ячейками 128×160, стандартный экспорт остаётся резервным.
+
 В [меню](screenshots/props-campaign-select.png) выбраны бумажные силуэты. Камни, кусты и брёвна получили спрайты и полупрозрачные тени.
 Release и 902 теста прошли. Проверены [день](screenshots/props-combat.png), [ночь](screenshots/props-combat-night.png) и [застава](screenshots/props-combat-outpost.png). На заставе заметен повтор одного валуна.
 

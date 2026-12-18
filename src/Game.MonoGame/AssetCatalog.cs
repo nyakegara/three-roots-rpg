@@ -209,14 +209,17 @@ internal sealed class AssetCatalog : IDisposable
                      "unit.undead.vetala.actions", "unit.undead.asura-preta.actions" })
         {
             var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", key + ".png");
+            var revised = Path.ChangeExtension(path, "v2.png");
+            if (File.Exists(revised)) path = revised;
             if (!File.Exists(path)) continue;
             try
             {
                 using var stream = File.OpenRead(path);
                 var texture = LoadPremultiplied(device, stream, out _);
-                var cellWidth = texture.Width == 768 ? 192 : 64;
-                var cellHeight = texture.Width == 768 ? 192 : 80;
-                var supported = texture.Width == 256 && texture.Height is 160 or 320 ||
+                var cellWidth = texture.Width / 4;
+                var cellHeight = texture.Width == 768 ? 192 : cellWidth * 5 / 4;
+                var supported = texture.Width == 512 && texture.Height == 320 ||
+                    texture.Width == 256 && texture.Height is 160 or 320 ||
                     texture.Width == 768 && texture.Height is 192 or 384;
                 if (supported)
                 {
@@ -309,9 +312,9 @@ internal sealed class AssetCatalog : IDisposable
         var wide = texture.Width == 768;
         var index = wide ? new[] { 0, 1, 1, 2, 2, 3, 3, 0 }[Math.Clamp(frame, 0, 7)]
             + (secondary && texture.Height == 384 ? 4 : 0)
-            : Math.Clamp(frame, 0, 7) + (secondary && texture.Height == 320 ? 8 : 0);
-        var cellWidth = wide ? 192 : 64;
-        var cellHeight = wide ? 192 : 80;
+            : Math.Clamp(frame, 0, 7) + (secondary && texture.Width == 256 && texture.Height == 320 ? 8 : 0);
+        var cellWidth = texture.Width / 4;
+        var cellHeight = wide ? 192 : cellWidth * 5 / 4;
         var source = _actionFrameBounds[key][index];
         if (source.IsEmpty)
             source = new Rectangle(index % 4 * cellWidth, index / 4 * cellHeight, cellWidth, cellHeight);
