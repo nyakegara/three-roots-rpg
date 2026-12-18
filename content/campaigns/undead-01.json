@@ -1,30 +1,410 @@
 {
   "id": "undead-01",
+  "contentVersion": 1,
   "name": "Сад без рассвета",
-  "description": "Морвен собирает забытые имена и пытается остановить флору, чьи корни проросли в древний некрополь.",
+  "description": "Морвен возвращается в некрополь через несколько дней после затопления долины. Корни вскрыли старые могилы, а у переправы ждут те, кому она обещала вернуть близких.",
   "playerFactionId": "undead",
   "enemyFactionId": "flora",
   "mapFile": "../maps/undead-01.json",
   "hero": { "id": "morven", "name": "Морвен", "startingGold": 260 },
-  "recruitment": [
-    { "unitId": "undead.utburd", "startingStock": 12 },
-    { "unitId": "undead.silat", "startingStock": 8 },
-    { "unitId": "undead.nachzehrer", "startingStock": 7 },
-    { "unitId": "undead.vetala", "startingStock": 8 },
-    { "unitId": "undead.asura-preta", "startingStock": 3 }
+  "startingArmy": [
+    { "unitId": "undead.utburd", "count": 12 },
+    { "unitId": "undead.silat", "count": 5 }
+  ],
+  "recruitmentSites": [
+    {
+      "id": "undead-gate-t1",
+      "pointOfInterestId": "undead-gate-t1",
+      "factionId": "undead",
+      "offers": [
+        { "unitId": "undead.utburd", "startingStock": 12 },
+        { "unitId": "undead.silat", "startingStock": 8 }
+      ]
+    },
+    {
+      "id": "undead-burial-yard-t2",
+      "pointOfInterestId": "undead-burial-yard-t2",
+      "factionId": "undead",
+      "introducedInContentVersion": 1,
+      "offers": [
+        { "unitId": "undead.vetala", "startingStock": 5 },
+        { "unitId": "undead.nachzehrer", "startingStock": 4 }
+      ]
+    },
+    {
+      "id": "undead-bell-t3",
+      "pointOfInterestId": "undead-bell-t3",
+      "factionId": "undead",
+      "introducedInContentVersion": 1,
+      "offers": [ { "unitId": "undead.asura-preta", "startingStock": 3 } ]
+    }
   ],
   "quests": [
-    { "id": "name-garden", "title": "Сад имён", "pointOfInterestId": "name-garden", "choices": [
-      { "id": "remember", "description": "Сохранить имена умерших: -15 золота, +2 репутация.", "goldChange": -15, "reputationChange": 2 },
-      { "id": "erase", "description": "Стереть записи ради тишины: +50 золота, -1 репутация.", "goldChange": 50, "reputationChange": -1 }
-    ] },
-    { "id": "root-vault", "title": "Корни в склепе", "pointOfInterestId": "root-vault", "choices": [
-      { "id": "seal", "description": "Запечатать проход: +20 золота, +1 репутация.", "goldChange": 20, "reputationChange": 1 },
-      { "id": "redirect", "description": "Направить корни к полям: +45 золота.", "goldChange": 45, "reputationChange": 0 }
-    ] },
-    { "id": "last-refrain", "title": "Последний перезвон", "pointOfInterestId": "last-refrain", "choices": [
-      { "id": "silence", "description": "Упокоить хор: +25 золота, +2 репутация.", "goldChange": 25, "reputationChange": 2 },
-      { "id": "awaken", "description": "Разбудить хор для битвы: +60 золота, -1 репутация.", "goldChange": 60, "reputationChange": -1 }
-    ] }
-  ]
+    {
+      "id": "arrival",
+      "title": "Кого ещё ждут",
+      "pointOfInterestId": "arrival",
+      "narrative": "У восточных ворот мать узнаёт плащ сына. Погибший страж знал тропу к мельнице, где ещё ждут помощи.",
+      "dialogue": {
+        "backgroundKey": "scene.undead.name-garden",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "mother", "name": "Мать стража", "portraitKey": "vn.avatar.mother", "actorSpriteKey": "vn.actor.mother", "avatarKey": "vn.avatar.mother" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" }
+        ],
+        "lines": [
+          { "speakerId": "mother", "text": "Это его лента. Видишь, край синий? Я сама подрубала." },
+          { "speakerId": "morwen", "text": "Погоди. У затвора нашли двоих в одинаковых плащах. Куда ты её пришила?" },
+          { "speakerId": "mother", "text": "С изнанки, под ворот. Он смеялся, что я всё ещё мечу ему одежду, как маленькому." },
+          { "speakerId": "morwen", "text": "Вот она. Значит, здесь твой сын." },
+          { "speakerId": "edric", "text": "Морвен, с той стороны опять подали знак. На крыше у мельницы ещё люди." },
+          { "speakerId": "morwen", "text": "Книги у меня нет. С утра сверяю бирки. Если бы не ты, я бы до вечера его искала." },
+          { "speakerId": "mother", "text": "Зачем он тебе? Ты ведь сказала, я смогу его похоронить." },
+          { "speakerId": "morwen", "text": "Твой сын ходил к мельнице по гребню старой насыпи. Вода скрыла тропу. Никто из нас её не найдёт." },
+          { "speakerId": "edric", "text": "Я пойду за ним с верёвкой. А когда выведем последнего, ты его отпустишь?" },
+          { "speakerId": "morwen", "text": "Да. Пока все не выйдут, я его не отпущу. А после дам ему покой." },
+          { "speakerId": "mother", "text": "Он всегда шёл первым. А я потом стояла у ворот и считала, все ли вернулись." },
+          { "speakerId": "morwen", "text": "Я ударю в колокол, как только он вернётся. Обещаю." }
+        ]
+      },
+      "choices": [ { "id": "begin", "description": "Позвать сына и отправить его с Эдриком к мельнице.", "goldChange": 0, "reputationChange": 0 } ]
+    },
+    {
+      "id": "name-garden",
+      "title": "Сад имён",
+      "pointOfInterestId": "name-garden",
+      "narrative": "В описи Морвен рядом с именами погибшей смены стоят имена стражей, которые служат ей десятки лет. Эдрик просит разрешения снять копии для семей.",
+      "dialogue": {
+        "backgroundKey": "scene.undead.name-garden",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "mother", "name": "Мать стража", "portraitKey": "vn.avatar.mother", "actorSpriteKey": "vn.actor.mother", "avatarKey": "vn.avatar.mother" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" }
+        ],
+        "lines": [
+          { "speakerId": "mother", "text": "Я нашла, где он лежит. А вон те женщины с утра ходят от камня к камню. Можно нам переписать имена?" },
+          { "speakerId": "morwen", "text": "Можно посмотреть. Только придержи лист за угол, он ещё сырой." },
+          { "speakerId": "edric", "text": "Постой. У затвора погибла одна смена. Откуда здесь столько имён?" },
+          { "speakerId": "morwen", "text": "Это моя опись. Сегодня я внесла в неё погибших у затвора. А в начале — старый караул." },
+          { "speakerId": "mother", "text": "Тут у одного и того же человека каждый год новая отметка. Что она значит?" },
+          { "speakerId": "morwen", "text": "Что он заступил на службу." },
+          { "speakerId": "edric", "text": "Сорок лет подряд? Я ещё мальчишкой видел его могилу." },
+          { "speakerId": "morwen", "text": "И кто из вас за эти сорок лет хоть раз пришёл к нему?" },
+          { "speakerId": "mother", "text": "Ты уж прости, я и не знала, что за дальней стеной тоже хоронят." },
+          { "speakerId": "morwen", "text": "Меня там похоронили первой. Когда плита раскололась, спросить, как меня звали, было уже не у кого." },
+          { "speakerId": "edric", "text": "Дай мне до вечера опись. Я сниму копии для семей. Одну оставим в Доме колокола." },
+          { "speakerId": "morwen", "text": "Всю целиком? Даже первые листы?" }
+        ]
+      },
+      "choices": [
+        { "id": "share-copy", "description": "Разрешить семьям сделать копии описи. +1 репутация.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "keep-book", "description": "Оставить единственную опись у Морвен. +60 золота.", "goldChange": 60, "reputationChange": 0 }
+      ]
+    },
+    {
+      "id": "root-vault",
+      "title": "Корни в склепе",
+      "pointOfInterestId": "root-vault",
+      "narrative": "Из рощи к полям ведёт подземный ход. Только там можно пронести раненых на носилках. Чтобы оставить ход открытым, придётся направить корни под посевы.",
+      "dialogue": {
+        "backgroundKey": "scene.undead.crypt",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "watchman", "name": "Старый страж", "portraitKey": "vn.avatar.watchman", "actorSpriteKey": "vn.actor.watchman", "avatarKey": "vn.avatar.watchman" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" }
+        ],
+        "lines": [
+          { "speakerId": "watchman", "text": "Осторожно, ступенька шатается. Ночью корень поддел плиту, и весь ряд разошёлся." },
+          { "speakerId": "morwen", "text": "А ты как вышел? Я запирала склеп." },
+          { "speakerId": "edric", "text": "Вон там пролом. Проём широкий. Носилки пройдут?" },
+          { "speakerId": "watchman", "text": "По нижнему ходу — да. Он тянется от рощи до самых полей. А по этим лестницам и вдвоём носилки не развернуть." },
+          { "speakerId": "morwen", "text": "Можно заложить пролом и подпереть свод. Тогда корни до посевов не доберутся." },
+          { "speakerId": "edric", "text": "В роще дети и раненые. Если начнётся бой, как я их оттуда выведу?" },
+          { "speakerId": "morwen", "text": "А если разобрать кладку со стороны полей? Куда пойдут корни?" },
+          { "speakerId": "watchman", "text": "Прямо под озимые. Вон что они с камнем сделали. От хлеба там мало что останется." },
+          { "speakerId": "edric", "text": "Значит, либо мы теряем хлеб, либо я оставляю людей за стеной." },
+          { "speakerId": "morwen", "text": "Обе лестницы оставьте. Я скажу, что делать с нижним ходом." }
+        ]
+      },
+      "choices": [
+        { "id": "seal-path", "description": "Запечатать ход. Спасти посевы, отрезав раненым выход. +1 репутация.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "divert-roots", "description": "Пожертвовать посевами и оставить ход открытым. +75 золота.", "goldChange": 75, "reputationChange": 0 }
+      ]
+    },
+    {
+      "id": "fugitives",
+      "title": "Те, кто ушёл",
+      "pointOfInterestId": "fugitives",
+      "narrative": "Лиара укрыла стражей, выбравшихся из расколотых склепов. Старший из них помнит, как Морвен вернула себе имя и впервые приказала ему остаться.",
+      "dialogue": {
+        "backgroundKey": "scene.undead.grove",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "liara", "name": "Лиара", "portraitKey": "portrait.flora", "actorSpriteKey": "hero.flora" },
+          { "id": "watchman", "name": "Старый страж", "portraitKey": "vn.avatar.watchman", "actorSpriteKey": "vn.actor.watchman", "avatarKey": "vn.avatar.watchman" }
+        ],
+        "lines": [
+          { "speakerId": "liara", "text": "Когда мы спасли остров, я привезла сюда несколько ростков. Успела высадить их до потопа. А теперь их корни вскрыли ваши могилы." },
+          { "speakerId": "morwen", "text": "Тогда ты знаешь, кого я ищу. Где мой караул?" },
+          { "speakerId": "watchman", "text": "Здесь мы. Когда лопнули плиты, я впервые за сорок лет смог уйти с поста. И остальные за мной." },
+          { "speakerId": "liara", "text": "Я видела, как они выбирались из-под плит. Больше я к ним никого не пущу." },
+          { "speakerId": "morwen", "text": "Ты попросил у неё защиты? От меня?" },
+          { "speakerId": "watchman", "text": "Помнишь, как мы с тобой искали последний осколок? Ты обещала, что я уйду, как только мы сложим твоё имя." },
+          { "speakerId": "morwen", "text": "Ты остался. Я помню, как ты стоял у двери до самого утра." },
+          { "speakerId": "watchman", "text": "Ты окликнула меня по имени и велела ждать. А утром так и не сказала, что можно идти." },
+          { "speakerId": "liara", "text": "Так вот зачем ты ходишь от дома к дому и спрашиваешь, как звали погибших." },
+          { "speakerId": "morwen", "text": "Без имени я могу позвать мёртвого на одно дело. Он сделает, что я прошу, и уйдёт." },
+          { "speakerId": "watchman", "text": "А если знаешь имя, можешь велеть ему остаться. Спроси у неё, сколько нас таких." },
+          { "speakerId": "morwen", "text": "Хватит. К вечеру я буду у колокольни. Если караул не вернётся, я приду за ним сама." }
+        ]
+      },
+      "choices": [ { "id": "demand-guard", "description": "Потребовать отдать беглецов и идти к колокольне.", "goldChange": 0, "reputationChange": 0 } ]
+    },
+    {
+      "id": "last-refrain",
+      "title": "Последний перезвон",
+      "pointOfInterestId": "last-refrain",
+      "narrative": "Страж вывел людей от мельницы. Его мать всю ночь ждала колокольного звона. Теперь Морвен решает, отпустить ли погибшую смену или послать её на штурм.",
+      "dialogue": {
+        "backgroundKey": "scene.undead.grove",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "mother", "name": "Мать стража", "portraitKey": "vn.avatar.mother", "actorSpriteKey": "vn.actor.mother", "avatarKey": "vn.avatar.mother" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" },
+          { "id": "choir", "name": "Хор мёртвых", "portraitKey": "vn.avatar.choir", "actorSpriteKey": "vn.actor.choir", "avatarKey": "vn.avatar.choir", "visibleFromLine": 6 }
+        ],
+        "lines": [
+          { "speakerId": "mother", "text": "Я пересчитала всех, кого привели от мельницы. Даже старик, что ногу сломал, дома. Где мой сын?" },
+          { "speakerId": "morwen", "text": "У колокольни. Я велела ему дождаться меня." },
+          { "speakerId": "mother", "text": "А мне ты велела ждать звона. Я всю ночь не ложилась." },
+          { "speakerId": "edric", "text": "Он вывел последнего ещё засветло. Я сам снял верёвку. Почему ты его держишь?" },
+          { "speakerId": "mother", "text": "Ты у каждой из нас спрашивала, как звали наших детей. Вот для чего?" },
+          { "speakerId": "morwen", "text": "Мне нужна вся смена. К утру мы пойдём на рощу." },
+          { "speakerId": "choir", "text": "Мы здесь. Все пятеро." },
+          { "speakerId": "mother", "text": "Сынок, ты меня слышишь?" },
+          { "speakerId": "choir", "text": "Слышим, матушка." },
+          { "speakerId": "mother", "text": "Я ведь только его спросила…" },
+          { "speakerId": "edric", "text": "Тогда к утру я буду там. Попробую вывести тех, кого ты ещё не успела поставить в строй." },
+          { "speakerId": "morwen", "text": "Ступай. Плотина и обе переправы уже у меня." },
+          { "speakerId": "choir", "text": "Мы своё отстояли. Отпусти нас." },
+          { "speakerId": "mother", "text": "Хоть раз сдержи слово. Дай мне самой ударить в колокол." },
+          { "speakerId": "morwen", "text": "Один удар — и смена свободна. Два — и они идут со мной. Отойди от верёвки." }
+        ]
+      },
+      "choices": [
+        { "id": "lay-to-rest", "description": "Один удар. Дать смене покой. +100 золота, +1 репутация.", "goldChange": 100, "reputationChange": 1 },
+        { "id": "raise-watch", "description": "Ударить дважды. Поднять смену для осады. 2 веталы и 2 нахцерера.", "goldChange": 0, "reputationChange": -1,
+          "grantedArmy": [ { "unitId": "undead.vetala", "count": 2 }, { "unitId": "undead.nachzehrer", "count": 2 } ] }
+      ]
+    },
+    {
+      "id": "final-resolution",
+      "title": "Пепел и ключи",
+      "pointOfInterestId": "final-resolution",
+      "narrative": "Роща пала. Караул Морвен держит плотину и переправы. В обмен на обещание больше не поднимать воду комендант прислал ключи от цитадели. Осталось решить судьбу Лиары и беглецов.",
+      "dialogue": {
+        "backgroundKey": "scene.undead.grove",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "liara", "name": "Лиара", "portraitKey": "portrait.flora", "actorSpriteKey": "hero.flora", "avatarKey": "portrait.flora" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" }
+        ],
+        "lines": [
+          { "speakerId": "edric", "text": "Комендант прислал ключи от цитадели. Он просил передать, что в низине всё ещё живут люди." },
+          { "speakerId": "morwen", "text": "Я помню уговор. Вода больше не поднимется." },
+          { "speakerId": "liara", "text": "Тогда зачем твой караул остался на плотине?" },
+          { "speakerId": "morwen", "text": "Чтобы завтра в цитадели не нашлось ещё одного человека, который решит, какой двор можно затопить." },
+          { "speakerId": "edric", "text": "А если завтра это решишь ты?" },
+          { "speakerId": "morwen", "text": "Тогда приказ будет один. И его исполнят." },
+          { "speakerId": "liara", "text": "Ты ведь ещё у первых могил знала, что тебе понадобится войско." },
+          { "speakerId": "morwen", "text": "Да. Ещё в тот день, когда закрыли затвор. Теперь и живые будут подчиняться мне." },
+          { "speakerId": "edric", "text": "Я вывел часть людей из низины. Они мне верят. И я расскажу им, за что комендант отдал ключи." },
+          { "speakerId": "morwen", "text": "Я не отдам долине ключи от плотины. Можешь так им и передать." },
+          { "speakerId": "liara", "text": "Мои люди сложили оружие. Что ты сделаешь с теми, кто просил у меня защиты?" },
+          { "speakerId": "morwen", "text": "Позови старшего. Пусть слышит, что я решу." }
+        ]
+      },
+      "choices": [
+        { "id": "deal", "description": "Предложить Лиаре жизнь в обмен на старый караул.", "goldChange": 0, "reputationChange": 0 },
+        { "id": "execute", "description": "Казнить Лиару и замкнуть кольцо вокруг беглецов.", "goldChange": 0, "reputationChange": -1 }
+      ]
+    },
+    {
+      "id": "ferryman",
+      "title": "Кормчий",
+      "pointOfInterestId": "ferryman",
+      "narrative": "Кормчий с разбитой лодки жив. Мёртвые заставляют его по ночам перевозить отряды. За свободу он готов показать короткий путь от пристани к воротам.",
+      "isOptional": true,
+      "dialogue": {
+        "backgroundKey": "scene.undead.pier",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "ferryman", "name": "Кормчий", "portraitKey": "vn.avatar.ferryman", "actorSpriteKey": "vn.actor.ferryman", "avatarKey": "vn.avatar.ferryman" }
+        ],
+        "lines": [
+          { "speakerId": "ferryman", "text": "Если вы за лодкой, я до темноты на воду не выйду. Хоть раз бы поспать на сухом." },
+          { "speakerId": "morwen", "text": "Твою лодку нашли разбитой у Дома колокола. Там до сих пор думают, что ты утонул." },
+          { "speakerId": "ferryman", "text": "Я выплыл. Тут-то твои меня и взяли. С тех пор каждую ночь вожу их через протоку." },
+          { "speakerId": "morwen", "text": "Днём её с берега не разглядишь. Как ты в темноте находишь вход?" },
+          { "speakerId": "ferryman", "text": "У старой ивы два ствола. Между ними кол вбит. Я его веслом нащупываю." },
+          { "speakerId": "morwen", "text": "А если ты покажешь моим, где искать?" },
+          { "speakerId": "ferryman", "text": "Покажу. И по берегу проведу, там от пристани до ворот вдвое короче. Только после этого я домой." },
+          { "speakerId": "morwen", "text": "Сегодня ночью на том берегу меня ждёт ещё один отряд." },
+          { "speakerId": "ferryman", "text": "За ним пойдёшь ты. А меня дома девчонка ждёт. Ей уже, поди, сказали, что отца нет." },
+          { "speakerId": "morwen", "text": "Оставь пока вёсла." }
+        ]
+      },
+      "choices": [
+        { "id": "release-ferryman", "description": "Отпустить его домой и открыть короткий проход.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "keep-ferryman", "description": "Оставить его при пристани. Получить 4 утбурда и 2 силата.", "goldChange": 0, "reputationChange": 0,
+          "grantedArmy": [ { "unitId": "undead.utburd", "count": 4 }, { "unitId": "undead.silat", "count": 2 } ] }
+      ]
+    },
+    {
+      "id": "scribe-ledger",
+      "title": "Два распоряжения",
+      "pointOfInterestId": "scribe-ledger",
+      "narrative": "В списке из таможни нет верхних дворов. У писаря сохранились черновик и два распоряжения о посадке в лодки. Эдрик хочет сверить бумаги при свидетелях.",
+      "isOptional": true,
+      "dialogue": {
+        "backgroundKey": "scene.undead.name-garden",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "scribe", "name": "Писарь", "portraitKey": "portrait.human.scribe", "actorSpriteKey": "vn.actor.scribe", "avatarKey": "vn.avatar.scribe" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" }
+        ],
+        "lines": [
+          { "speakerId": "scribe", "text": "Вот обе бумаги. На этой печать коменданта. На другой — подпись начальника пристани." },
+          { "speakerId": "edric", "text": "Комендант велел вывозить по дворам, в порядке очереди. А здесь велено брать ровно столько, сколько мест в лодках." },
+          { "speakerId": "scribe", "text": "Последняя лодка вмещала девятерых. В первом дворе жили двенадцать." },
+          { "speakerId": "morwen", "text": "И ты вычеркнул весь двор?" },
+          { "speakerId": "scribe", "text": "Весь. И ещё два за ним. А вписал соседей. Как раз девять человек." },
+          { "speakerId": "edric", "text": "В таможне я видел чистый список. Откуда мне было знать, что ты его переписал?" },
+          { "speakerId": "scribe", "text": "Поднеси к свету. На нижнем листе остались следы пера. Видишь, чьи имена были первыми?" },
+          { "speakerId": "morwen", "text": "Вижу. А зачем ты сохранил черновик?" },
+          { "speakerId": "scribe", "text": "Думал, если станут судить, покажу оба приказа. Скажу, что не мог исполнить сразу два." },
+          { "speakerId": "edric", "text": "Кого посадить в лодку, ты всё-таки выбрал сам. Пойдём в Дом колокола. Скажешь им, как выбрал." },
+          { "speakerId": "morwen", "text": "Постой, капитан. Он мне с порога кошель суёт. За что ты платишь, писарь?" },
+          { "speakerId": "scribe", "text": "За то, чтобы эти бумаги остались у тебя. Я им в глаза смотреть не могу." }
+        ]
+      },
+      "choices": [
+        { "id": "tell-families", "description": "Передать копии семьям и Эдрику. +1 репутация.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "sell-silence", "description": "Продать писарю молчание. +100 золота.", "goldChange": 100, "reputationChange": 0 }
+      ]
+    },
+    {
+      "id": "seed-cart",
+      "title": "Последние саженцы",
+      "pointOfInterestId": "seed-cart",
+      "narrative": "Садовник пытается вывезти из рощи молодые деревья. Если пропустить телегу, он освободит дорогу у колокольни. За воз с припасами на пристани хорошо заплатят.",
+      "isOptional": true,
+      "dialogue": {
+        "backgroundKey": "scene.undead.name-garden",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "gardener", "name": "Садовник", "portraitKey": "vn.avatar.gardener", "actorSpriteKey": "vn.actor.gardener", "avatarKey": "vn.avatar.gardener" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" }
+        ],
+        "lines": [
+          { "speakerId": "gardener", "text": "Пропустите телегу, пожалуйста. Пока мы тут стоим, земля на корнях сохнет." },
+          { "speakerId": "morwen", "text": "Везёшь в рощу?" },
+          { "speakerId": "gardener", "text": "Из рощи. Я успел выкопать молодые деревца. Если довезу до воды, хоть эти приживутся." },
+          { "speakerId": "edric", "text": "Дальше у колокольни дорогу разворотило. Там корень поперёк колеи в рост человека." },
+          { "speakerId": "morwen", "text": "Как же ты с возом проедешь?" },
+          { "speakerId": "gardener", "text": "Я его отведу. Видите, где он пустил тонкие отростки? Стоит их прикопать, и он сам туда потянется." },
+          { "speakerId": "edric", "text": "Тогда и мы пройдём напрямик к Погребальному двору." },
+          { "speakerId": "morwen", "text": "А что у тебя под рогожей? Мешки с зерном?" },
+          { "speakerId": "gardener", "text": "С овсом. Ещё вёдра, лопаты, мотки верёвки. Заберёте лошадь или воз — мне всё это здесь бросать." },
+          { "speakerId": "morwen", "text": "Стой у обочины. Воз с поклажей на пристани купят охотно." }
+        ]
+      },
+      "choices": [
+        { "id": "let-seeds-pass", "description": "Пропустить телегу и открыть короткую дорогу к найму.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "take-supplies", "description": "Продать воз с припасами. +110 золота.", "goldChange": 110, "reputationChange": 0 }
+      ]
+    },
+    {
+      "id": "first-watchman",
+      "title": "Первый караульный",
+      "pointOfInterestId": "first-watchman",
+      "narrative": "Старый страж узнал на поясе Морвен свой знак увольнения. Он сдал ключи сорок лет назад, а обещанного знака так и не получил.",
+      "isOptional": true,
+      "dialogue": {
+        "backgroundKey": "scene.undead.crypt",
+        "participants": [
+          { "id": "morwen", "name": "Морвен", "portraitKey": "portrait.undead", "actorSpriteKey": "vn.actor.morwen", "avatarKey": "vn.avatar.morwen" },
+          { "id": "watchman", "name": "Старый страж", "portraitKey": "vn.avatar.watchman", "actorSpriteKey": "vn.actor.watchman", "avatarKey": "vn.avatar.watchman" },
+          { "id": "edric", "name": "Эдрик", "portraitKey": "portrait.human", "actorSpriteKey": "vn.actor.edric", "avatarKey": "vn.avatar.edric" }
+        ],
+        "lines": [
+          { "speakerId": "watchman", "text": "Я пришёл за своим знаком. Ты до сих пор носишь его на поясе." },
+          { "speakerId": "morwen", "text": "Ты узнал его после стольких лет?" },
+          { "speakerId": "watchman", "text": "Видишь зарубку у самого края? Я сделал её в ту ночь, когда нашёл последнюю букву твоего имени." },
+          { "speakerId": "edric", "text": "Что это за знак?" },
+          { "speakerId": "morwen", "text": "При смене караула страж сдаёт ключи. Взамен получает знак, что служба окончена." },
+          { "speakerId": "watchman", "text": "Я сдал ключи. Ты велела мне остаться до утра. Утром у ворот уже стояла новая смена, а я всё ждал." },
+          { "speakerId": "edric", "text": "Ты знала, что он не может ослушаться. Зачем ты его оставила?" },
+          { "speakerId": "morwen", "text": "Он один знал, где моя плита. Я боялась, что он уйдёт, камень снова расколется и я опять забуду, кто я." },
+          { "speakerId": "watchman", "text": "А ты хоть раз за эти годы спросила, каково мне стоять у твоей двери?" },
+          { "speakerId": "morwen", "text": "Вот твоя запись. Здесь, внизу, моей рукой написано, когда я должна была тебя отпустить." }
+        ]
+      },
+      "choices": [
+        { "id": "return-sign", "description": "Вернуть ему знак и отпустить. +1 репутация.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "destroy-record", "description": "Сжечь запись об увольнении. Оставить стража на службе. +2 веталы.", "goldChange": 0, "reputationChange": -1,
+          "grantedArmy": [ { "unitId": "undead.vetala", "count": 2 } ] }
+      ]
+    }
+  ],
+  "encounters": [
+    { "id": "roots-at-gate", "pointOfInterestId": "roots-at-gate", "name": "Корни у ворот", "seed": 41001, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 9 }, { "unitId": "flora.sprout", "count": 4 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 70, "safetyArmy": [ { "unitId": "undead.utburd", "count": 12 }, { "unitId": "undead.silat", "count": 5 } ] },
+    { "id": "overgrown-lane", "pointOfInterestId": "overgrown-lane", "name": "Заросшая аллея", "seed": 41002, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 12 }, { "unitId": "flora.sprout", "count": 6 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 80, "safetyArmy": [ { "unitId": "undead.utburd", "count": 13 }, { "unitId": "undead.silat", "count": 6 } ] },
+    { "id": "crypt-breach", "pointOfInterestId": "crypt-breach", "name": "Подземные корни", "seed": 41003, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 10 }, { "unitId": "flora.sprout", "count": 5 }, { "unitId": "flora.ember-bloom", "count": 2 }, { "unitId": "flora.pod-slinger", "count": 2 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 95, "safetyArmy": [ { "unitId": "undead.utburd", "count": 12 }, { "unitId": "undead.silat", "count": 6 }, { "unitId": "undead.vetala", "count": 2 }, { "unitId": "undead.nachzehrer", "count": 1 } ] },
+    { "id": "west-stairs", "pointOfInterestId": "west-stairs", "name": "Западная лестница", "seed": 41004, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 12 }, { "unitId": "flora.sprout", "count": 5 }, { "unitId": "flora.ember-bloom", "count": 3 }, { "unitId": "flora.pod-slinger", "count": 3 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 105, "safetyArmy": [ { "unitId": "undead.utburd", "count": 13 }, { "unitId": "undead.silat", "count": 7 }, { "unitId": "undead.vetala", "count": 2 }, { "unitId": "undead.nachzehrer", "count": 2 } ] },
+    { "id": "flowering-walls", "pointOfInterestId": "flowering-walls", "name": "Под цветущими деревьями", "seed": 41005, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 14 }, { "unitId": "flora.sprout", "count": 6 }, { "unitId": "flora.ember-bloom", "count": 4 }, { "unitId": "flora.pod-slinger", "count": 3 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 115, "safetyArmy": [ { "unitId": "undead.utburd", "count": 14 }, { "unitId": "undead.silat", "count": 7 }, { "unitId": "undead.vetala", "count": 3 }, { "unitId": "undead.nachzehrer", "count": 2 } ] },
+    { "id": "bell-tower-watch", "pointOfInterestId": "bell-tower-watch", "name": "Дозор у колокольни", "seed": 41006, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 16 }, { "unitId": "flora.sprout", "count": 6 }, { "unitId": "flora.ember-bloom", "count": 4 }, { "unitId": "flora.pod-slinger", "count": 5 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 130, "safetyArmy": [ { "unitId": "undead.utburd", "count": 15 }, { "unitId": "undead.silat", "count": 8 }, { "unitId": "undead.vetala", "count": 3 }, { "unitId": "undead.nachzehrer", "count": 3 } ] },
+    { "id": "west-wall", "pointOfInterestId": "west-wall", "name": "Западная стена", "seed": 41007, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 14 }, { "unitId": "flora.sprout", "count": 6 }, { "unitId": "flora.ember-bloom", "count": 4 }, { "unitId": "flora.pod-slinger", "count": 4 }, { "unitId": "flora.root-warden", "count": 1 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 160, "safetyArmy": [ { "unitId": "undead.utburd", "count": 15 }, { "unitId": "undead.silat", "count": 8 }, { "unitId": "undead.vetala", "count": 4 }, { "unitId": "undead.nachzehrer", "count": 3 }, { "unitId": "undead.asura-preta", "count": 1 } ] },
+    { "id": "last-grove", "pointOfInterestId": "last-grove", "name": "Последняя роща", "seed": 41008, "enemyArmy": [ { "unitId": "flora.root-warden", "count": 1 }, { "unitId": "flora.pod-slinger", "count": 5 }, { "unitId": "flora.thorn-guard", "count": 16 }, { "unitId": "flora.ember-bloom", "count": 5 }, { "unitId": "flora.root-warden", "count": 1 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 250, "safetyArmy": [ { "unitId": "undead.utburd", "count": 16 }, { "unitId": "undead.silat", "count": 9 }, { "unitId": "undead.vetala", "count": 4 }, { "unitId": "undead.nachzehrer", "count": 4 }, { "unitId": "undead.asura-preta", "count": 2 } ] },
+    { "id": "dock-raiders", "pointOfInterestId": "dock-raiders", "name": "Мародёры у пристани", "seed": 41009, "enemyFactionId": "human", "enemyArmy": [ { "unitId": "human.militia", "count": 8 }, { "unitId": "human.longbow", "count": 3 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 65 },
+    { "id": "unruly-watch", "pointOfInterestId": "unruly-watch", "name": "Непокорный караул", "seed": 41010, "enemyFactionId": "undead", "enemyArmy": [ { "unitId": "undead.utburd", "count": 6 }, { "unitId": "undead.silat", "count": 3 }, { "unitId": "undead.vetala", "count": 1 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 80 },
+    { "id": "salt-cache", "pointOfInterestId": "salt-cache", "name": "Стражи соляного тайника", "seed": 41011, "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 8 }, { "unitId": "flora.sprout", "count": 4 }, { "unitId": "flora.ember-bloom", "count": 3 }, { "unitId": "flora.pod-slinger", "count": 2 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 105 }
+  ],
+  "progression": {
+    "encounters": {
+      "roots-at-gate": { "questId": "arrival", "choiceId": "begin" },
+      "overgrown-lane": { "requiredEncounterIds": [ "roots-at-gate" ] },
+      "crypt-breach": { "requiredEncounterIds": [ "overgrown-lane" ], "questId": "name-garden" },
+      "west-stairs": { "requiredEncounterIds": [ "crypt-breach" ], "questId": "root-vault" },
+      "flowering-walls": { "requiredEncounterIds": [ "west-stairs" ] },
+      "bell-tower-watch": { "requiredEncounterIds": [ "flowering-walls" ], "questId": "fugitives" },
+      "west-wall": { "requiredEncounterIds": [ "bell-tower-watch" ], "questId": "last-refrain" },
+      "last-grove": { "requiredEncounterIds": [ "west-wall" ] },
+      "dock-raiders": { "questId": "arrival" },
+      "unruly-watch": { "requiredEncounterIds": [ "overgrown-lane" ] },
+      "salt-cache": { "requiredEncounterIds": [ "west-stairs" ] }
+    },
+    "quests": {
+      "name-garden": { "requiredEncounterIds": [ "overgrown-lane" ] },
+      "root-vault": { "requiredEncounterIds": [ "crypt-breach" ] },
+      "fugitives": { "requiredEncounterIds": [ "flowering-walls" ] },
+      "last-refrain": { "requiredEncounterIds": [ "bell-tower-watch" ] },
+      "final-resolution": { "requiredEncounterIds": [ "last-grove" ] },
+      "ferryman": { "requiredEncounterIds": [ "roots-at-gate" ] },
+      "scribe-ledger": { "requiredEncounterIds": [ "overgrown-lane" ] },
+      "seed-cart": { "requiredEncounterIds": [ "crypt-breach" ] },
+      "first-watchman": { "requiredEncounterIds": [ "flowering-walls" ] }
+    },
+    "recruitmentSites": {
+      "undead-burial-yard-t2": { "requiredEncounterIds": [ "overgrown-lane" ] },
+      "undead-bell-t3": { "requiredEncounterIds": [ "bell-tower-watch" ] }
+    },
+    "choiceUnlocks": {
+      "ferryman-shortcut": { "questId": "ferryman", "choiceId": "release-ferryman" },
+      "gardener-shortcut": { "questId": "seed-cart", "choiceId": "let-seeds-pass" }
+    },
+    "victoryEncounterId": "last-grove",
+    "victoryQuestId": "final-resolution",
+    "defeatOnArmyWipe": true
+  }
 }

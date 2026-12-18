@@ -44,6 +44,10 @@ internal sealed class QuestDialoguePlayback
         _choiceMade = true;
         DialogueLine[] replies = (_quest.Id, choiceId) switch
         {
+            ("pasture-choice", "help") => [new("liara", "Отведи дочь к дому. За стадом я схожу сама."),
+                new("farmer", "Там в изгороди лаз, за старой грушей. Через него и зайдёшь.")],
+            ("pasture-choice", "refuse") => [new("liara", "До вечера соберёте вещи. Загоны оставьте открытыми."),
+                new("farmer", "Слышали, соседи? Беритесь за вилы.")],
             ("citadel-briefing", "begin") => [new("commander", "На том берегу ждут сигнала. Дважды махнёшь факелом, лодки отчалят."), new("edric", "Дважды. Передай гребцам, пусть пока держатся у берега.")],
             ("bell-house", "take-testimony") => [new("edric", "Как я узнаю вашу лодку?"), new("caretaker", "У неё борт синий. Звонарь сам красил. У меня до сих пор ступеньки в синих следах.")],
             ("old-customs", "stand-with-living") => [new("edric", "Отряд остаётся со мной. Идём к некрополю."), new("caretaker", "Я соберу людей у спуска. Только как мы узнаем, что уже можно выходить?"), new("edric", "Увидите два взмаха факелом. Раньше не выходите."), new("morwen", "А я попробую добраться до архива одна.")],

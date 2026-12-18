@@ -186,6 +186,10 @@ public sealed class QuestDialoguePlaybackTests
     [InlineData("scribe")]
     [InlineData("pilot")]
     [InlineData("keeper")]
+    [InlineData("mother")]
+    [InlineData("watchman")]
+    [InlineData("ferryman")]
+    [InlineData("gardener")]
     public void FullLengthActorsHideLowerLegsBehindPanel(string actor)
     {
         Assert.Equal(426, QuestChoiceScreen.StagePlacement(0, 2, "vn.actor.edric").Bounds.Bottom);
@@ -196,6 +200,18 @@ public sealed class QuestDialoguePlaybackTests
             Assert.Equal(0, bounds.X % scale);
             Assert.Equal(0, bounds.Y % scale);
         }
+    }
+
+    [Fact]
+    public void LiaraKeepsStaffVisibleAndLowerQuarterBehindDialoguePanel()
+    {
+        var (bounds, scale) = QuestChoiceScreen.StagePlacement(1, 3, "hero.flora");
+
+        Assert.Equal(360, bounds.Width);
+        Assert.Equal(480, bounds.Height);
+        Assert.Equal(66, bounds.Top);
+        Assert.Equal(120, bounds.Bottom - 426);
+        Assert.Equal(1, scale);
     }
 
     [Fact]

@@ -201,6 +201,9 @@ public sealed class CampaignSafetySupplyTests
         Assert.True(first.Supplied);
         Assert.True(second.Success, second.Message);
         Assert.False(second.Supplied);
+        Assert.True(campaign.UsedEmergencySupply);
+        Assert.True(campaign.CreateSave("human-01", "human-01", new Game.Core.Geometry.HexCoord(0, 0))
+            .UsedEmergencySupply);
         Assert.Equal(new[] { (survivorId, 1) }
                 .Concat(encounter.SafetyArmy.Select(troop => (troop.UnitTypeId, troop.Count)))
                 .GroupBy(stack => stack.Item1, StringComparer.Ordinal)

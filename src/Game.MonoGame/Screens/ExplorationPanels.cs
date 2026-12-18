@@ -72,20 +72,34 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
         if (index >= 0 && index < quests.Count) _selectedQuestId = quests[index].Id;
     }
 
+    public bool MapSidebar { get; set; }
+
     public void DrawMap(WorldMap map, AdventureMapProjection projection, Campaign? campaign,
         HexCoord heroPosition, MapPosition? adventurePosition = null, bool showNavigation = false, float nightBlend = 0f)
     {
-        Frame(map.Id == "human-01" ? "КАРТА ГРАНИЦЫ" : "КАРТА ОСТРОВА");
-        canvas.Rect(MapArea.X - 5, MapArea.Y - 5, MapArea.Width + 10, MapArea.Height + 10, Wood);
-        canvas.Frame(MapArea.X - 5, MapArea.Y - 5, MapArea.Width + 10, MapArea.Height + 10, Bronze, 3);
-        var artAspect = projection.WorldSize.X / projection.WorldSize.Y;
-        var fittedWidth = Math.Min(MapArea.Width, (int)MathF.Round(MapArea.Height * artAspect));
-        _displayMapArea = map.Id == "human-01"
-            ? new Rectangle(MapArea.X + (MapArea.Width - fittedWidth) / 2, MapArea.Y, fittedWidth, MapArea.Height)
-            : MapArea;
-        if (map.Id == "human-01")
-            canvas.Rect(MapArea.X, MapArea.Y, MapArea.Width, MapArea.Height, Wood);
+        var large = !MapSidebar;
+        var height = large ? 548 : MapArea.Height;
+        var aspect = projection.WorldSize.X / projection.WorldSize.Y;
+        var width = (int)MathF.Round(height * aspect);
         if (map.Id == "flora-01")
+        {
+            // The island is much wider than the mainland. Keep all four tile edges aligned.
+            width = large ? MapArea.Width : 824;
+            height = 2 * (int)MathF.Round(width / aspect / 2);
+        }
+        _displayMapArea = new Rectangle(large ? (1280 - width) / 2 : MapArea.X,
+            large ? 115 + (548 - height) / 2 : MapArea.Y + (MapArea.Height - height) / 2, width, height);
+        Frame(map.Id switch { "human-01" => "КАРТА ГРАНИЦЫ", "undead-01" => "ЗАПАДНЫЙ НЕКРОПОЛЬ", _ => "КАРТА ОСТРОВА" }, large);
+        var area = _displayMapArea;
+        canvas.Rect(area.X - 5, area.Y - 5, area.Width + 10, area.Height + 10, Wood);
+        canvas.Frame(area.X - 5, area.Y - 5, area.Width + 10, area.Height + 10, Bronze, 3);
+        _font.Draw(large ? "TAB  СВОДКА" : "TAB  КРУПНЕЕ", 877, 80, Ink, 2);
+        if (map.Id == "undead-01")
+        {
+            using var tint = canvas.PushTint(BattleLighting.ExplorationTint(nightBlend));
+            assets.TryDraw(canvas, AssetCatalog.Necropolis, _displayMapArea);
+        }
+        else if (map.Id == "flora-01")
         {
             using var tint = canvas.PushTint(BattleLighting.ExplorationTint(nightBlend));
             var keys = new[] { AssetCatalog.FloraIslandNorthWest, AssetCatalog.FloraIslandNorthEast,
@@ -94,8 +108,8 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
             {
                 var column = index % 2;
                 var row = index / 2;
-                assets.TryDraw(canvas, keys[index], new Rectangle(MapArea.X + column * MapArea.Width / 2,
-                    MapArea.Y + row * MapArea.Height / 2, MapArea.Width / 2, MapArea.Height / 2));
+                assets.TryDraw(canvas, keys[index], new Rectangle(area.X + column * area.Width / 2,
+                    area.Y + row * area.Height / 2, area.Width / 2, area.Height / 2));
             }
         }
         else if (map.Id == "human-01" && assets.HasAsset(AssetCatalog.HumanBorderGround))
@@ -119,25 +133,33 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
             }).ToArray(), color, 2);
         }
         var completedQuests = campaign?.CompletedQuestIds;
+        var showAll = showNavigation && map.Id == "undead-01";
+        var quests = 0;
+        var battles = 0;
+        var sites = 0;
         var activeQuestPoints = campaign?.Quests.Where(quest => !completedQuests!.Contains(quest.Id))
             .Where(quest => campaign!.CanAccessQuest(quest.Id))
             .Select(quest => quest.PointOfInterestId).OfType<string>().ToHashSet(StringComparer.Ordinal);
         foreach (var point in map.PointsOfInterest)
         {
-            if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase) &&
+            if (!showAll && point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase) &&
                 activeQuestPoints is not null && !activeQuestPoints.Contains(point.Id)) continue;
             var encounter = campaign?.Encounters.FirstOrDefault(item => item.PointOfInterestId == point.Id);
             var recruitment = point.Type.Equals("recruitment", StringComparison.OrdinalIgnoreCase);
-            if (encounter is not null && !campaign!.CanAccessEncounter(encounter.Id) ||
+            if (!showAll && (encounter is not null && !campaign!.CanAccessEncounter(encounter.Id) ||
                 recruitment && campaign is not null &&
-                (point.RecruitmentSiteId is null || !campaign.CanAccessRecruitmentSite(point.RecruitmentSiteId)))
+                (point.RecruitmentSiteId is null || !campaign.CanAccessRecruitmentSite(point.RecruitmentSiteId))))
                 continue;
             if (encounter is null && !recruitment && point.Type != "quest") continue;
             var p = MapPixel(projection, projection.ProjectPoint(point));
+            if (encounter is not null) battles++;
+            else if (recruitment) sites++;
+            else quests++;
             var color = encounter is not null ? new Color(189, 67, 53) :
                 recruitment ? new Color(103, 157, 87) : Gold;
-            canvas.Rect(p.X - 4, p.Y - 4, 9, 9, Wood);
-            canvas.Frame(p.X - 3, p.Y - 3, 7, 7, color, 2);
+            var radius = map.Id == "undead-01" ? 5 : 3;
+            canvas.Rect(p.X - radius - 1, p.Y - radius - 1, radius * 2 + 3, radius * 2 + 3, Wood);
+            canvas.Frame(p.X - radius, p.Y - radius, radius * 2 + 1, radius * 2 + 1, color, 2);
         }
 
         var hero = adventurePosition is { } position ? MapPixel(projection, projection.FromArt(position))
@@ -145,9 +167,34 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
         canvas.Rect(hero.X - 7, hero.Y - 7, 15, 15, Wood);
         canvas.Frame(hero.X - 5, hero.Y - 5, 11, 11, Gold, 3);
         _font.Draw(map.Id switch { "human-01" => "ЭДРИК", "undead-01" => "МОРВЕН", _ => "ЛИАРА" },
-            hero.X + 11, hero.Y - 8, Gold, 1);
-        _font.Draw("ЗОЛОТОЙ: ГЕРОЙ И ЗАДАНИЯ   ЗЕЛЁНЫЙ: НАЙМ   КРАСНЫЙ: БОЙ",
-            137, 600, Ink, 2);
+            hero.X > area.Right - 55 ? hero.X - 50 : hero.X + 11, Math.Max(area.Y, hero.Y - 8), Gold, 1);
+        if (large)
+        {
+            Key(155, 679, Gold, "ГЕРОЙ И ЗАДАНИЯ");
+            Key(412, 679, new Color(103, 157, 87), "НАЙМ");
+            Key(535, 679, new Color(189, 67, 53), "БОЙ");
+            _font.Draw("M / ESC  ЗАКРЫТЬ    J  ЗАДАНИЯ", 752, 679, Ink, 2);
+        }
+        else
+        {
+            var x = area.Right + 34;
+            _font.Draw(showAll ? "ВСЕ ТОЧКИ" : "ДОСТУПНО", x, 159, Ink, 2);
+            canvas.Rect(x, 189, 183, 2, Bronze);
+            Key(x, 218, Gold, $"ЗАДАНИЯ   {quests}");
+            Key(x, 267, new Color(189, 67, 53), $"БОИ       {battles}");
+            Key(x, 316, new Color(103, 157, 87), $"НАЙМ      {sites}");
+            canvas.Rect(x, 371, 183, 2, Bronze);
+            _font.Draw("ПОБЕДЫ", x, 406, Ink, 2);
+            _font.Draw($"{campaign?.CompletedBattleCount ?? 0}", x, 440, Ink, 3);
+            _font.Draw(campaign?.IsNight == true ? "НОЧЬ" : "ДЕНЬ", x, 536, Ink, 2);
+        }
+
+        void Key(int x, int y, Color color, string label)
+        {
+            canvas.Rect(x, y, 14, 14, Wood);
+            canvas.Frame(x + 2, y + 2, 10, 10, color, 2);
+            _font.Draw(label, x + 24, y, Ink, 2);
+        }
     }
 
     public void DrawJournal(Campaign? campaign, WorldMap map)
@@ -192,6 +239,11 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
             canvas.Rect(664, y + 44, 472, 1, Bronze * 0.44f);
         }
 
+        if (map.Id == "flora-01")
+        {
+            _font.Draw("СЕЙЧАС", 145, 419, SoftInk, 2);
+            DrawWrapped(CampaignJournalEntries.IslandObjective(campaign), 145, 451, 38, 2, Ink, 1, 4);
+        }
         if (quests.Count > questVisibleRows)
             _font.Draw($"ЗАДАНИЯ {_questScrollOffset + 1}-{Math.Min(_questScrollOffset + questVisibleRows, quests.Count)}/{quests.Count} - КОЛЕСО", 144, 555, SoftInk, 1);
         if (encounters.Count > encounterVisibleRows)
@@ -231,6 +283,8 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
             ? "ЗАДАНИЕ ВЫПОЛНЕНО. ВЫБРАННОЕ РЕШЕНИЕ СОХРАНЕНО."
             : point is null ? "ЦЕЛЬ: ИЗУЧИТЬ СВЕДЕНИЯ И ВЫБРАТЬ РЕШЕНИЕ."
             : $"ЦЕЛЬ: ДОБРАТЬСЯ ДО {point.Name.ToUpperInvariant()} И ВЫБРАТЬ РЕШЕНИЕ.";
+        if (map.Id == "flora-01" && campaign.SelectedChoiceIds.TryGetValue(quest.Id, out var decision))
+            objective = CampaignJournalEntries.IslandOutcome(campaign, quest.Id, decision) ?? objective;
         var objectiveY = QuestDetailsBounds.Y + 108;
         var objectiveLines = Math.Max(1, Wrap(objective, 69).Count);
         DrawWrapped(objective, QuestDetailsBounds.X + 34, objectiveY,
@@ -264,19 +318,20 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
             _ => description ?? "ЗАПИСЬ СОХРАНЕНА."
         };
 
-    private void Frame(string title)
+    private void Frame(string title, bool large = false)
     {
         canvas.Rect(0, 0, 1280, 720, Color.Black * 0.58f);
-        canvas.Rect(75, 49, 1130, 622, Wood);
-        canvas.Frame(75, 49, 1130, 622, Bronze, 4);
-        canvas.Rect(86, 60, 1108, 600, Parchment);
-        canvas.Frame(86, 60, 1108, 600, new Color(88, 64, 36), 2);
+        var h = large ? 662 : 622;
+        canvas.Rect(75, 49, 1130, h, Wood);
+        canvas.Frame(75, 49, 1130, h, Bronze, 4);
+        canvas.Rect(86, 60, 1108, h - 22, Parchment);
+        canvas.Frame(86, 60, 1108, h - 22, new Color(88, 64, 36), 2);
         _font.Draw(title, 123, 79, Ink, 3);
-        canvas.Rect(122, 112, 1037, 3, Bronze);
+        if (!large) canvas.Rect(122, 112, 1037, 3, Bronze);
         canvas.Rect(CloseButton.X, CloseButton.Y, CloseButton.Width, CloseButton.Height, Wood);
         canvas.Frame(CloseButton.X, CloseButton.Y, CloseButton.Width, CloseButton.Height, Bronze, 2);
         _font.Draw("X", CloseButton.X + 26, CloseButton.Y + 11, Gold, 2);
-        _font.Draw("ESC: ЗАКРЫТЬ   M: КАРТА   J: ЗАДАНИЯ", 690, 631, Ink, 2);
+        if (!large) _font.Draw("ESC: ЗАКРЫТЬ   M: КАРТА   J: ЗАДАНИЯ", 690, 631, Ink, 2);
     }
 
     private void DrawWrapped(string text, int x, int y, int columns, int scale,

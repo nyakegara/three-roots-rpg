@@ -20,6 +20,7 @@ public sealed class CampaignProgressionRules
     public IReadOnlyDictionary<string, int> EncounterReputationRewards { get; }
     public string? VictoryEncounterId { get; }
     public IReadOnlySet<string> VictoryEncounterIds { get; }
+    public string? VictoryQuestId { get; }
     public bool DefeatOnArmyWipe { get; }
 
     public CampaignProgressionRules(
@@ -33,7 +34,8 @@ public sealed class CampaignProgressionRules
         IReadOnlyDictionary<string, CampaignAccessRequirement>? questRequirements = null,
         IReadOnlyDictionary<string, CampaignAccessRequirement>? choiceUnlockRequirements = null,
         IEnumerable<string>? victoryEncounterIds = null,
-        IReadOnlyDictionary<string, CampaignAccessRequirement>? unlockRevocationRequirements = null)
+        IReadOnlyDictionary<string, CampaignAccessRequirement>? unlockRevocationRequirements = null,
+        string? victoryQuestId = null)
     {
         EncounterRequirements = CopyRequirements(encounterRequirements);
         RecruitmentRequirements = CopyRequirements(recruitmentRequirements);
@@ -55,6 +57,7 @@ public sealed class CampaignProgressionRules
         if (victories.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException("Victory encounter ids must be non-empty.", nameof(victoryEncounterIds));
         VictoryEncounterIds = victories;
+        VictoryQuestId = string.IsNullOrWhiteSpace(victoryQuestId) ? null : victoryQuestId;
         DefeatOnArmyWipe = defeatOnArmyWipe;
     }
 

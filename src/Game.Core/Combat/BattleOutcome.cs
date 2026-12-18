@@ -33,3 +33,5 @@ public sealed record BattleStackSurvivor
         Count = count;
     }
 }
+
+public sealed record BattleStackLoss(string UnitTypeId, int Count);

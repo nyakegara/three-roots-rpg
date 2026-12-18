@@ -15,11 +15,12 @@ public sealed class CampaignEncounter
     public string? EnemyFactionId { get; }
     public string? BattlefieldId { get; }
     public IReadOnlyList<EncounterTroop> SafetyArmy { get; }
+    public bool GoldFromEnemyLosses { get; }
 
     public CampaignEncounter(string id, string pointOfInterestId, string name, int seed,
         IEnumerable<EncounterTroop> enemyArmy, int goldReward, int experienceReward,
         string? enemyFactionId = null, string? battlefieldId = null,
-        IEnumerable<EncounterTroop>? safetyArmy = null)
+        IEnumerable<EncounterTroop>? safetyArmy = null, bool goldFromEnemyLosses = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(pointOfInterestId);
@@ -44,6 +45,7 @@ public sealed class CampaignEncounter
         EnemyFactionId = string.IsNullOrWhiteSpace(enemyFactionId) ? null : enemyFactionId;
         BattlefieldId = string.IsNullOrWhiteSpace(battlefieldId) ? null : battlefieldId;
         SafetyArmy = Array.AsReadOnly(safety);
+        GoldFromEnemyLosses = goldFromEnemyLosses;
     }
 }
 

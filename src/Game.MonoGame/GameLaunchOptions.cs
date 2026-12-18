@@ -3,12 +3,15 @@ using System.Globalization;
 namespace Game.MonoGame;
 
 public enum BattleCaptureStage { Opening, Healing, Result, Arrow, Magic, ArrowImpact, MagicImpact, Melee, Range, Target, RangedTarget, HolyFire, BlockedShot, AfterAttack, SpriteTarget, Initiative, HunterAttack, HunterRest, ActionLock, Outpost, Undead }
-public enum CampaignCaptureStage { None, EmptyEncounter, ReadyEncounter, Combat, Result, Returned, AfterChoice, HumanSafetyPreview, HumanUndeadBattle, HumanDialogue, HumanDialogueBeforeMorwen, HumanDialogueAfterMorwen, HumanDialogueChoices, HumanJournalSummary }
+public enum CampaignCaptureStage { None, EmptyEncounter, ReadyEncounter, Combat, Result, Returned, AfterChoice, HumanSafetyPreview, HumanUndeadBattle, HumanDialogue, HumanDialogueBeforeMorwen, HumanDialogueAfterMorwen, HumanDialogueChoices, HumanJournalSummary, CampaignSelect, MorwenBattle, MorwenSiege, MorwenSiegePreview, MorwenCrypt, MorwenDialogue, MorwenRootsMap, MorwenEpilogue, MorwenEpilogueSecond, MorwenEpilogueThird }
 
 /// <summary>Launch settings shared by interactive previews and reproducible screenshots.</summary>
 public sealed record GameLaunchOptions
 {
     public string CampaignId { get; init; } = "flora-01";
+    public bool CampaignIdExplicit { get; init; }
+    public bool ShowCampaignSelector => ScreenshotPath is null && !PreviewHumanCampaign &&
+        !BattlePreview && !PlayableCombat && !CampaignIdExplicit;
     public string? ScreenshotPath { get; init; }
     public bool BattlePreview { get; init; }
     public bool PlayableCombat { get; init; }
@@ -51,8 +54,8 @@ public sealed record GameLaunchOptions
             {
                 case "--campaign":
                     if (hasCampaignId || ++index >= args.Length ||
-                        args[index] is not ("flora-01" or "human-01"))
-                        throw new ArgumentException("--campaign requires flora-01 or human-01 and must not be repeated.");
+                        args[index] is not ("flora-01" or "human-01" or "undead-01"))
+                        throw new ArgumentException("--campaign requires flora-01, human-01 or undead-01 and must not be repeated.");
                     campaignId = args[index];
                     hasCampaignId = true;
                     break;
@@ -103,6 +106,16 @@ public sealed record GameLaunchOptions
                 case "--screenshot-human-dialogue-after":
                 case "--screenshot-human-dialogue-choice":
                 case "--screenshot-human-journal":
+                case "--screenshot-campaign-select":
+                case "--screenshot-morwen-battle":
+                case "--screenshot-morwen-siege":
+                case "--screenshot-morwen-siege-preview":
+                case "--screenshot-morwen-crypt":
+                case "--screenshot-morwen-dialogue":
+                case "--screenshot-morwen-roots-map":
+                case "--screenshot-morwen-epilogue":
+                case "--screenshot-morwen-epilogue-2":
+                case "--screenshot-morwen-epilogue-3":
                 case "--screenshot-navigation":
                 case "--screenshot-travel":
                 case "--screenshot-journal":
@@ -155,6 +168,13 @@ public sealed record GameLaunchOptions
             throw new ArgumentException("Choose --map-pixels or --map-detail, not both.");
         if (hasCampaignId && mode == "--human-map")
             throw new ArgumentException("--campaign cannot be combined with the diagnostic --human-map mode.");
+        if ((mode is "--screenshot-morwen-battle" or "--screenshot-morwen-siege" or
+            "--screenshot-morwen-siege-preview" or
+            "--screenshot-morwen-crypt" or "--screenshot-morwen-dialogue" or
+            "--screenshot-morwen-roots-map" or "--screenshot-morwen-epilogue" or
+            "--screenshot-morwen-epilogue-2" or "--screenshot-morwen-epilogue-3") &&
+            (!hasCampaignId || campaignId != "undead-01"))
+            throw new ArgumentException("Morwen battle captures require --campaign undead-01.");
         var humanCapture = mode is "--screenshot-human-map" or "--screenshot-human-overview" or
             "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety" or
             "--screenshot-human-undead-battle" or "--screenshot-human-dialogue" or
@@ -192,6 +212,7 @@ public sealed record GameLaunchOptions
         return new GameLaunchOptions
         {
             CampaignId = campaignId,
+            CampaignIdExplicit = hasCampaignId,
             ScreenshotPath = screenshot,
             MapPixelSize = mapPixelSize,
             MapDetailStyle = mapDetailStyle,
@@ -212,6 +233,16 @@ public sealed record GameLaunchOptions
                 "--screenshot-human-dialogue-before" => CampaignCaptureStage.HumanDialogueBeforeMorwen,
                 "--screenshot-human-dialogue-after" => CampaignCaptureStage.HumanDialogueAfterMorwen,
                 "--screenshot-human-journal" => CampaignCaptureStage.HumanJournalSummary,
+                "--screenshot-campaign-select" => CampaignCaptureStage.CampaignSelect,
+                "--screenshot-morwen-battle" => CampaignCaptureStage.MorwenBattle,
+                "--screenshot-morwen-siege" => CampaignCaptureStage.MorwenSiege,
+                "--screenshot-morwen-siege-preview" => CampaignCaptureStage.MorwenSiegePreview,
+                "--screenshot-morwen-crypt" => CampaignCaptureStage.MorwenCrypt,
+                "--screenshot-morwen-dialogue" => CampaignCaptureStage.MorwenDialogue,
+                "--screenshot-morwen-roots-map" => CampaignCaptureStage.MorwenRootsMap,
+                "--screenshot-morwen-epilogue" => CampaignCaptureStage.MorwenEpilogue,
+                "--screenshot-morwen-epilogue-2" => CampaignCaptureStage.MorwenEpilogueSecond,
+                "--screenshot-morwen-epilogue-3" => CampaignCaptureStage.MorwenEpilogueThird,
                 _ => CampaignCaptureStage.None
             },
             CombatCapture = mode switch

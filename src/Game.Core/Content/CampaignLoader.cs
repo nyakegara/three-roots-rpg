@@ -290,17 +290,48 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                     }
                     replacementArmy.Add(new EncounterTroop(unit.Id, troop.Count.Value));
                 }
+                var grantedArmy = new List<EncounterTroop>();
+                var grantIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var troop in choice.GrantedArmy ?? [])
+                {
+                    if (troop is null || string.IsNullOrWhiteSpace(troop.UnitId) || troop.Count is null or <= 0)
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' grantedArmy entries require unitId and positive count."));
+                        continue;
+                    }
+                    if (!grantIds.Add(troop.UnitId))
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' grantedArmy contains duplicate unit '{troop.UnitId}'."));
+                        continue;
+                    }
+                    var unit = units.Get(troop.UnitId);
+                    if (unit is null || unit.FactionId != document.PlayerFactionId)
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' granted unit '{troop.UnitId}' must belong to the player faction."));
+                        continue;
+                    }
+                    if ((long)troop.Count.Value * unit.HitPoints > int.MaxValue)
+                    {
+                        errors.Add(new ContentError(path, $"Choice '{choice.Id}' granted stack '{troop.UnitId}' exceeds the battle hit-point limit."));
+                        continue;
+                    }
+                    grantedArmy.Add(new EncounterTroop(unit.Id, troop.Count.Value));
+                }
                 if (replacementArmy.Count > 5)
                     errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacementArmy must contain at most five stacks."));
+                if (grantedArmy.Count > 5)
+                    errors.Add(new ContentError(path, $"Choice '{choice.Id}' grantedArmy must contain at most five stacks."));
                 if (choice.FactionId is not null && !units.Factions.Contains(choice.FactionId, StringComparer.Ordinal))
                     errors.Add(new ContentError(path, $"Choice '{choice.Id}' references unknown faction '{choice.FactionId}'."));
                 if (!string.IsNullOrWhiteSpace(choice.FactionId) && replacementArmy.Count == 0)
                     errors.Add(new ContentError(path, $"Choice '{choice.Id}' faction change requires a non-empty replacementArmy."));
                 if (string.IsNullOrWhiteSpace(choice.FactionId) && replacementArmy.Count > 0)
                     errors.Add(new ContentError(path, $"Choice '{choice.Id}' replacementArmy requires factionId."));
+                if (grantedArmy.Count > 0 && replacementArmy.Count > 0)
+                    errors.Add(new ContentError(path, $"Choice '{choice.Id}' cannot replace and grant troops in the same choice."));
                 if (errors.Count == initialChoiceErrorCount)
                     choices.Add(new QuestChoice(choice.Id, choice.Description, choice.GoldChange,
-                        choice.ReputationChange, choice.FactionId, replacementArmy));
+                        choice.ReputationChange, choice.FactionId, replacementArmy, grantedArmy));
             }
             var dialogue = LoadQuestDialogue(quest.Dialogue, quest.Id, path, errors);
             if (choices.Count > 0) quests.Add(new CampaignQuest(quest.PointOfInterestId,
@@ -415,7 +446,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
             if (errors.Count == initialErrorCount)
                 encounters.Add(new CampaignEncounter(encounter.Id!, encounter.PointOfInterestId!, encounter.Name!,
                     encounter.Seed!.Value, enemyArmy, encounter.GoldReward!.Value, encounter.ExperienceReward!.Value,
-                    encounter.EnemyFactionId, encounter.BattlefieldId, safetyArmy));
+                    encounter.EnemyFactionId, encounter.BattlefieldId, safetyArmy, encounter.GoldFromEnemyLosses));
         }
 
         var progression = BuildProgression(document.Progression, encounters, recruitmentSites, quests, path, errors);
@@ -514,6 +545,8 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         }
         if (definition.VictoryEncounterId is not null && !encounterIds.Contains(definition.VictoryEncounterId))
             errors.Add(new ContentError(path, $"Victory encounter '{definition.VictoryEncounterId}' is unknown."));
+        if (!string.IsNullOrWhiteSpace(definition.VictoryQuestId) && !questIds.Contains(definition.VictoryQuestId))
+            errors.Add(new ContentError(path, $"Victory quest '{definition.VictoryQuestId}' is unknown."));
         var victoryIds = definition.VictoryEncounterIds ?? [];
         if (victoryIds.Distinct(StringComparer.Ordinal).Count() != victoryIds.Count)
             errors.Add(new ContentError(path, "Victory encounter ids must be unique."));
@@ -537,7 +570,8 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
                 errors.Add(new ContentError(path, $"Choice unlock '{id}' must require a quest and choice id."));
         return new CampaignProgressionRules(encounterRequirements, recruitmentRequirements, unlocks, reputation,
             validVictoryEncounterId, definition.DefeatOnArmyWipe, alternatives,
-            questRequirements, choiceUnlockRequirements, validVictoryIds, unlockRevocationRequirements);
+            questRequirements, choiceUnlockRequirements, validVictoryIds, unlockRevocationRequirements,
+            definition.VictoryQuestId);
     }
 
     private static bool IsDefinedUnlock(CampaignProgressionRules progression, string unlockId) =>
@@ -641,7 +675,10 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         if (stageSpriteCount > 0 && stageSpriteCount != participants.Count)
             errors.Add(new ContentError(path,
                 $"Quest '{questId}' dialogue must define actorSpriteKey for every participant or omit it for all."));
-        if (stageSpriteCount > 0 && participants.Count > 3)
+        // The choir shares the rear of Morwen's stage slot.
+        var hasChoir = participants.Any(p => p.Id == "choir" && p.ActorSpriteKey == "vn.actor.choir")
+            && participants.Any(p => p.Id == "morwen");
+        if (stageSpriteCount > 0 && participants.Count > (hasChoir ? 4 : 3))
             errors.Add(new ContentError(path,
                 $"Quest '{questId}' visual-novel actor sprites support at most 3 participants."));
 
@@ -719,6 +756,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public List<EncounterTroopDocument?>? EnemyArmy { get; init; }
         public int? GoldReward { get; init; }
         public int? ExperienceReward { get; init; }
+        public bool GoldFromEnemyLosses { get; init; }
         public string? EnemyFactionId { get; init; }
         public string? BattlefieldId { get; init; }
         public List<EncounterTroopDocument?>? SafetyArmy { get; init; }
@@ -778,6 +816,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public int ReputationChange { get; init; }
         public string? FactionId { get; init; }
         public List<EncounterTroopDocument?>? ReplacementArmy { get; init; }
+        public List<EncounterTroopDocument?>? GrantedArmy { get; init; }
     }
     private sealed class ProgressionDocument
     {
@@ -790,6 +829,7 @@ public sealed class CampaignLoader(UnitCatalog units, MapLoader? mapLoader = nul
         public Dictionary<string, List<string>?>? UnlockEncounterOptions { get; init; }
         public Dictionary<string, int>? ReputationRewards { get; init; }
         public string? VictoryEncounterId { get; init; }
+        public string? VictoryQuestId { get; init; }
         public List<string>? VictoryEncounterIds { get; init; }
         public bool DefeatOnArmyWipe { get; init; }
     }

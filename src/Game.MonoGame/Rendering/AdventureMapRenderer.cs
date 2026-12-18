@@ -11,7 +11,9 @@ namespace Game.MonoGame.Rendering;
 /// <summary>Paints the campaign landscape without exposing the route graph's hex topology.</summary>
 internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog assets)
 {
-    private const int MapViewportHeight = 596;
+    public float MapRatio { get; set; } = 1;
+    private int MapViewportHeight => (int)MathF.Ceiling(596 * MapRatio);
+    private int MapWidth => (int)MathF.Ceiling(1280 * MapRatio);
     private static readonly Color Grass = new(91, 117, 51);
     private static readonly Color GrassLight = new(112, 133, 61);
     private static readonly Color Water = new(54, 91, 105);
@@ -64,13 +66,13 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         _compactMap = map.Id == "flora-01";
         _heroId = map.Id switch { "human-01" => "edric", "undead-01" => "morven", _ => "flora" };
         _activeQuestPoints = activeQuestPoints;
-        var viewport = new Rectangle(0, 0, 1280, 600);
+        var viewport = new Rectangle(0, 0, MapWidth, (int)MathF.Ceiling(600 * MapRatio));
         using var clip = canvas.PushClip(viewport);
         var hasScenicGround = DrawGround(map, projection, camera);
         if (!hasScenicGround) DrawWater(map, projection, camera);
         // Authored landscapes already contain their main trails.
         // The graph stays invisible so it cannot draw straight lines across the art.
-        if (map.Id != "flora-01" && (map.Id != "human-01" || !assets.HasAsset(AssetCatalog.HumanBorderGround)))
+        if (map.Id != "undead-01" && map.Id != "flora-01" && (map.Id != "human-01" || !assets.HasAsset(AssetCatalog.HumanBorderGround)))
             DrawRoadNetwork(map, projection, camera);
         if (travel is null) DrawRoute(map, projection, camera, route);
         else DrawFreeRoute(projection, camera, travel, hoverPosition);
@@ -176,12 +178,13 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             (int)projection.WorldSize.X, (int)projection.WorldSize.Y);
         if (map.Id == "flora-01" && DrawFloraIslandTiles(projection, camera))
         {
-            canvas.Rect(0, 0, 1280, MapViewportHeight, new Color(32, 36, 25) * 0.19f);
+            canvas.Rect(0, 0, MapWidth, MapViewportHeight, new Color(32, 36, 25) * 0.19f);
             return true;
         }
 
         var groundKey = map.Id switch
         {
+            "undead-01" => AssetCatalog.Necropolis,
             "flora-01" => AssetCatalog.FloraIslandGround,
             "human-01" when assets.HasAsset(AssetCatalog.HumanBorderGround) => AssetCatalog.HumanBorderGround,
             _ => AssetCatalog.AdventureGround
@@ -189,11 +192,11 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         if (assets.TryDraw(canvas, groundKey, worldRect))
         {
             if (map.Id == "human-01") HumanBorderArt.DrawDamEdit(canvas, assets, worldRect);
-            canvas.Rect(0, 0, 1280, MapViewportHeight, new Color(32, 36, 25) * 0.19f);
+            canvas.Rect(0, 0, MapWidth, MapViewportHeight, new Color(32, 36, 25) * 0.19f);
             return true;
         }
 
-        canvas.Rect(0, 0, 1280, MapViewportHeight, Grass);
+        canvas.Rect(0, 0, MapWidth, MapViewportHeight, Grass);
         for (var i = 0; i < 5200; i++)
         {
             var hash = unchecked((uint)(i + 173) * 747796405u + 2891336453u);
@@ -204,7 +207,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             var worldY = hash % (uint)Math.Max(1, projection.WorldSize.Y);
             var x = worldX - camera.Position.X;
             var y = worldY - camera.Position.Y;
-            if (x < 0 || x >= 1280 || y < 0 || y >= MapViewportHeight) continue;
+            if (x < 0 || x >= MapWidth || y < 0 || y >= MapViewportHeight) continue;
             var color = (hash & 3) == 0 ? GrassLight : new Color(76, 104, 45);
             canvas.Rect((int)x, (int)y, 2 + (int)(hash % 3), 1, color * 0.68f);
         }

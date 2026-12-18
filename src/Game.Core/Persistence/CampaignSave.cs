@@ -33,6 +33,8 @@ public sealed record CampaignSave(
     public IReadOnlyList<SavedRecruitmentStock> RecruitmentStocks { get; init; } = [];
     public IReadOnlyList<string> CompletedEncounterIds { get; init; } = [];
     public bool IsDefeated { get; init; }
+    public string? InheritedEdricEnding { get; init; }
+    public bool UsedEmergencySupply { get; init; }
     public int? CompletedBattleCount { get; init; }
     public string RunId { get; init; } = string.Empty;
     public Game.Core.Navigation.MapPosition? AdventurePosition { get; init; }

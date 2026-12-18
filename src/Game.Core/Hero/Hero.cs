@@ -118,6 +118,12 @@ public sealed class Hero
         return true;
     }
 
+    internal bool CanGrantArmy(IReadOnlyList<Game.Core.Campaigns.EncounterTroop> troops) =>
+        troops is not null && Army.CanAdd(troops);
+
+    internal bool TryGrantArmy(IReadOnlyList<Game.Core.Campaigns.EncounterTroop> troops) =>
+        troops is not null && Army.TryAdd(troops);
+
     public bool LearnSkill(Skill skill)
     {
         ArgumentNullException.ThrowIfNull(skill);

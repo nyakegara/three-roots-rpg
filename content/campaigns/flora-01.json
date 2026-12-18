@@ -81,6 +81,25 @@
       "title": "Весть с соседнего острова",
       "pointOfInterestId": "guide-dialogue",
       "narrative": "Кабачок-проводник: Лиара, люди уже высадились на нашем берегу. Они хотят выжечь лес и занять остров. Крестьяне на пастбище просят помощи, а дальше путь на север заперт. Грибной аванпост тоже в опасности.",
+      "dialogue": {
+        "backgroundKey": "menu.0",
+        "participants": [
+          {"id":"liara","name":"Лиара","portraitKey":"portrait.flora","actorSpriteKey":"hero.flora"},
+          {"id":"guide","name":"Проводник","portraitKey":"unit.flora.thorn-guard","actorSpriteKey":"unit.flora.thorn-guard"}
+        ],
+        "lines": [
+          {"speakerId":"guide","text":"Сюда, Лиара! Лодку вытащи повыше. Вчера у нас две унесло."},
+          {"speakerId":"liara","text":"Я с воды видела дым. Далеко они прошли?"},
+          {"speakerId":"guide","text":"Рыцари уже на севере. У выжженной рощи. А у кораблей всё ещё разгружают бочки со смолой."},
+          {"speakerId":"liara","text":"С грибного аванпоста кто-нибудь вернулся?"},
+          {"speakerId":"guide","text":"Последний гонец пришёл ночью. Просил продержать перевал открытым. А к утру там уже стояла застава."},
+          {"speakerId":"liara","text":"Проведёшь меня к перевалу?"},
+          {"speakerId":"guide","text":"Через пастбище. Крестьяне знают, где пройти в обход гари. Только у них самих беда."},
+          {"speakerId":"liara","text":"Что случилось?"},
+          {"speakerId":"guide","text":"Стадо загнали к изгороди. Наши никого оттуда не выпускают."},
+          {"speakerId":"liara","text":"Тогда сначала к ним. По дороге зайдём на поляну, возьмём с собой тех, кто готов идти."}
+        ]
+      },
       "choices": [
         {
           "id": "begin",
@@ -95,6 +114,24 @@
       "title": "Спор на пастбище",
       "pointOfInterestId": "pasture-request",
       "narrative": "Крестьяне просят выгнать растения, которые нападают на их стада. За помощь они откроют наём крестьян. Можно отказать и прогнать людей: рощи это одобрят. После победы станет известна безопасная тропа в выжженный северный лес.",
+      "dialogue": {
+        "backgroundKey": "battlefield.forest.day",
+        "participants": [
+          {"id":"liara","name":"Лиара","portraitKey":"portrait.flora","actorSpriteKey":"hero.flora"},
+          {"id":"farmer","name":"Крестьянин","portraitKey":"unit.human.militia","actorSpriteKey":"unit.human.militia"}
+        ],
+        "lines": [
+          {"speakerId":"farmer","text":"Дальше не ходи. Видишь, у плетня лежит корзина? Моя дочь за ней с утра сходить не может."},
+          {"speakerId":"liara","text":"Кто вас запер?"},
+          {"speakerId":"farmer","text":"Вчера ещё вместе с вашими канаву копали, огонь отводили. А сегодня они и к колодцу нас не пускают."},
+          {"speakerId":"liara","text":"Из вашей деревни возили смолу на берег. Я сама видела клеймо на бочках."},
+          {"speakerId":"farmer","text":"И подводы наши. И лошади. Думаешь, нас спросили?"},
+          {"speakerId":"liara","text":"Мне надо провести отряд на север. Где начинается тропа?"},
+          {"speakerId":"farmer","text":"За загоном. Разгони тех, кто держит нас здесь, и я сам вас провожу. А если понадобятся люди, у нас найдутся."},
+          {"speakerId":"liara","text":"А если я велю вам уйти с острова?"},
+          {"speakerId":"farmer","text":"Тогда придётся нас гнать. Дочку я здесь не оставлю."}
+        ]
+      },
       "choices": [
         {
           "id": "help",
@@ -115,6 +152,20 @@
       "title": "Пепельный оберег",
       "pointOfInterestId": "artifact-ash",
       "narrative": "Среди обугленных корней лежит древний оберег. Его охраняет отряд людей.",
+      "isOptional": true,
+      "dialogue": {
+        "backgroundKey": "battlefield.forest.day",
+        "participants": [
+          {"id":"liara","name":"Лиара","portraitKey":"portrait.flora","actorSpriteKey":"hero.flora"},
+          {"id":"guide","name":"Проводник","portraitKey":"unit.flora.thorn-guard","actorSpriteKey":"unit.flora.thorn-guard"}
+        ],
+        "lines": [
+          {"speakerId":"guide","text":"Видишь, в золе что-то блестит? Я сюда за водой бегал, когда роща горела. Тогда ещё дерево стояло."},
+          {"speakerId":"liara","text":"Пепельный оберег. Его вешали над дверью лесничего."},
+          {"speakerId":"guide","text":"Только давай потише. За поваленным стволом лучники."},
+          {"speakerId":"liara","text":"Можем пройти мимо. Если полезем за оберегом, придётся с ними драться."}
+        ]
+      },
       "choices": [
         {
           "id": "claim",
@@ -135,6 +186,21 @@
       "title": "Споровый венец",
       "pointOfInterestId": "artifact-spore",
       "narrative": "В старой грибной роще спрятан споровый венец. Его страж не подпускает путников.",
+      "isOptional": true,
+      "dialogue": {
+        "backgroundKey": "battlefield.forest.night",
+        "participants": [
+          {"id":"liara","name":"Лиара","portraitKey":"portrait.flora","actorSpriteKey":"hero.flora"},
+          {"id":"guide","name":"Проводник","portraitKey":"unit.flora.thorn-guard","actorSpriteKey":"unit.flora.thorn-guard"}
+        ],
+        "lines": [
+          {"speakerId":"guide","text":"Я думал, венец унесли на аванпост. А он так и лежит под шляпкой."},
+          {"speakerId":"liara","text":"Значит, его ещё можно забрать."},
+          {"speakerId":"guide","text":"В прошлый раз я тоже так подумал. Видишь дырку в сумке?"},
+          {"speakerId":"liara","text":"Стрела?"},
+          {"speakerId":"guide","text":"Угу. Вышла с другой стороны. Теперь я сперва смотрю, где у них лучники."}
+        ]
+      },
       "choices": [
         {
           "id": "claim",

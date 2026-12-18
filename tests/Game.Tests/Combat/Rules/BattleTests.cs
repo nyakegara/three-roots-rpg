@@ -491,6 +491,130 @@ public sealed class BattleTests
         Assert.False(battle.Attack("attacker", "enemy"));
     }
 
+    [Fact]
+    public void TemporaryTroopsTakeDamageFirstAndDoNotSurviveTheBattle()
+    {
+        var player = Unit("player", BattleSide.Player, new(0, 0), speed: 10, damage: 100,
+            count: 3, hp: 10, unitTypeId: "undead.utburd");
+        var enemy = Unit("enemy", BattleSide.Enemy, new(1, 0), speed: 20, damage: 10,
+            count: 1, hp: 10, unitTypeId: "flora.sprout");
+        var battle = CreateBattle(player, enemy);
+        battle.StartRound();
+        Assert.True(battle.Attack("enemy", "player"));
+        battle.EndActivation();
+        Assert.Equal(2, player.PermanentCount);
+
+        Assert.True(battle.TryRestoreTemporaryTroops("player", 1));
+        Assert.Equal(3, player.Count);
+        Assert.Equal(2, player.PermanentCount);
+        battle.EndActivation();
+        battle.StartRound();
+        Assert.True(battle.Attack("enemy", "player"));
+
+        Assert.Equal(2, player.Count);
+        Assert.Equal(2, player.PermanentCount);
+        battle.EndActivation();
+        Assert.True(battle.Attack("player", "enemy"));
+        Assert.Equal(2, Assert.Single(battle.GetOutcome().SurvivingPlayerStacks).Count);
+    }
+
+    [Fact]
+    public void TemporaryTroopsCanOnlyBeRestoredDuringThePlayerSideActivation()
+    {
+        var battle = CreateBattle(
+            Unit("player", BattleSide.Player, new(0, 0), speed: 5, count: 3, unitTypeId: "undead.utburd"),
+            Unit("enemy", BattleSide.Enemy, new(1, 0), speed: 20, count: 1));
+        battle.StartRound();
+
+        Assert.Equal(BattleSide.Enemy, battle.ActiveUnit!.Side);
+        Assert.False(battle.TryRestoreTemporaryTroops("player", 1));
+        battle.EndActivation();
+
+        Assert.Equal(BattleSide.Player, battle.ActiveUnit!.Side);
+        Assert.True(battle.TryRestoreTemporaryTroops("player", 1));
+    }
+
+    [Fact]
+    public void MarkedRootsReduceDamageByThirtyPercentOnNextRoundAndRemainOnGround()
+    {
+        var player = Unit("player", BattleSide.Player, new(0, 0), speed: 20, damage: 10, count: 1, hp: 10);
+        var enemy = Unit("enemy", BattleSide.Enemy, new(1, 0), speed: 5, count: 8, hp: 10);
+        var battle = CreateBattle(player, enemy);
+        battle.StartRound();
+        Assert.True(battle.Attack("player", "enemy"));
+        battle.MarkDamageReductionForNextRound([enemy.Position, .. enemy.Position.GetNeighbors()], 30);
+        battle.EndActivation();
+        battle.EndActivation();
+        battle.StartRound();
+        var before = enemy.RemainingHitPoints;
+
+        Assert.True(battle.ActiveDamageReductionCells.Contains(enemy.Position));
+        var predictedDamage = battle.GetPredictedAttackDamage(player, enemy);
+        Assert.True(battle.Attack("player", "enemy"));
+
+        Assert.Equal(7, predictedDamage);
+        Assert.Equal(predictedDamage, before - enemy.RemainingHitPoints);
+        Assert.Contains(enemy.Position, battle.MarkedDamageReductionCells);
+    }
+
+    [Fact]
+    public void BattleCanExposeCurrentAndNextRoundRootProtectionAtTheSameTime()
+    {
+        var player = Unit("player", BattleSide.Player, new(0, 0), speed: 20, damage: 1, count: 1);
+        var enemy = Unit("enemy", BattleSide.Enemy, new(1, 0), speed: 5, count: 8, hp: 10);
+        var battle = CreateBattle(player, enemy);
+        var activeArea = enemy.Position.GetNeighbors().Append(enemy.Position).ToArray();
+        var pendingArea = new[] { new HexCoord(4, 3) };
+        battle.StartRound();
+        battle.MarkDamageReductionForNextRound(activeArea, 30);
+        battle.EndActivation();
+        battle.EndActivation();
+        battle.StartRound();
+        battle.MarkDamageReductionForNextRound(pendingArea, 30);
+
+        Assert.Equal(activeArea.Where(cell => battle.Map.GetTile(cell) is not null).ToHashSet(),
+            battle.ActiveDamageReductionCells);
+        Assert.Equal(pendingArea.ToHashSet(), battle.PendingDamageReductionCells);
+    }
+
+    [Fact]
+    public void LiaraRootMarksReplaceExpiredGroundAreaAfterTheProtectedRound()
+    {
+        var player = Unit("player", BattleSide.Player, new(0, 0), speed: 20, damage: 1, count: 1);
+        var enemy = Unit("enemy", BattleSide.Enemy, new(1, 0), speed: 5, count: 8, hp: 10);
+        var battle = CreateBattle(player, enemy);
+        var previousArea = enemy.Position.GetNeighbors().Append(enemy.Position).ToArray();
+        var nextArea = new[] { new HexCoord(4, 3) };
+        battle.StartRound();
+        battle.MarkDamageReductionForNextRound(previousArea, 30);
+        battle.EndActivation();
+        battle.EndActivation();
+        battle.StartRound();
+        battle.MarkDamageReductionForNextRound(nextArea, 30);
+        battle.EndActivation();
+        battle.EndActivation();
+        battle.StartRound();
+
+        Assert.Equal(nextArea.ToHashSet(), battle.MarkedDamageReductionCells);
+        Assert.DoesNotContain(previousArea, battle.MarkedDamageReductionCells.Contains);
+    }
+
+    [Fact]
+    public void ConvertedEnemyTroopsAreExcludedFromRewardableLosses()
+    {
+        var attacker = Unit("mushroom", BattleSide.Player, new(0, 0), speed: 10, range: 2,
+            damage: 1, count: 1, ability: UnitAbility.ConvertOnHit);
+        var enemy = Unit("enemy", BattleSide.Enemy, new(1, 0), count: 1, hp: 10,
+            unitTypeId: "flora.root-warden");
+        var battle = CreateBattle(new SequenceRandom(0), attacker, enemy);
+        battle.StartRound();
+
+        Assert.True(battle.Attack(attacker.Id, enemy.Id));
+
+        Assert.Equal(BattleSide.Player, enemy.Side);
+        Assert.Empty(battle.GetDefeatedOriginalStacks(BattleSide.Enemy));
+    }
+
     private static Battle CreateBattle(params BattleUnit[] units) => CreateBattle(null, units);
 
     [Theory]

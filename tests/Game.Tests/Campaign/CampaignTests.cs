@@ -122,6 +122,53 @@ public sealed class CampaignTests
     }
 
     [Fact]
+    public void ApplyChoice_GrantsTroopsToTheExistingArmyOnce()
+    {
+        var hero = new HeroModel("morven", "Морвен", startingGold: 55, factionId: "undead");
+        var yard = new RecruitmentSite("yard", [new RecruitmentOffer("undead.utburd", 1, 10)]);
+        Assert.True(new EconomyRules().TryRecruit(hero, yard, "undead.utburd", 5).Success);
+        var quest = new Quest("watch", "Караул", [
+            new QuestChoice("raise", "Поднять смену", 0, -1, grantedArmy: [
+                new EncounterTroop("undead.utburd", 3), new EncounterTroop("undead.vetala", 2)])
+        ]);
+        var campaign = new Campaign(hero, [quest]);
+
+        var result = campaign.ApplyChoice("watch", "raise");
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(2, hero.Army.Stacks.Count);
+        Assert.Equal(8, hero.Army.Stacks.Single(stack => stack.UnitTypeId == "undead.utburd").Count);
+        Assert.Equal(2, hero.Army.Stacks.Single(stack => stack.UnitTypeId == "undead.vetala").Count);
+        Assert.Equal(-1, hero.Reputation);
+        Assert.False(campaign.ApplyChoice("watch", "raise").Success);
+        Assert.Equal(8, hero.Army.Stacks.Single(stack => stack.UnitTypeId == "undead.utburd").Count);
+    }
+
+    [Fact]
+    public void ApplyChoice_RejectsGrantedStackThatWouldExceedArmyCapacityAtomically()
+    {
+        var hero = new HeroModel("morven", "Морвен", startingGold: 55, factionId: "undead");
+        var unitIds = new[] { "undead.utburd", "undead.silat", "undead.vetala", "undead.nachzehrer", "undead.asura-preta" };
+        var yard = new RecruitmentSite("yard", unitIds.Select(unitId => new RecruitmentOffer(unitId, 1, 1)));
+        var economy = new EconomyRules();
+        foreach (var unitId in unitIds)
+            Assert.True(economy.TryRecruit(hero, yard, unitId, 1).Success);
+        var quest = new Quest("watch", "Караул", [
+            new QuestChoice("raise", "Поднять смену", 25, 1,
+                grantedArmy: [new EncounterTroop("undead.extra", 1)])
+        ]);
+        var campaign = new Campaign(hero, [quest], [yard]);
+
+        var result = campaign.ApplyChoice("watch", "raise");
+
+        Assert.False(result.Success);
+        Assert.Equal(50, hero.Gold);
+        Assert.Equal(0, hero.Reputation);
+        Assert.Empty(campaign.CompletedQuestIds);
+        Assert.Equal(5, hero.Army.Stacks.Count);
+    }
+
+    [Fact]
     public void ApplyChoice_RejectsQuestBeforeItsRequiredEncounterWithoutChangingState()
     {
         var hero = new HeroModel("edric", "Эдрик", startingGold: 50, factionId: "human");
@@ -260,6 +307,31 @@ public sealed class CampaignTests
 
         Assert.True(campaign.IsVictory);
         Assert.False(campaign.CanAccessEncounter("undead-finale"));
+    }
+
+    [Fact]
+    public void FinaleQuest_DefersVictoryUntilPlayerChoosesAnEnding()
+    {
+        var finale = new CampaignEncounter("last-grove", "last-grove", "Роща", 1,
+            [new EncounterTroop("flora.sprout", 1)], 0, 0, "flora");
+        var resolution = new Quest("final-resolution", "Пепел и ключи", [
+            new QuestChoice("deal", "Заключить сделку", 0, 0),
+            new QuestChoice("execute", "Казнить Лиару", 0, -1)
+        ]);
+        var progression = new CampaignProgressionRules(victoryEncounterId: "last-grove",
+            victoryQuestId: "final-resolution");
+        var campaign = new Campaign(new HeroModel("morven", "Морвен", factionId: "undead"), [resolution],
+            encounters: [finale], progression: progression);
+
+        Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["last-grove"], false)));
+
+        Assert.True(campaign.IsFinalePending);
+        Assert.False(campaign.IsVictory);
+        Assert.True(campaign.CanAccessQuest("final-resolution"));
+        Assert.False(campaign.CanAccessEncounter("last-grove"));
+        Assert.True(campaign.ApplyChoice("final-resolution", "deal").Success);
+        Assert.True(campaign.IsVictory);
+        Assert.False(campaign.IsFinalePending);
     }
 
     [Fact]

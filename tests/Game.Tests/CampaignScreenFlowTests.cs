@@ -134,7 +134,13 @@ public sealed class CampaignScreenFlowTests
         Assert.NotNull(Field<QuestChoiceScreen?>(screen, "_questScreen"));
         AdvanceDialogue(screen);
         Press(screen, choice == "help" ? Keys.D1 : Keys.D2);
+        Assert.False(campaign.SelectedChoiceIds.ContainsKey("pasture-choice"));
+        Assert.Equal("liara", Field<QuestChoiceScreen>(screen, "_questScreen").CurrentSpeaker?.Id);
+        Press(screen, Keys.Enter);
+        Assert.Equal("farmer", Field<QuestChoiceScreen>(screen, "_questScreen").CurrentSpeaker?.Id);
+        Press(screen, Keys.Enter);
         Assert.Equal(choice, campaign.SelectedChoiceIds["pasture-choice"]);
+        Assert.Contains(choice == "help" ? "растения" : "крестьян", CampaignJournalEntries.IslandObjective(campaign));
         Assert.Null(Field<BattleScreen?>(screen, "_battleScreen"));
         Assert.Equal(choice == "help", Field<EncounterScreen?>(screen, "_encounterScreen") is null);
 
@@ -162,6 +168,9 @@ public sealed class CampaignScreenFlowTests
         Assert.Null(Field<BattleScreen?>(screen, "_battleScreen"));
         Assert.Contains(encounterId, campaign.CompletedEncounterIds);
         Assert.True(campaign.IsUnlocked("north-gate"));
+        Assert.Contains("рыцарей", CampaignJournalEntries.IslandObjective(campaign));
+        Assert.Contains(choice == "help" ? "нанять" : "скидку",
+            CampaignJournalEntries.IslandOutcome(campaign, "pasture-choice", choice));
         Assert.False(screen.HasOpenModal);
     }
 

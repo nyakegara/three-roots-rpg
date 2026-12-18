@@ -40,6 +40,26 @@ public sealed class ExplorationFlowTests
     }
 
     [Fact]
+    public void IslandMapSwitchesToSummaryAndBackWithoutMovingLiara()
+    {
+        var screen = Create();
+        CloseIntroduction(screen);
+        var travel = Field<AdventureTravel>(screen, "_travel");
+        var position = travel.Position;
+        var panels = Field<ExplorationPanels>(screen, "_panels");
+        foreach (var key in new[] { Keys.M, Keys.Tab })
+        {
+            screen.Update(Pointer(), default, .016f);
+            screen.Update(Pointer(), new KeyboardState(key), .016f);
+        }
+        Assert.True(panels.MapSidebar);
+        screen.Update(Pointer(), default, .016f);
+        screen.Update(Pointer(), new KeyboardState(Keys.Tab), .016f);
+        Assert.False(panels.MapSidebar);
+        Assert.Equal(position, travel.Position);
+    }
+
+    [Fact]
     public void NewCampaign_OpensGuideDialogueAndAcceptsItsChoice()
     {
         var screen = Create();
@@ -47,6 +67,8 @@ public sealed class ExplorationFlowTests
         Assert.NotNull(Field<QuestChoiceScreen>(screen, "_questScreen"));
         screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
         Assert.DoesNotContain("guide-introduction", Field<Campaign>(screen, "_campaign").CompletedQuestIds);
+        Assert.False(Field<QuestChoiceScreen>(screen, "_questScreen").ChoicesVisible);
+        AdvanceDialogue(screen, 1);
         screen.Update(Pointer(), default, 0.016f);
         screen.Update(Pointer(), new KeyboardState(Keys.D1), 0.016f);
         Assert.Contains("guide-introduction", Field<Campaign>(screen, "_campaign").CompletedQuestIds);
@@ -71,8 +93,15 @@ public sealed class ExplorationFlowTests
         screen.Update(Pointer(), default, 0.016f);
         screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
         Assert.DoesNotContain("pasture-choice", Field<Campaign>(screen, "_campaign").SelectedChoiceIds.Keys);
+        AdvanceDialogue(screen, 1);
         screen.Update(Pointer(), default, 0.016f);
         screen.Update(Pointer(), new KeyboardState(Keys.D1), 0.016f);
+        Assert.Equal("liara", Field<QuestChoiceScreen>(screen, "_questScreen").CurrentSpeaker?.Id);
+        screen.Update(Pointer(), default, 0.016f);
+        screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
+        Assert.Equal("farmer", Field<QuestChoiceScreen>(screen, "_questScreen").CurrentSpeaker?.Id);
+        screen.Update(Pointer(), default, 0.016f);
+        screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);
         Assert.Equal("help", Field<Campaign>(screen, "_campaign").SelectedChoiceIds["pasture-choice"]);
         Assert.False(screen.HasOpenModal); // The plants are a separate destination, not an immediate battle.
         Assert.DoesNotContain("plants-pasture-battle", Field<Campaign>(screen, "_campaign").CompletedEncounterIds);
@@ -105,7 +134,7 @@ public sealed class ExplorationFlowTests
         screen.Update(Pointer(), default, 0.016f);
     }
 
-    private static void AdvanceDialogue(ExplorationScreen screen)
+    private static void AdvanceDialogue(ExplorationScreen screen, int alreadyRead = 0)
     {
         var questScreen = Field<QuestChoiceScreen>(screen, "_questScreen");
         if (questScreen is null) return;
@@ -114,7 +143,7 @@ public sealed class ExplorationFlowTests
         var dialogue = (Game.Core.Campaigns.QuestDialogue)playback.GetType()
             .GetProperty("Dialogue")!.GetValue(playback)!;
         var lineCount = dialogue.Lines.Count;
-        for (var line = 0; line < lineCount; line++)
+        for (var line = alreadyRead; line < lineCount; line++)
         {
             screen.Update(Pointer(), default, 0.016f);
             screen.Update(Pointer(), new KeyboardState(Keys.Enter), 0.016f);

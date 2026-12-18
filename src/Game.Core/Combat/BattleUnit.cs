@@ -6,6 +6,7 @@ namespace Game.Core.Combat;
 public sealed class BattleUnit
 {
     private int _remainingHitPoints;
+    private int _temporaryHitPoints;
 
     public string Id { get; }
     public string UnitTypeId { get; }
@@ -13,11 +14,15 @@ public sealed class BattleUnit
     public BattleSide OriginalSide { get; }
     public HexCoord Position { get; private set; }
     public int Height { get; private set; }
-    public int Count => _remainingHitPoints == 0 ? 0 : (int)(((long)_remainingHitPoints + HitPointsPerCreature - 1) / HitPointsPerCreature);
+    public int Count => RemainingHitPoints == 0 ? 0 : (int)(((long)RemainingHitPoints + HitPointsPerCreature - 1) / HitPointsPerCreature);
+    public int PermanentCount => _remainingHitPoints == 0 ? 0 :
+        (int)(((long)_remainingHitPoints + HitPointsPerCreature - 1) / HitPointsPerCreature);
     public int HitPointsPerCreature { get; }
+    public int OriginalCountAtBattleStart { get; }
+    public int ConvertedAwayCount { get; private set; }
     public int MaximumHitPointsAtBattleStart { get; }
-    public int RemainingHitPoints => _remainingHitPoints;
-    public int CurrentCreatureHitPoints => _remainingHitPoints == 0 ? 0 : (_remainingHitPoints - 1) % HitPointsPerCreature + 1;
+    public int RemainingHitPoints => checked(_remainingHitPoints + _temporaryHitPoints);
+    public int CurrentCreatureHitPoints => RemainingHitPoints == 0 ? 0 : (RemainingHitPoints - 1) % HitPointsPerCreature + 1;
     public int DamagePerCreature { get; }
     public int Speed { get; }
     public int Movement { get; }
@@ -26,7 +31,7 @@ public sealed class BattleUnit
     public bool IsHero { get; }
     public UnitAbility Ability { get; }
     public AttackMode AttackMode { get; private set; } = AttackMode.Hammer;
-    public bool IsAlive => _remainingHitPoints > 0;
+    public bool IsAlive => _remainingHitPoints > 0 || _temporaryHitPoints > 0;
 
     public BattleUnit(string id, BattleSide side, HexCoord position, int count,
         int hitPointsPerCreature, int damagePerCreature, int speed, int movement, int range,
@@ -50,6 +55,7 @@ public sealed class BattleUnit
         Position = position;
         Height = height;
         HitPointsPerCreature = hitPointsPerCreature;
+        OriginalCountAtBattleStart = count;
         _remainingHitPoints = checked(count * hitPointsPerCreature);
         MaximumHitPointsAtBattleStart = _remainingHitPoints;
         DamagePerCreature = damagePerCreature;
@@ -71,7 +77,12 @@ public sealed class BattleUnit
         Height = tile.Height;
     }
 
-    internal void ConvertTo(BattleSide side) => Side = side;
+    internal void ConvertTo(BattleSide side)
+    {
+        if (side == Side) return;
+        if (ConvertedAwayCount == 0) ConvertedAwayCount = Count;
+        Side = side;
+    }
 
     internal void ApplyDamage(long damage)
     {
@@ -80,6 +91,9 @@ public sealed class BattleUnit
             return;
         }
 
+        var temporaryDamage = Math.Min((long)_temporaryHitPoints, damage);
+        _temporaryHitPoints -= (int)temporaryDamage;
+        damage -= temporaryDamage;
         _remainingHitPoints = (int)Math.Max(0L, _remainingHitPoints - damage);
     }
 
@@ -90,8 +104,18 @@ public sealed class BattleUnit
             return 0;
         }
 
-        var restored = Math.Min(hitPoints, MaximumHitPointsAtBattleStart - _remainingHitPoints);
+        var restored = (int)Math.Min(hitPoints,
+            Math.Max(0L, (long)MaximumHitPointsAtBattleStart - _remainingHitPoints - _temporaryHitPoints));
         _remainingHitPoints += restored;
         return restored;
+    }
+
+    internal bool RestoreTemporaryTroops(int count)
+    {
+        if (!IsAlive || count <= 0 || (long)_remainingHitPoints + _temporaryHitPoints +
+                (long)count * HitPointsPerCreature > int.MaxValue)
+            return false;
+        _temporaryHitPoints = checked(_temporaryHitPoints + count * HitPointsPerCreature);
+        return true;
     }
 }

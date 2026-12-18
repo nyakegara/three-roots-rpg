@@ -26,6 +26,26 @@ public sealed class GameLaunchOptionsTests
         Assert.True(options.UseCampaignSave);
     }
 
+    [Fact]
+    public void ExplicitUndeadCampaignLaunchUsesItsOwnPlayableSaveSlot()
+    {
+        var options = GameLaunchOptions.Parse(["--campaign", "undead-01"]);
+
+        Assert.Equal("undead-01", options.CampaignId);
+        Assert.Null(options.ScreenshotPath);
+        Assert.True(options.UseCampaignSave);
+    }
+
+    [Fact]
+    public void NormalLaunchShowsCampaignSelectorWhileExplicitAndCaptureLaunchesDoNot()
+    {
+        Assert.True(GameLaunchOptions.Parse([]).ShowCampaignSelector);
+        Assert.True(GameLaunchOptions.Parse([]).UseCampaignSave);
+        Assert.False(GameLaunchOptions.Parse(["--campaign", "flora-01"]).ShowCampaignSelector);
+        Assert.False(GameLaunchOptions.Parse(["--screenshot", Path.Combine(Path.GetTempPath(), "map.png")])
+            .ShowCampaignSelector);
+    }
+
     [Theory]
     [InlineData("--screenshot-human-map", false, false)]
     [InlineData("--screenshot-human-overview", true, false)]
@@ -201,7 +221,7 @@ public sealed class GameLaunchOptionsTests
 
     [Theory]
     [InlineData("--campaign")]
-    [InlineData("--campaign", "undead-01")]
+    [InlineData("--campaign", "unlisted-campaign")]
     [InlineData("--campaign", "human-01", "--campaign", "flora-01")]
     [InlineData("--campaign", "human-01", "--human-map")]
     public void InvalidCampaignSelectionIsRejected(params string[] args) =>
@@ -317,6 +337,24 @@ public sealed class GameLaunchOptionsTests
         Assert.Equal(CampaignCaptureStage.HumanJournalSummary, options.CampaignCapture);
         Assert.True(options.PreviewHumanCampaign);
         Assert.True(options.PreviewJournalPanel);
+        Assert.False(options.UseCampaignSave);
+    }
+
+    [Theory]
+    [InlineData("--screenshot-morwen-crypt", CampaignCaptureStage.MorwenCrypt)]
+    [InlineData("--screenshot-morwen-siege-preview", CampaignCaptureStage.MorwenSiegePreview)]
+    [InlineData("--screenshot-morwen-dialogue", CampaignCaptureStage.MorwenDialogue)]
+    [InlineData("--screenshot-morwen-roots-map", CampaignCaptureStage.MorwenRootsMap)]
+    [InlineData("--screenshot-morwen-epilogue", CampaignCaptureStage.MorwenEpilogue)]
+    [InlineData("--screenshot-morwen-epilogue-2", CampaignCaptureStage.MorwenEpilogueSecond)]
+    [InlineData("--screenshot-morwen-epilogue-3", CampaignCaptureStage.MorwenEpilogueThird)]
+    public void MorwenSceneCaptureModesUseTheUndeadCampaignWithoutSaving(string mode,
+        CampaignCaptureStage expectedStage)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "morwen.png");
+        var options = GameLaunchOptions.Parse(["--campaign", "undead-01", mode, path]);
+
+        Assert.Equal(expectedStage, options.CampaignCapture);
         Assert.False(options.UseCampaignSave);
     }
 

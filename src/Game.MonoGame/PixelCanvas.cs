@@ -19,10 +19,48 @@ internal sealed class PixelCanvas : IDisposable
         _pixel.SetData(new[] { Color.White });
     }
 
+    private readonly RasterizerState _raster = new() { ScissorTestEnable = true };
+    private Point _origin;
+    private Rectangle _bounds;
+    private float _scale;
+    public float UiScale { get; private set; } = 1;
+
+    public void SetDisplay(int width, int height)
+    {
+        UiScale = Math.Min(width / 1280f, height / 720f);
+        var w = (int)MathF.Round(1280 * UiScale);
+        var h = (int)MathF.Round(720 * UiScale);
+        _bounds = new Rectangle((width - w) / 2, (height - h) / 2, w, h);
+        _origin = _bounds.Location;
+    }
+
+    public Microsoft.Xna.Framework.Input.MouseState ToUi(Microsoft.Xna.Framework.Input.MouseState mouse) =>
+        new((int)MathF.Floor((mouse.X - _origin.X) / UiScale),
+            (int)MathF.Floor((mouse.Y - _origin.Y) / UiScale), mouse.ScrollWheelValue,
+            mouse.LeftButton, mouse.MiddleButton, mouse.RightButton, mouse.XButton1, mouse.XButton2);
+
+    public void BeginLayer(float scale)
+    {
+        _scale = scale;
+        _device.ScissorRectangle = _bounds;
+        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend,
+            rasterizerState: _raster, transformMatrix: Matrix.CreateScale(scale, scale, 1) *
+                Matrix.CreateTranslation(_origin.X, _origin.Y, 0));
+    }
+
+    public void SwitchLayer(float scale)
+    {
+        if (_scale == scale) return;
+        _batch.End();
+        BeginLayer(scale);
+    }
+
     public IDisposable PushClip(Rectangle rectangle)
     {
         var previous = _device.ScissorRectangle;
-        _device.ScissorRectangle = Rectangle.Intersect(previous, rectangle);
+        var clip = new Rectangle(_origin.X + (int)(rectangle.X * _scale), _origin.Y + (int)(rectangle.Y * _scale),
+            (int)MathF.Ceiling(rectangle.Width * _scale), (int)MathF.Ceiling(rectangle.Height * _scale));
+        _device.ScissorRectangle = Rectangle.Intersect(previous, clip);
         return new ClipScope(_device, previous);
     }
 
@@ -116,7 +154,11 @@ internal sealed class PixelCanvas : IDisposable
             Line(vertices[i], vertices[(i + 1) % vertices.Count], color, thickness);
     }
 
-    public void Dispose() => _pixel.Dispose();
+    public void Dispose()
+    {
+        _raster.Dispose();
+        _pixel.Dispose();
+    }
 
     private sealed class ClipScope(GraphicsDevice device, Rectangle previous) : IDisposable
     {

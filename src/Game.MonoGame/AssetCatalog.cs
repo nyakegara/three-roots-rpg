@@ -30,11 +30,17 @@ internal sealed class AssetCatalog : IDisposable
     public const string HumanRefugeeRollScene = "scene.human.refugee-roll";
     public const string HumanBoatManifestScene = "scene.human.boat-manifest";
     public const string HumanSluiceRegisterScene = "scene.human.sluice-register";
+    public const string UndeadNameGardenScene = "scene.undead.name-garden";
+    public const string CryptMap = "exploration.undead-crypt";
+    public const string UndeadCryptScene = "scene.undead.crypt";
+    public const string UndeadGroveScene = "scene.undead.grove";
+    public const string UndeadPierScene = "scene.undead.pier";
     public const string AncientOak = "terrain.old-oak";
     public const string ForestTree = "terrain.forest-tree";
     public const string Treasure = "poi.treasure";
     public const string AdventureGround = "exploration.ground";
     public const string FloraIslandGround = "exploration.flora-island";
+    public const string Necropolis = "exploration.undead-necropolis";
     public const string HumanBorderGround = "exploration.human-border";
     public const string HumanBorderDamEdit = "exploration.human-border-dam-edit-v3";
     public const string FloraIslandNorthWest = "exploration.flora-island-v5-nw";
@@ -81,16 +87,24 @@ internal sealed class AssetCatalog : IDisposable
                      HumanPilotPortrait, HumanKeeperPortrait,
                      HumanCitadelScene, HumanBellHouseScene, HumanOldCustomsScene,
                      HumanDamApproachScene, HumanRefugeeRollScene, HumanBoatManifestScene,
-                     HumanSluiceRegisterScene,
+                     HumanSluiceRegisterScene, UndeadNameGardenScene, UndeadCryptScene, CryptMap,
+                     UndeadGroveScene, UndeadPierScene,
                      "vn.scene.human.citadel", "vn.scene.human.bell-house", "vn.scene.human.old-customs",
                      "vn.scene.human.dam-approach", "vn.scene.human.refugee-roll",
                      "vn.scene.human.boat-manifest", "vn.scene.human.sluice-register",
                      "vn.actor.edric", "vn.actor.morwen", "vn.actor.commander", "vn.actor.caretaker",
+                     "cut.siege", "cut.sentence", "cut.exchange", "cut.refusal", "cut.boat", "cut.rollcall",
+                     "menu.0", "menu.1", "menu.2", "menu.card.0", "menu.card.1", "menu.card.2",
+                     "cut.landing", "cut.shore",
+                     "cut.spring", "cut.shard", "cut.keys", "cut.voices",
+                     "vn.actor.choir", "vn.avatar.choir",
+                     "vn.actor.mother", "vn.actor.watchman", "vn.actor.ferryman", "vn.actor.gardener",
+                     "vn.avatar.mother", "vn.avatar.watchman", "vn.avatar.ferryman", "vn.avatar.gardener",
                      "vn.actor.scribe", "vn.actor.pilot", "vn.actor.keeper",
                      "vn.avatar.edric", "vn.avatar.morwen", "vn.avatar.commander", "vn.avatar.caretaker",
                      "vn.avatar.scribe", "vn.avatar.pilot", "vn.avatar.keeper",
                      AncientOak, ForestTree, Treasure, AdventureGround, FloraIslandGround,
-                     HumanBorderGround, HumanBorderDamEdit,
+                     HumanBorderGround, HumanBorderDamEdit, Necropolis,
                      FloraIslandNorthWest, FloraIslandNorthEast,
                      FloraIslandSouthWest, FloraIslandSouthEast,
                      "unit.flora.sprout", "unit.flora.thorn-guard", "unit.flora.ember-bloom",

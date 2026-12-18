@@ -35,8 +35,11 @@ internal sealed class BattleScreen : IGameScreen
     private HexCoord? _hover;
     private bool _showGrid = true;
     private bool _healMode;
+    private bool _morwenTargeting;
     private float _nightBlend;
     private float _nightTarget;
+    private float _commanderSeconds;
+    private float _morwenFlashSeconds;
     private float _opponentDelay = 0.7f;
     private string? _actionUnitId;
     private string? _actionTargetId;
@@ -54,6 +57,7 @@ internal sealed class BattleScreen : IGameScreen
     private static readonly Rectangle RestartButton = new(444, 488, 186, 34);
     private static readonly Rectangle ExitButton = new(650, 488, 186, 34);
     private static readonly Rectangle ReturnButton = new(517, 488, 246, 34);
+    private static readonly Rectangle MorwenAbilityButton = new(780, 635, 140, 34);
 
     public BattleScreen(PixelCanvas canvas, AssetCatalog assets, UnitCatalog catalog,
         int seed, bool night, Action exit, BattleCaptureStage capture = BattleCaptureStage.Opening)
@@ -208,6 +212,15 @@ internal sealed class BattleScreen : IGameScreen
         }
     }
 
+    internal bool PrepareMorwenRaisePreview()
+    {
+        if (_campaignBattle is null || _campaignBattle.GetMorwenRaiseOptions().Count == 0) return false;
+        _morwenTargeting = true;
+        _message = "ПРЕДПРОСМОТР: ВЫБЕРИТЕ ОТРЯД, ЧТОБЫ ПОДНЯТЬ ЧАСТЬ ПОТЕРЬ.";
+        RefreshReachable();
+        return true;
+    }
+
     public BattleScreen(PixelCanvas canvas, AssetCatalog assets, UnitCatalog catalog, CampaignBattle session,
         Func<EncounterResolution> returnToMap, Action exit, MouseState initialMouse, KeyboardState initialKeyboard)
         : this(canvas, assets, catalog, exit, session.IsNight)
@@ -257,6 +270,8 @@ internal sealed class BattleScreen : IGameScreen
     public void Update(MouseState mouse, KeyboardState keyboard, float elapsedSeconds)
     {
         _nightBlend = BattleLighting.AdvanceFade(_nightBlend, _nightTarget, elapsedSeconds);
+        _commanderSeconds += Math.Clamp(elapsedSeconds, 0f, 0.1f);
+        _morwenFlashSeconds = Math.Max(0f, _morwenFlashSeconds - Math.Clamp(elapsedSeconds, 0f, 0.1f));
         _currentMouse = mouse;
         if (mouse.Y < 610 && mouse.Y >= 0)
         {
@@ -280,6 +295,56 @@ internal sealed class BattleScreen : IGameScreen
             _previousMouse = mouse;
             _previousKeyboard = keyboard;
             return;
+        }
+
+        if (_campaignBattle is { HasMorwenAbility: true } campaignBattle && !Battle.IsFinished)
+        {
+            if (!_morwenTargeting && (Pressed(Keys.M) || clicked && MorwenAbilityButton.Contains(mouse.Position)))
+            {
+                if (campaignBattle.MorwenAbilityUsed)
+                    _message = "МОРВЕН УЖЕ ПОДНЯЛА ПАВШИХ В ЭТОМ БОЮ.";
+                else if (Battle.ActiveUnit?.Side != BattleSide.Player)
+                    _message = "ДОЖДИТЕСЬ СВОЕГО ХОДА, ЧТОБЫ ПРИЗВАТЬ ПАВШИХ.";
+                else if (campaignBattle.GetMorwenRaiseOptions().Count == 0)
+                    _message = "В ЖИВЫХ ОТРЯДАХ НЕТ ПАВШИХ, КОТОРЫХ МОЖНО ПОДНЯТЬ.";
+                else
+                {
+                    _morwenTargeting = true;
+                    _message = "ВЫБЕРИТЕ ЖИВОЙ ОТРЯД. ПОДНИМЕТСЯ ЧАСТЬ ЕГО ПОТЕРЬ.";
+                }
+                _previousMouse = mouse;
+                _previousKeyboard = keyboard;
+                return;
+            }
+            if (_morwenTargeting)
+            {
+                if (Pressed(Keys.Escape))
+                {
+                    _morwenTargeting = false;
+                    _message = "ПОДЪЁМ ОТМЕНЁН.";
+                }
+                else if (clicked && _hover is { } targetCell)
+                {
+                    var target = Battle.Units.FirstOrDefault(unit => unit.IsAlive && unit.Side == BattleSide.Player &&
+                        unit.Position == targetCell);
+                    if (target is null) _message = "ВЫБЕРИТЕ ОТМЕЧЕННЫЙ ЖИВОЙ ОТРЯД.";
+                    else
+                    {
+                        var result = campaignBattle.TryUseMorwenAbility(target.UnitTypeId);
+                        var countWord = result.RaisedCount % 10 == 1 && result.RaisedCount % 100 != 11
+                            ? "бойца" : result.RaisedCount % 10 is >= 2 and <= 4 &&
+                              result.RaisedCount % 100 is not (>= 12 and <= 14) ? "бойца" : "бойцов";
+                        _message = result.Success
+                            ? $"Морвен подняла {result.RaisedCount} {countWord}. Они принимают урон первыми и уйдут после боя."
+                            : result.Message;
+                        if (result.Success) _morwenFlashSeconds = 0.8f;
+                    }
+                    _morwenTargeting = false;
+                }
+                _previousMouse = mouse;
+                _previousKeyboard = keyboard;
+                return;
+            }
         }
 
         if (Battle.IsFinished)
@@ -452,6 +517,9 @@ internal sealed class BattleScreen : IGameScreen
         _field.DrawTerrain(_showGrid, _nightBlend);
         DrawTacticalOverlay();
         _field.DrawProps(_nightBlend);
+        DrawLiaraRoots();
+        DrawBattleCommanders();
+        DrawMorwenTargetPreview();
         foreach (var unit in Battle.Units.Where(unit => unit.IsAlive ||
                      _actionSeconds > 0f && unit.Id == _actionTargetId)
                      .OrderBy(unit => unit.Position.R).ThenBy(unit => unit.Position.Q))
@@ -463,7 +531,93 @@ internal sealed class BattleScreen : IGameScreen
         _hud.Draw(Battle, _actionSeconds > 0f ? "ДОЖДИТЕСЬ ЗАВЕРШЕНИЯ ДЕЙСТВИЯ."
             : Battle.IsFinished ? "БОЙ ЗАВЕРШЁН." : DescribeHover(hovered), hovered, _healMode, _showGrid,
             actionInProgress: _actionSeconds > 0f);
+        DrawMorwenAbilityButton();
         if (Battle.IsFinished && _actionSeconds <= 0f) DrawResult();
+    }
+
+    private void DrawMorwenAbilityButton()
+    {
+        if (_campaignBattle is not { HasMorwenAbility: true } campaignBattle) return;
+        var available = !Battle.IsFinished && !campaignBattle.MorwenAbilityUsed &&
+                        campaignBattle.GetMorwenRaiseOptions().Count > 0;
+        _canvas.Rect(MorwenAbilityButton.X, MorwenAbilityButton.Y, MorwenAbilityButton.Width,
+            MorwenAbilityButton.Height, available ? new Color(52, 45, 31) : new Color(38, 33, 26));
+        _canvas.Frame(MorwenAbilityButton.X, MorwenAbilityButton.Y, MorwenAbilityButton.Width,
+            MorwenAbilityButton.Height, _morwenTargeting ? new Color(170, 143, 89) : new Color(133, 107, 63), 1);
+        _font.Draw(campaignBattle.MorwenAbilityUsed ? "ПАВШИЕ ПОДНЯТЫ" : "M: ПОДНЯТЬ",
+            MorwenAbilityButton.X + 8, MorwenAbilityButton.Y + 13,
+            available || _morwenTargeting ? new Color(221, 211, 174) : new Color(112, 104, 83), 1);
+        _font.Draw("ОДИН РАЗ ЗА БОЙ. БОЙЦЫ УЙДУТ ПОСЛЕ ПОБЕДЫ.", 780, 684,
+            new Color(164, 158, 129), 1);
+    }
+
+    private void DrawMorwenTargetPreview()
+    {
+        if (!_morwenTargeting || _campaignBattle is null) return;
+        foreach (var option in _campaignBattle.GetMorwenRaiseOptions())
+        {
+            var unit = Battle.Units.FirstOrDefault(candidate => candidate.Id == option.BattleUnitId);
+            if (unit is null) continue;
+            var corners = _field.Layout.Corners(Battle.Map.GetTile(unit.Position)!, 6);
+            _canvas.Polygon(corners, new Color(163, 194, 139) * 0.28f);
+            _canvas.Outline(corners, new Color(196, 218, 154), 2);
+            var center = _field.Layout.Center(Battle.Map.GetTile(unit.Position)!);
+            _font.Draw("+" + option.Count, (int)center.X + 13, (int)center.Y - 23,
+                new Color(220, 234, 178), 2);
+        }
+    }
+
+    private void DrawLiaraRoots()
+    {
+        if (_campaignBattle is null || _campaignBattle.LastLiaraMarkedCells.Count == 0) return;
+        var pending = Battle.PendingDamageReductionCells;
+        var active = Battle.ActiveDamageReductionCells;
+        foreach (var coordinate in Battle.MarkedDamageReductionCells)
+        {
+            var tile = Battle.Map.GetTile(coordinate);
+            if (tile is null) continue;
+            var corners = _field.Layout.Corners(tile, 4);
+            _canvas.Polygon(corners, active.Contains(coordinate)
+                ? new Color(126, 91, 150) * 0.34f : new Color(126, 91, 150) * 0.15f);
+            _canvas.Outline(corners, pending.Contains(coordinate)
+                ? new Color(190, 152, 208) : new Color(141, 118, 157) * 0.65f, active.Contains(coordinate) ? 2 : 1);
+        }
+        if (active.Count > 0)
+            _font.Draw("КОРНИ ЛИАРЫ: СЕЙЧАС УРОН ФЛОРЕ НИЖЕ НА 30 ПРОЦЕНТОВ", 390, 35,
+                new Color(230, 204, 230), 1);
+        if (pending.Count > 0)
+            _font.Draw("КОРНИ ЛИАРЫ: СЛЕДУЮЩИЙ РАУНД — УРОН ФЛОРЕ НИЖЕ НА 30 ПРОЦЕНТОВ", 390,
+                active.Count > 0 ? 51 : 35, new Color(230, 204, 230), 1);
+    }
+
+    private void DrawBattleCommanders()
+    {
+        if (_campaignBattle is not { } campaignBattle) return;
+        DrawCommander(AssetCatalog.HeroKey(campaignBattle.HeroId), new Rectangle(32, 438, 62, 92), false);
+        if (campaignBattle.Encounter.Id == "last-grove")
+            DrawCommander(AssetCatalog.HeroKey("flora"), new Rectangle(1184, 438, 62, 92), true);
+    }
+
+    private void DrawCommander(string key, Rectangle bounds, bool faceLeft)
+    {
+        var bob = (int)MathF.Round(MathF.Sin(_commanderSeconds * 2.4f) * 1.2f);
+        bounds.Offset(0, bob);
+        if (_morwenFlashSeconds > 0f && !faceLeft)
+        {
+            var pulse = 0.25f + 0.35f * MathF.Sin(_morwenFlashSeconds * 14f);
+            var glow = new Color(165, 190, 130) * pulse;
+            _canvas.Rect(bounds.X - 8, bounds.Bottom - 14, bounds.Width + 16, 2, glow);
+            _canvas.Rect(bounds.X - 4, bounds.Bottom - 18, bounds.Width + 8, 2, glow * 0.7f);
+        }
+        if (!_assets.TryDrawIdle(_canvas, key, bounds, (int)(_commanderSeconds * 2f) % 4, out _) &&
+            !_assets.TryDrawCropped(_canvas, key, bounds, faceLeft))
+        {
+            _canvas.Polygon([new Vector2(bounds.Center.X - 18, bounds.Bottom - 38),
+                new Vector2(bounds.Center.X + 14, bounds.Bottom - 38),
+                new Vector2(bounds.Center.X + 25, bounds.Bottom),
+                new Vector2(bounds.Center.X - 25, bounds.Bottom)],
+                faceLeft ? new Color(58, 91, 47) : new Color(72, 54, 75));
+        }
     }
 
     private void DrawTacticalOverlay()
@@ -732,7 +886,7 @@ internal sealed class BattleScreen : IGameScreen
                 {
                     var ranged = BattleRules.IsRangedAttack(active, unit.Position);
                     return (ranged ? "ЛКМ: ВЫСТРЕЛИТЬ. " : "ЛКМ: АТАКОВАТЬ. ") +
-                           "УРОН " + BattleRules.GetAttackDamage(active, unit);
+                           "УРОН " + Battle.GetPredictedAttackDamage(active, unit);
                 }
 
                 return reason switch

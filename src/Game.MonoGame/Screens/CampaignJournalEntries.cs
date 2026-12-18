@@ -18,6 +18,40 @@ internal static class CampaignJournalEntries
         return row < QuestVisibleRows && offset % QuestRowPitch < QuestRowHeight ? row : null;
     }
 
+    internal static string? IslandOutcome(Campaign campaign, string quest, string decision)
+    {
+        var battles = campaign.CompletedEncounterIds;
+        return (quest, decision) switch
+        {
+            ("pasture-choice", "help") when battles.Contains("plants-pasture-battle") =>
+                "Стадо спасено. Северная тропа открыта. У пастбища можно нанять крестьян.",
+            ("pasture-choice", "refuse") when battles.Contains("farmers-pasture-battle") =>
+                "Крестьяне ушли. Северная тропа открыта. В поселениях флоры вам дают скидку.",
+            ("pasture-choice", _) => IslandObjective(campaign),
+            ("artifact-ash-quest", "claim") => battles.Contains("artifact-ash")
+                ? "Оберег у вас. Получено 75 золота." : "Победите стража, чтобы забрать оберег.",
+            ("artifact-spore-quest", "claim") => battles.Contains("artifact-spore")
+                ? "Венец у вас. Получено 90 золота." : "Победите стража, чтобы забрать венец.",
+            (_, "leave") => "Реликвия осталась под охраной.",
+            _ => null
+        };
+    }
+
+    internal static string IslandObjective(Campaign campaign)
+    {
+        var battles = campaign.CompletedEncounterIds;
+        if (!campaign.CompletedQuestIds.Contains("guide-introduction")) return "Поговорите с проводником у берега.";
+        if (!campaign.CompletedQuestIds.Contains("pasture-choice")) return "Идите на юг к пастбищу. Поговорите с крестьянами.";
+        if (!campaign.IsUnlocked("north-gate"))
+            return campaign.SelectedChoiceIds.GetValueOrDefault("pasture-choice") == "help"
+                ? "Отгоните растения от загона. После победы можно нанять крестьян."
+                : "Победите крестьян у пастбища, чтобы открыть северную тропу.";
+        if (!battles.Contains("burned-forest")) return "Разбейте рыцарей на севере у выжженной рощи. Откроется наём Т2.";
+        if (!battles.Contains("mountain-outpost")) return "Пройдите через горную заставу к западному берегу.";
+        if (!battles.Contains("mushroom-outpost")) return "Снимите осаду грибного аванпоста. Откроется наём Т3.";
+        return "Победите предводителя людей у кораблей на западном берегу.";
+    }
+
     public static IReadOnlyList<Quest> VisibleQuests(Campaign campaign)
     {
         ArgumentNullException.ThrowIfNull(campaign);

@@ -59,6 +59,30 @@ public sealed class Army
         return true;
     }
 
+    internal bool CanAdd(IEnumerable<Game.Core.Campaigns.EncounterTroop> troops)
+    {
+        ArgumentNullException.ThrowIfNull(troops);
+        var counts = _stacks.ToDictionary(stack => stack.UnitTypeId, stack => (long)stack.Count,
+            StringComparer.Ordinal);
+        foreach (var troop in troops)
+        {
+            if (troop is null || troop.Count <= 0) return false;
+            var total = counts.GetValueOrDefault(troop.UnitTypeId) + troop.Count;
+            if (total > int.MaxValue) return false;
+            counts[troop.UnitTypeId] = total;
+        }
+        return counts.Count <= MaximumStacks;
+    }
+
+    internal bool TryAdd(IEnumerable<Game.Core.Campaigns.EncounterTroop> troops)
+    {
+        var additions = troops?.ToArray() ?? throw new ArgumentNullException(nameof(troops));
+        if (!CanAdd(additions)) return false;
+        foreach (var troop in additions)
+            if (!TryAdd(troop.UnitTypeId, troop.Count)) return false;
+        return true;
+    }
+
     private TroopStack? FindStack(string unitTypeId) =>
         _stacks.FirstOrDefault(stack => string.Equals(stack.UnitTypeId, unitTypeId, StringComparison.Ordinal));
 }

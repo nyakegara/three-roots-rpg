@@ -16,6 +16,8 @@ internal sealed class QuestChoiceScreen
     private const int ChoiceColumns = CampaignTextLayout.ChoiceColumns;
     private const int MaxDialogueLinesPerPage = 8;
     private const int MaxCastMembers = 9;
+    private readonly IReadOnlyList<DialogueParticipant> _foreground;
+    private readonly DialogueParticipant? _choir;
     private const int DialogueColumns = 82;
     private const int ActorDisplayScale = 2;
     private const int ActorDisplayWidth = 224;
@@ -69,7 +71,9 @@ internal sealed class QuestChoiceScreen
         if (actorSpriteCount > 0 && actorSpriteCount != dialogue.Participants.Count)
             throw new ArgumentException("A visual-novel scene must define actor sprites for its full cast.",
                 nameof(quest));
-        if (actorSpriteCount > 0 && dialogue.Participants.Count > 3)
+        _choir = dialogue.Participants.FirstOrDefault(p => p.Id == "choir" && p.ActorSpriteKey == "vn.actor.choir");
+        _foreground = dialogue.Participants.Where(p => p != _choir).ToArray();
+        if (actorSpriteCount > 0 && _foreground.Count > 3)
             throw new ArgumentException("Visual-novel actor sprites support at most 3 participants per scene.",
                 nameof(quest));
         _playback = new QuestDialoguePlayback(quest, dialogue);
@@ -164,11 +168,20 @@ internal sealed class QuestChoiceScreen
 
     public void Draw()
     {
+        if (ShowingChoirCloseUp)
+        {
+            StoryFrame.Draw(_canvas, _assets, _font, "cut.voices", _playback.CurrentSpeaker!.Name,
+                _playback.CurrentLine!.Text, "ENTER — ДАЛЬШЕ");
+            return;
+        }
         DrawBackground();
         DrawHeader();
         DrawCast();
         DrawDialoguePanel();
     }
+
+    internal bool ShowingChoirCloseUp => _quest.Id == "last-refrain" &&
+        _playback.LineIndex is 8 or 9 && _playback.CurrentLine is not null;
 
     private void DrawBackground()
     {
@@ -180,7 +193,7 @@ internal sealed class QuestChoiceScreen
         {
             hasSceneBackground = _assets.TryDrawIntegerScaled(_canvas, stageBackgroundKey, backgroundBounds,
                 ActorDisplayScale);
-            if (!hasSceneBackground && !_assets.HasAsset(stageBackgroundKey))
+            if (!hasSceneBackground)
                 hasSceneBackground = _assets.TryDraw(_canvas, backgroundKey, backgroundBounds);
         }
         else
@@ -199,6 +212,9 @@ internal sealed class QuestChoiceScreen
         if (lines.Count > 1) _font.Draw(lines[1], 38, 45, Gold, 1);
         var location = _playback.Dialogue.BackgroundKey switch
         {
+            "menu.0" => "ВОСТОЧНЫЙ БЕРЕГ",
+            AssetCatalog.BattlefieldForestDay => _quest.Id == "pasture-choice" ? "ПАСТБИЩЕ" : "ВЫЖЖЕННАЯ РОЩА",
+            AssetCatalog.BattlefieldForestNight => "ГРИБНАЯ РОЩА",
             AssetCatalog.HumanCitadelScene => "ЦИТАДЕЛЬ",
             AssetCatalog.HumanBellHouseScene => "ДОМ КОЛОКОЛА",
             AssetCatalog.HumanOldCustomsScene => "СТАРАЯ ТАМОЖНЯ",
@@ -206,6 +222,10 @@ internal sealed class QuestChoiceScreen
             AssetCatalog.HumanRefugeeRollScene => "СПИСОК ЭВАКУАЦИИ",
             AssetCatalog.HumanBoatManifestScene => "НИЖНЯЯ КОСА",
             AssetCatalog.HumanSluiceRegisterScene => "ШКАЛА ЗАТВОРА",
+            AssetCatalog.UndeadNameGardenScene => "ВОСТОЧНЫЙ НЕКРОПОЛЬ",
+            AssetCatalog.UndeadCryptScene => "СКЛЕПЫ ПОД СТЕНОЙ",
+            AssetCatalog.UndeadGroveScene => "ЗАПАДНАЯ РОЩА",
+            AssetCatalog.UndeadPierScene => "СТАРАЯ ПРИСТАНЬ",
             _ => string.Empty
         };
         if (location.Length > 0) _font.Draw(location, 1000, 28, new Color(202, 180, 130), 1);
@@ -215,7 +235,10 @@ internal sealed class QuestChoiceScreen
     {
         var visibleLine = Math.Min(_playback.LineIndex, _playback.Dialogue.Lines.Count - 1);
         var currentSpeaker = _playback.Dialogue.Lines[visibleLine].SpeakerId;
-        var participants = _playback.Dialogue.Participants;
+        var participants = _foreground;
+        if (_choir is not null && visibleLine >= _choir.VisibleFromLine)
+            _assets.TryDraw(_canvas, _choir.ActorSpriteKey!, new Rectangle(12, 65, 480, 240),
+                currentSpeaker == _choir.Id ? 0.82f : 0.52f);
         var hasStageSprites = participants.Any(participant =>
             !string.IsNullOrWhiteSpace(participant.ActorSpriteKey));
         if (hasStageSprites)
@@ -225,11 +248,11 @@ internal sealed class QuestChoiceScreen
                 var participant = participants[index];
                 if (participant.VisibleFromLine > visibleLine) continue;
                 var (bounds, scale) = StagePlacement(index, participants.Count, participant.ActorSpriteKey);
-                var flipHorizontally = ShouldFlipStageActor(index, participants, currentSpeaker);
+                var flipHorizontally = ShouldFlipStageActor(index, participants,
+                    currentSpeaker == _choir?.Id ? "morwen" : currentSpeaker);
                 if (participant.Id == currentSpeaker)
                 {
-                    var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
-                        scale, flipHorizontally);
+                    var drewSprite = DrawStageActor(participant.ActorSpriteKey, bounds, scale, flipHorizontally);
                     if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
                         !string.IsNullOrWhiteSpace(participant.PortraitKey))
                         _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds, flipHorizontally);
@@ -238,8 +261,7 @@ internal sealed class QuestChoiceScreen
                 {
                     using (_canvas.PushTint(new Color(154, 154, 170)))
                     {
-                        var drewSprite = _assets.TryDrawIntegerScaled(_canvas, participant.ActorSpriteKey, bounds,
-                            scale, flipHorizontally);
+                    var drewSprite = DrawStageActor(participant.ActorSpriteKey, bounds, scale, flipHorizontally);
                         if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
                             !string.IsNullOrWhiteSpace(participant.PortraitKey))
                             _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds, flipHorizontally);
@@ -269,7 +291,21 @@ internal sealed class QuestChoiceScreen
     internal static (Rectangle Bounds, int Scale) StagePlacement(int index, int count, string? key)
     {
         var slot = ActorBounds(index, count);
+        if (key is "unit.flora.thorn-guard" or "unit.human.militia")
+        {
+            int height = key == "unit.flora.thorn-guard" ? 231 : 324;
+            return (new Rectangle(slot.Center.X - 161, PanelY - height, 322, height), 1);
+        }
+        if (key == AssetCatalog.FloraHero)
+        {
+            // Keep the staff visible and hide the lower quarter behind the panel.
+            const int floraWidth = 360;
+            const int floraHeight = 480;
+            return (new Rectangle(slot.Center.X - floraWidth / 2, PanelY - floraHeight * 3 / 4,
+                floraWidth, floraHeight), 1);
+        }
         if (count > 3 || key is not ("vn.actor.commander" or "vn.actor.caretaker" or
+            "vn.actor.mother" or "vn.actor.watchman" or "vn.actor.ferryman" or "vn.actor.gardener" or
             "vn.actor.morwen" or "vn.actor.scribe" or "vn.actor.pilot" or "vn.actor.keeper"))
             return (slot, ActorDisplayScale);
 
@@ -279,6 +315,12 @@ internal sealed class QuestChoiceScreen
         var x = (slot.Center.X - width / 2 + 1) / scale * scale;
         return (new Rectangle(x, PanelY - 104 * scale, width, 144 * scale), scale);
     }
+
+    private bool DrawStageActor(string? key, Rectangle bounds, int scale, bool flipHorizontally) =>
+        key is AssetCatalog.FloraHero or "unit.flora.thorn-guard" or "unit.human.militia"
+            ? _assets.TryDrawCropped(_canvas, key, bounds, flipHorizontally)
+            : !string.IsNullOrWhiteSpace(key) &&
+              _assets.TryDrawIntegerScaled(_canvas, key, bounds, scale, flipHorizontally);
 
     private static Rectangle ActorBounds(int index, int count)
     {
@@ -362,14 +404,14 @@ internal sealed class QuestChoiceScreen
         var speaker = _playback.Dialogue.GetParticipant(
             _playback.Dialogue.Lines[Math.Min(_playback.LineIndex, _playback.Dialogue.Lines.Count - 1)].SpeakerId);
         var speakerIndex = -1;
-        for (var index = 0; index < _playback.Dialogue.Participants.Count; index++)
-            if (_playback.Dialogue.Participants[index].Id == speaker?.Id)
+        for (var index = 0; index < _foreground.Count; index++)
+            if (_foreground[index].Id == speaker?.Id)
             {
                 speakerIndex = index;
                 break;
             }
         var flipAvatar = speakerIndex >= 0 && ShouldFlipSpeakerAvatar(speakerIndex,
-            _playback.Dialogue.Participants, speaker!.Id);
+            _foreground, speaker!.Id);
         DrawSpeakerPortrait(speaker, flipAvatar);
 
         _canvas.Rect(217, 451, 2, 224, Bronze);

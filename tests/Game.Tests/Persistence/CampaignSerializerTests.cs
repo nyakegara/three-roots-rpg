@@ -60,6 +60,21 @@ public sealed class CampaignSerializerTests
         }).Success);
     }
 
+    [Fact]
+    public void SaveAndLoad_PreservesInheritedEdricEndingForMorwen()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Path, "morwen.json");
+        var save = SampleSave() with { InheritedEdricEnding = "raise-watch", UsedEmergencySupply = true };
+
+        Assert.True(CampaignSerializer.Save(path, save).Success);
+        var loaded = CampaignSerializer.Load(path);
+
+        Assert.True(loaded.Success, loaded.Message);
+        Assert.Equal("raise-watch", loaded.Save!.InheritedEdricEnding);
+        Assert.True(loaded.Save.UsedEmergencySupply);
+    }
+
     [Theory]
     [InlineData("duplicate")]
     [InlineData("negative")]

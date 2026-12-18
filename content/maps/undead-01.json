@@ -1,434 +1,478 @@
 {
   "id": "undead-01",
-  "name": "Сад без рассвета",
-  "width": 8,
-  "height": 7,
-  "start": {
-    "q": 0,
-    "r": 3
-  },
+  "name": "Западный некрополь",
+  "width": 12,
+  "height": 10,
+  "start": { "q": 11, "r": 5 },
   "tiles": [
-    {
-      "q": 0,
-      "r": 0,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 1,
-      "r": 0,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 2,
-      "r": 0,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 3,
-      "r": 0,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 4,
-      "r": 0,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 5,
-      "r": 0,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 6,
-      "r": 0,
-      "terrain": "black-water",
-      "height": 0,
-      "passable": false
-    },
-    {
-      "q": 7,
-      "r": 0,
-      "terrain": "black-water",
-      "height": 0,
-      "passable": false
-    },
-    {
-      "q": 0,
-      "r": 1,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 1,
-      "r": 1,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 2,
-      "r": 1,
-      "terrain": "name-stones",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 3,
-      "r": 1,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 4,
-      "r": 1,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 5,
-      "r": 1,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 6,
-      "r": 1,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 7,
-      "r": 1,
-      "terrain": "black-water",
-      "height": 0,
-      "passable": false
-    },
-    {
-      "q": 0,
-      "r": 2,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 1,
-      "r": 2,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 2,
-      "r": 2,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 3,
-      "r": 2,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 4,
-      "r": 2,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 5,
-      "r": 2,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 6,
-      "r": 2,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 7,
-      "r": 2,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 0,
-      "r": 3,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 1,
-      "r": 3,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 2,
-      "r": 3,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 3,
-      "r": 3,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 4,
-      "r": 3,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 5,
-      "r": 3,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 6,
-      "r": 3,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 7,
-      "r": 3,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 0,
-      "r": 4,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 1,
-      "r": 4,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 2,
-      "r": 4,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 3,
-      "r": 4,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 4,
-      "r": 4,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 5,
-      "r": 4,
-      "terrain": "grave-garden",
-      "height": 1,
-      "passable": true
-    },
-    {
-      "q": 6,
-      "r": 4,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 7,
-      "r": 4,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 0,
-      "r": 5,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 1,
-      "r": 5,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 2,
-      "r": 5,
-      "terrain": "shale",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 3,
-      "r": 5,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 4,
-      "r": 5,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 5,
-      "r": 5,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 6,
-      "r": 5,
-      "terrain": "black-water",
-      "height": 0,
-      "passable": false
-    },
-    {
-      "q": 7,
-      "r": 5,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 0,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 1,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 2,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 3,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 4,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 5,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 6,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    },
-    {
-      "q": 7,
-      "r": 6,
-      "terrain": "ash-field",
-      "height": 0,
-      "passable": true
-    }
+    { "q": 11, "r": 5, "terrain": "shale", "passable": true, "road": true },
+    { "q": 10, "r": 5, "terrain": "shale", "passable": true, "road": true },
+    { "q": 9, "r": 5, "terrain": "ash-field", "passable": true, "road": true },
+    { "q": 8, "r": 4, "terrain": "name-stones", "passable": true },
+    { "q": 7, "r": 5, "terrain": "grave-garden", "passable": true },
+    { "q": 6, "r": 5, "terrain": "shale", "passable": true },
+    { "q": 5, "r": 5, "terrain": "shale", "passable": true },
+    { "q": 4, "r": 4, "terrain": "grave-garden", "passable": true },
+    { "q": 4, "r": 5, "terrain": "ash-field", "passable": true },
+    { "q": 3, "r": 6, "terrain": "ash-field", "passable": true },
+    { "q": 3, "r": 7, "terrain": "shale", "passable": true },
+    { "q": 2, "r": 4, "terrain": "grave-garden", "passable": true },
+    { "q": 1, "r": 3, "terrain": "grave-garden", "passable": true },
+    { "q": 1, "r": 2, "terrain": "shale", "passable": true },
+    { "q": 11, "r": 8, "terrain": "black-water", "passable": true },
+    { "q": 10, "r": 8, "terrain": "black-water", "passable": true },
+    { "q": 9, "r": 3, "terrain": "shale", "passable": true },
+    { "q": 8, "r": 1, "terrain": "shale", "passable": true },
+    { "q": 5, "r": 8, "terrain": "meadow", "passable": true },
+    { "q": 3, "r": 3, "terrain": "grave-garden", "passable": true },
+    { "q": 6, "r": 8, "terrain": "shale", "passable": true },
+    { "q": 10, "r": 6, "terrain": "shale", "passable": true },
+    { "q": 6, "r": 4, "terrain": "grave-garden", "passable": true },
+    { "q": 3, "r": 8, "terrain": "shale", "passable": true }
   ],
   "pointsOfInterest": [
-    {
-      "id": "name-garden",
-      "type": "quest",
-      "name": "Сад имён",
-      "q": 2,
-      "r": 1
-    },
-    {
-      "id": "root-vault",
-      "type": "quest",
-      "name": "Корни в склепе",
-      "q": 5,
-      "r": 2
-    },
-    {
-      "id": "last-refrain",
-      "type": "quest",
-      "name": "Последний перезвон",
-      "q": 6,
-      "r": 4
-    },
-    {
-      "id": "salt-cache",
-      "type": "treasure",
-      "name": "Соляной тайник",
-      "q": 1,
-      "r": 5
+    { "id": "arrival", "type": "quest", "name": "Кого ещё ждут", "q": 11, "r": 5 },
+    { "id": "roots-at-gate", "type": "encounter", "name": "Корни у ворот", "q": 10, "r": 5 },
+    { "id": "overgrown-lane", "type": "encounter", "name": "Заросшая аллея", "q": 9, "r": 5 },
+    { "id": "name-garden", "type": "quest", "name": "Сад имён", "q": 8, "r": 4 },
+    { "id": "crypt-breach", "type": "encounter", "name": "Подземные корни", "q": 7, "r": 5 },
+    { "id": "root-vault", "type": "quest", "name": "Корни в склепе", "q": 6, "r": 5 },
+    { "id": "west-stairs", "type": "encounter", "name": "Западная лестница", "q": 5, "r": 5 },
+    { "id": "fugitives", "type": "quest", "name": "Те, кто ушёл", "q": 4, "r": 4 },
+    { "id": "flowering-walls", "type": "encounter", "name": "Под цветущими деревьями", "q": 4, "r": 5 },
+    { "id": "bell-tower-watch", "type": "encounter", "name": "Дозор у колокольни", "q": 3, "r": 6 },
+    { "id": "last-refrain", "type": "quest", "name": "Последний перезвон", "q": 3, "r": 7 },
+    { "id": "west-wall", "type": "encounter", "name": "Западная стена", "q": 2, "r": 4 },
+    { "id": "last-grove", "type": "encounter", "name": "Последняя роща", "q": 1, "r": 3 },
+    { "id": "final-resolution", "type": "quest", "name": "Пепел и ключи", "q": 1, "r": 2 },
+    { "id": "ferryman", "type": "quest", "name": "Кормчий", "q": 11, "r": 8 },
+    { "id": "dock-raiders", "type": "encounter", "name": "Мародёры у пристани", "q": 10, "r": 8 },
+    { "id": "scribe-ledger", "type": "quest", "name": "Два распоряжения", "q": 9, "r": 3 },
+    { "id": "unruly-watch", "type": "encounter", "name": "Непокорный караул", "q": 8, "r": 1 },
+    { "id": "seed-cart", "type": "quest", "name": "Последние саженцы", "q": 5, "r": 8 },
+    { "id": "first-watchman", "type": "quest", "name": "Первый караульный", "q": 3, "r": 3 },
+    { "id": "salt-cache", "type": "encounter", "name": "Стражи соляного тайника", "q": 6, "r": 8 },
+    { "id": "undead-gate-t1", "type": "recruitment", "name": "Восточные ворота", "q": 10, "r": 6, "recruitmentSiteId": "undead-gate-t1" },
+    { "id": "undead-burial-yard-t2", "type": "recruitment", "name": "Погребальный двор", "q": 6, "r": 4, "recruitmentSiteId": "undead-burial-yard-t2" },
+    { "id": "undead-bell-t3", "type": "recruitment", "name": "Колокольня", "q": 3, "r": 8, "recruitmentSiteId": "undead-bell-t3" }
+  ],
+  "navigation": {
+    "width": 1672,
+    "height": 941,
+    "cellSize": 5,
+    "agentRadius": 3,
+    "start": {"x":1456,"y":433},
+    "walkableAreas": [
+      {
+        "points": [
+          {"x":1459,"y":422},
+          {"x":1466,"y":436},
+          {"x":1443,"y":446},
+          {"x":1380,"y":445},
+          {"x":1290,"y":483},
+          {"x":1256,"y":492},
+          {"x":1140,"y":497},
+          {"x":1060,"y":505},
+          {"x":983,"y":492},
+          {"x":858,"y":506},
+          {"x":836,"y":524},
+          {"x":820,"y":505},
+          {"x":737,"y":501},
+          {"x":642,"y":521},
+          {"x":532,"y":512},
+          {"x":451,"y":507},
+          {"x":399,"y":482},
+          {"x":366,"y":446},
+          {"x":294,"y":420},
+          {"x":300,"y":400},
+          {"x":376,"y":429},
+          {"x":411,"y":464},
+          {"x":455,"y":482},
+          {"x":638,"y":496},
+          {"x":736,"y":479},
+          {"x":805,"y":475},
+          {"x":805,"y":444},
+          {"x":864,"y":444},
+          {"x":864,"y":474},
+          {"x":991,"y":469},
+          {"x":1070,"y":481},
+          {"x":1140,"y":472},
+          {"x":1249,"y":469},
+          {"x":1371,"y":423},
+          {"x":1434,"y":427}
+        ]
+      },
+      {
+        "points": [
+          {"x":1406,"y":393},
+          {"x":1363,"y":366},
+          {"x":1326,"y":347},
+          {"x":1311,"y":312},
+          {"x":1282,"y":294},
+          {"x":1210,"y":280},
+          {"x":1166,"y":253},
+          {"x":1163,"y":234},
+          {"x":1198,"y":198},
+          {"x":1198,"y":174},
+          {"x":1174,"y":153},
+          {"x":1111,"y":138},
+          {"x":1103,"y":130},
+          {"x":1145,"y":110},
+          {"x":1124,"y":86},
+          {"x":1097,"y":96},
+          {"x":1075,"y":129},
+          {"x":1086,"y":148},
+          {"x":1166,"y":168},
+          {"x":1182,"y":184},
+          {"x":1172,"y":199},
+          {"x":1142,"y":228},
+          {"x":1146,"y":255},
+          {"x":1181,"y":279},
+          {"x":1214,"y":299},
+          {"x":1283,"y":312},
+          {"x":1297,"y":330},
+          {"x":1307,"y":354},
+          {"x":1387,"y":402},
+          {"x":1396,"y":439},
+          {"x":1425,"y":438},
+          {"x":1425,"y":426},
+          {"x":1403,"y":425}
+        ]
+      },
+      {
+        "points": [
+          {"x":1222,"y":479},
+          {"x":1246,"y":508},
+          {"x":1249,"y":537},
+          {"x":1182,"y":595},
+          {"x":1170,"y":623},
+          {"x":1181,"y":649},
+          {"x":1268,"y":697},
+          {"x":1287,"y":727},
+          {"x":1311,"y":724},
+          {"x":1281,"y":681},
+          {"x":1201,"y":640},
+          {"x":1193,"y":622},
+          {"x":1201,"y":605},
+          {"x":1263,"y":550},
+          {"x":1273,"y":526},
+          {"x":1250,"y":475}
+        ]
+      },
+      {
+        "points": [
+          {"x":1320,"y":732},
+          {"x":1276,"y":704},
+          {"x":1200,"y":738},
+          {"x":1123,"y":749},
+          {"x":1054,"y":776},
+          {"x":1015,"y":777},
+          {"x":924,"y":755},
+          {"x":811,"y":733},
+          {"x":756,"y":711},
+          {"x":703,"y":709},
+          {"x":585,"y":740},
+          {"x":561,"y":726},
+          {"x":535,"y":700},
+          {"x":491,"y":680},
+          {"x":474,"y":694},
+          {"x":538,"y":720},
+          {"x":559,"y":751},
+          {"x":537,"y":769},
+          {"x":503,"y":778},
+          {"x":455,"y":777},
+          {"x":456,"y":759},
+          {"x":427,"y":758},
+          {"x":439,"y":792},
+          {"x":503,"y":803},
+          {"x":557,"y":782},
+          {"x":581,"y":760},
+          {"x":646,"y":751},
+          {"x":707,"y":731},
+          {"x":750,"y":731},
+          {"x":807,"y":753},
+          {"x":986,"y":788},
+          {"x":1048,"y":804},
+          {"x":1139,"y":766},
+          {"x":1211,"y":758},
+          {"x":1287,"y":733}
+        ]
+      },
+      {
+        "points": [
+          {"x":1295,"y":718},
+          {"x":1345,"y":716},
+          {"x":1345,"y":732},
+          {"x":1387,"y":731},
+          {"x":1388,"y":722},
+          {"x":1452,"y":730},
+          {"x":1410,"y":780},
+          {"x":1385,"y":773},
+          {"x":1399,"y":748},
+          {"x":1301,"y":739}
+        ]
+      },
+      {
+        "points": [
+          {"x":447,"y":482},
+          {"x":371,"y":536},
+          {"x":336,"y":583},
+          {"x":326,"y":612},
+          {"x":345,"y":643},
+          {"x":403,"y":676},
+          {"x":404,"y":651},
+          {"x":359,"y":628},
+          {"x":349,"y":609},
+          {"x":358,"y":582},
+          {"x":392,"y":546},
+          {"x":462,"y":502}
+        ]
+      },
+      {
+        "points": [
+          {"x":399,"y":655},
+          {"x":387,"y":691},
+          {"x":390,"y":746},
+          {"x":429,"y":777},
+          {"x":454,"y":771},
+          {"x":399,"y":736},
+          {"x":398,"y":699},
+          {"x":412,"y":663}
+        ]
+      },
+      {
+        "points": [
+          {"x":299,"y":418},
+          {"x":282,"y":395},
+          {"x":253,"y":343},
+          {"x":207,"y":340},
+          {"x":142,"y":347},
+          {"x":92,"y":325},
+          {"x":92,"y":292},
+          {"x":147,"y":278},
+          {"x":139,"y":308},
+          {"x":120,"y":316},
+          {"x":163,"y":329},
+          {"x":222,"y":312},
+          {"x":206,"y":285},
+          {"x":257,"y":288},
+          {"x":248,"y":317},
+          {"x":292,"y":305},
+          {"x":279,"y":330},
+          {"x":310,"y":391},
+          {"x":317,"y":423}
+        ]
+      },
+      {
+        "points": [
+          {"x":673,"y":500},
+          {"x":650,"y":464},
+          {"x":604,"y":438},
+          {"x":599,"y":415},
+          {"x":570,"y":391},
+          {"x":566,"y":375},
+          {"x":617,"y":343},
+          {"x":629,"y":320},
+          {"x":605,"y":296},
+          {"x":617,"y":285},
+          {"x":652,"y":308},
+          {"x":642,"y":341},
+          {"x":592,"y":383},
+          {"x":626,"y":413},
+          {"x":646,"y":443},
+          {"x":684,"y":461},
+          {"x":697,"y":493}
+        ]
+      },
+      {
+        "points": [
+          {"x":620,"y":351},
+          {"x":673,"y":331},
+          {"x":714,"y":331},
+          {"x":772,"y":310},
+          {"x":764,"y":272},
+          {"x":797,"y":271},
+          {"x":791,"y":326},
+          {"x":703,"y":356},
+          {"x":627,"y":372}
+        ]
+      },
+      {
+        "points": [
+          {"x":768,"y":285},
+          {"x":726,"y":267},
+          {"x":692,"y":239},
+          {"x":732,"y":217},
+          {"x":752,"y":217},
+          {"x":761,"y":229},
+          {"x":742,"y":246},
+          {"x":778,"y":270},
+          {"x":806,"y":246},
+          {"x":796,"y":222},
+          {"x":845,"y":217},
+          {"x":861,"y":243},
+          {"x":834,"y":266},
+          {"x":791,"y":287}
+        ]
+      },
+      {
+        "points": [
+          {"x":1120,"y":485},
+          {"x":1168,"y":449},
+          {"x":1186,"y":414},
+          {"x":1202,"y":383},
+          {"x":1197,"y":367},
+          {"x":1154,"y":386},
+          {"x":1117,"y":385},
+          {"x":1124,"y":368},
+          {"x":1184,"y":349},
+          {"x":1217,"y":357},
+          {"x":1205,"y":403},
+          {"x":1191,"y":451},
+          {"x":1139,"y":496}
+        ]
+      },
+      {
+        "points": [
+          {"x":1155,"y":381},
+          {"x":1135,"y":412},
+          {"x":1064,"y":397},
+          {"x":1034,"y":391},
+          {"x":1013,"y":356},
+          {"x":970,"y":333},
+          {"x":1009,"y":302},
+          {"x":1033,"y":294},
+          {"x":1044,"y":308},
+          {"x":997,"y":330},
+          {"x":1028,"y":342},
+          {"x":1045,"y":377},
+          {"x":1084,"y":389},
+          {"x":1144,"y":391}
+        ]
+      },
+      {
+        "points": [
+          {"x":1184,"y":633},
+          {"x":1130,"y":615},
+          {"x":1135,"y":603},
+          {"x":1188,"y":619}
+        ]
+      },
+      {
+        "points": [
+          {"x":820,"y":490},
+          {"x":844,"y":492},
+          {"x":843,"y":558},
+          {"x":822,"y":558}
+        ]
+      },
+      {
+        "points": [
+          {"x":1241,"y":489},
+          {"x":1224,"y":540},
+          {"x":1188,"y":582},
+          {"x":1193,"y":604},
+          {"x":1240,"y":556},
+          {"x":1260,"y":505}
+        ]
+      },
+      {
+        "points": [
+          {"x":570,"y":744},
+          {"x":553,"y":702},
+          {"x":517,"y":667},
+          {"x":492,"y":666},
+          {"x":494,"y":637},
+          {"x":512,"y":624},
+          {"x":516,"y":590},
+          {"x":487,"y":573},
+          {"x":467,"y":538},
+          {"x":460,"y":491},
+          {"x":440,"y":496},
+          {"x":446,"y":539},
+          {"x":470,"y":588},
+          {"x":495,"y":602},
+          {"x":474,"y":644},
+          {"x":476,"y":679},
+          {"x":527,"y":701},
+          {"x":554,"y":744}
+        ]
+      },
+      {
+        "points": [
+          {"x":364,"y":554},
+          {"x":317,"y":569},
+          {"x":296,"y":556},
+          {"x":295,"y":568},
+          {"x":332,"y":589},
+          {"x":366,"y":572}
+        ]
+      },
+      {
+        "points": [
+          {"x":547,"y":506},
+          {"x":575,"y":487},
+          {"x":581,"y":466},
+          {"x":594,"y":471},
+          {"x":579,"y":510}
+        ]
+      },
+      {"points":[{"x":532,"y":704},{"x":603,"y":643},{"x":653,"y":625},{"x":727,"y":647},{"x":778,"y":659},{"x":832,"y":668},{"x":845,"y":705},{"x":905,"y":675},{"x":972,"y":645},{"x":1057,"y":654},{"x":1162,"y":711},{"x":1141,"y":757},{"x":1046,"y":790},{"x":849,"y":750},{"x":714,"y":727},{"x":558,"y":752}]},
+      {"points":[{"x":717,"y":724},{"x":811,"y":725},{"x":945,"y":752},{"x":1082,"y":775},{"x":1074,"y":831},{"x":981,"y":816},{"x":933,"y":832},{"x":821,"y":823},{"x":755,"y":795}]}
+    ],
+    "blockedAreas": [
+      {"points":[{"x":808,"y":725},{"x":827,"y":711},{"x":875,"y":713},{"x":878,"y":739},{"x":808,"y":739}]},
+      {"points":[{"x":790,"y":716},{"x":799,"y":697},{"x":815,"y":716}]},
+      {"points":[{"x":815,"y":710},{"x":830,"y":684},{"x":843,"y":710}]},
+      {"points":[{"x":1011,"y":766},{"x":1025,"y":745},{"x":1037,"y":766}]},
+      {"points":[{"x":1037,"y":769},{"x":1047,"y":747},{"x":1060,"y":769}]},
+      {"points":[{"x":1062,"y":682},{"x":1158,"y":712},{"x":1155,"y":718},{"x":1057,"y":688}]}
+    ],
+    "gates": [
+      {
+        "unlockId": "ferryman-shortcut",
+        "points": [
+          {"x":1210,"y":542},
+          {"x":1234,"y":542},
+          {"x":1217,"y":562},
+          {"x":1196,"y":562}
+        ]
+      },
+      {
+        "unlockId": "gardener-shortcut",
+        "points": [
+          {"x":463,"y":626},
+          {"x":519,"y":626},
+          {"x":519,"y":640},
+          {"x":463,"y":640}
+        ]
+      }
+    ],
+    "points": {
+      "arrival": {"x":1420,"y":435},
+      "roots-at-gate": {"x":1357,"y":442},
+      "overgrown-lane": {"x":1220,"y":483},
+      "name-garden": {"x":1189,"y":427},
+      "crypt-breach": {"x":981,"y":480},
+      "root-vault": {"x":834,"y":454},
+      "west-stairs": {"x":675,"y":473},
+      "fugitives": {"x":778,"y":314},
+      "flowering-walls": {"x":614,"y":416},
+      "bell-tower-watch": {"x":341,"y":609},
+      "last-refrain": {"x":443,"y":767},
+      "west-wall": {"x":336,"y":422},
+      "last-grove": {"x":264,"y":331},
+      "final-resolution": {"x":173,"y":334},
+      "ferryman": {"x":1410,"y":741},
+      "dock-raiders": {"x":1290,"y":720},
+      "scribe-ledger": {"x":1241,"y":295},
+      "unruly-watch": {"x":1121,"y":105},
+      "seed-cart": {"x":882,"y":759},
+      "first-watchman": {"x":633,"y":323},
+      "salt-cache": {"x":1146,"y":615},
+      "undead-gate-t1": {"x":1396,"y":398},
+      "undead-burial-yard-t2": {"x":786,"y":279},
+      "undead-bell-t3": {"x":512,"y":787}
     }
-  ]
+  }
 }

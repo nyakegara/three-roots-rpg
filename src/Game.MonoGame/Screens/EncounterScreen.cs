@@ -68,6 +68,9 @@ internal sealed class EncounterScreen : IGameScreen
         _canvas.Frame(227, 107, 826, 494, Gold * 0.45f, 1);
         var title = Clip(_encounter.Name, 38);
         _font.Draw(title, 640 - title.Length * 9, 126, Gold, 3);
+        if (_encounter.Id == "last-grove")
+            _font.Draw("ВНИМАНИЕ: ПОСЛЕ ОСАДЫ НЕВЫПОЛНЕННЫЕ ПОБОЧНЫЕ ДЕЛА ЗАКРОЮТСЯ",
+                355, 157, Gold, 1);
         _font.Draw("ВАША АРМИЯ", 260, 174, Gold, 2);
         _font.Draw("ПРОТИВНИК", 680, 174, Gold, 2);
         _canvas.Line(new Vector2(640, 196), new Vector2(640, 452), Bronze * 0.45f, 1);
@@ -93,7 +96,9 @@ internal sealed class EncounterScreen : IGameScreen
             var supply = Clip("АВАРИЙНОЕ СНАБЖЕНИЕ БЕСПЛАТНО: " + additions, 110);
             _font.Draw(supply, 640 - supply.Length * 3, 464, Gold, 1);
         }
-        var reward = $"ЗА ПОБЕДУ: {_encounter.GoldReward} ЗОЛОТА И {_encounter.ExperienceReward} ОПЫТА";
+        var reward = _encounter.GoldFromEnemyLosses
+            ? $"ЗА ПОБЕДУ: ПОЛОВИНА СТОИМОСТИ ПОГИБШИХ ВРАГОВ И {_encounter.ExperienceReward} ОПЫТА"
+            : $"ЗА ПОБЕДУ: {_encounter.GoldReward} ЗОЛОТА И {_encounter.ExperienceReward} ОПЫТА";
         _font.Draw(reward, 640 - reward.Length * 6, 494, Gold, 2);
         var hint = _error ?? (_previewArmy.Count == 0
             ? "БОЙ НЕДОСТУПЕН БЕЗ АРМИИ. ВЕРНИТЕСЬ К МЕСТУ НАЙМА."

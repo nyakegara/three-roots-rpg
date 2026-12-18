@@ -308,16 +308,27 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal("morwen", customsDialogue.Lines[3].SpeakerId);
         Assert.Equal("Морвен", customsDialogue.GetParticipant("morwen")!.Name);
         Assert.Equal(3, human.Quests.Count(quest => quest.Quest.IsOptional));
-        Assert.Equal(3, undead.Quests.Count);
+        Assert.Equal(10, undead.Quests.Count);
+        Assert.Equal(4, undead.Quests.Count(entry => entry.Quest.IsOptional));
+        Assert.Equal(11, undead.Encounters.Count);
+        Assert.Equal("final-resolution", undead.Progression.VictoryQuestId);
+        Assert.Contains(undead.Encounters, encounter => encounter.Id == "last-grove" &&
+            encounter.GoldFromEnemyLosses);
+        var archiveOpening = undead.CreateGameState("raise-watch");
+        var evacuationOpening = undead.CreateGameState("stand-with-living");
+        Assert.Equal("raise-watch", archiveOpening.InheritedEdricEnding);
+        Assert.Contains("книгой", archiveOpening.Quests.Single(quest => quest.Id == "arrival").Narrative);
+        Assert.Contains("без книги", evacuationOpening.Quests.Single(quest => quest.Id == "arrival").Narrative);
         Assert.Equal(2, human.Quests.Single(quest => quest.Quest.Id == "old-customs").Quest.Choices.Count);
         Assert.All(human.Quests.Where(quest => !quest.Quest.IsOptional && quest.Quest.Id != "old-customs"),
             quest => Assert.Single(quest.Quest.Choices));
         Assert.All(human.Quests.Where(quest => quest.Quest.IsOptional),
             quest => Assert.Equal(2, quest.Quest.Choices.Count));
-        Assert.All(undead.Quests, quest => Assert.Equal(2, quest.Quest.Choices.Count));
+        Assert.Equal(8, undead.Quests.Count(quest => quest.Quest.Choices.Count == 2));
+        Assert.Equal(2, undead.Quests.Count(quest => quest.Quest.Choices.Count == 1));
         Assert.Empty(campaigns[0].Definition!.Recruitment);
         Assert.Equal(7, human.RecruitmentSites.Count);
-        Assert.Equal(5, undead.Recruitment.Count);
+        Assert.Empty(undead.Recruitment);
         Assert.Equal(3, campaigns.Select(result => result.Definition!.Map.Id).Distinct().Count());
         Assert.Equal(new[] { "flora", "human", "undead" }, campaigns
             .Select(result => result.Definition!.PlayerFactionId).Order(StringComparer.Ordinal).ToArray());
@@ -348,7 +359,7 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal(new Game.Core.Geometry.HexCoord(12, -12),
             first.Map.PointsOfInterest.Single(point => point.Id == "north-gate").Coordinate);
         Assert.Equal(7, human.RecruitmentSites.Count);
-        Assert.Empty(campaigns[2].Definition!.RecruitmentSites);
+        Assert.Equal(3, campaigns[2].Definition!.RecruitmentSites.Count);
         Assert.Equal(10, first.Encounters.Count);
         Assert.Contains(first.Encounters, encounter => encounter.Id == "mountain-outpost" &&
             encounter.BattlefieldId == "mountain-outpost");
@@ -360,7 +371,10 @@ public sealed class CampaignLoaderTests : IDisposable
                 "evacuation-road", "flooded-road", "necropolis-approach", "silent-ford", "supply-cache",
                 "western-necropolis", "western-raiders" },
             human.Encounters.Select(encounter => encounter.Id).Order(StringComparer.Ordinal));
-        Assert.Empty(undead.Encounters);
+        Assert.Equal(2, undead.StartingArmy.Count);
+        Assert.Equal(3, undead.RecruitmentSites.Count);
+        Assert.Equal(9, undead.Encounters.Count(encounter => encounter.EnemyFactionId is null));
+        Assert.Equal(2, undead.Encounters.Count(encounter => encounter.EnemyFactionId is not null));
         var state = first.CreateGameState();
         Assert.Equal(first.HeroName, state.Hero.Name);
         Assert.Equal(first.StartingGold, state.Hero.Gold);

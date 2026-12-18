@@ -15,6 +15,11 @@ public sealed class Battle
     private readonly HashSet<string> _usedHeroAbilities = new(StringComparer.Ordinal);
     private List<BattleUnit> _initiative = [];
     private int _activationIndex = -1;
+    private HashSet<HexCoord> _pendingDamageReductionCells = [];
+    private HashSet<HexCoord> _activeDamageReductionCells = [];
+    private int _pendingDamageReductionPercent;
+    private int _activeDamageReductionPercent;
+    private int _pendingDamageReductionRound = -1;
 
     public BattleMap Map { get; }
     public IReadOnlyCollection<BattleUnit> Units => _units.Values;
@@ -42,6 +47,11 @@ public sealed class Battle
                 : null;
         }
     }
+    public event Action<Battle>? RoundStarted;
+    public IReadOnlySet<HexCoord> MarkedDamageReductionCells => _activeDamageReductionCells
+        .Concat(_pendingDamageReductionCells).ToHashSet();
+    public IReadOnlySet<HexCoord> ActiveDamageReductionCells => _activeDamageReductionCells.ToHashSet();
+    public IReadOnlySet<HexCoord> PendingDamageReductionCells => _pendingDamageReductionCells.ToHashSet();
     public bool IsFinished => _units.Values.Where(unit => unit.IsAlive).Select(unit => unit.Side).Distinct().Count() <= 1;
     public BattleSide? Winner => IsFinished ? _units.Values.FirstOrDefault(unit => unit.IsAlive)?.Side : null;
 
@@ -53,11 +63,47 @@ public sealed class Battle
         }
 
         var survivors = _units.Values
-            .Where(unit => unit.IsAlive && unit.OriginalSide == BattleSide.Player)
+            .Where(unit => unit.IsAlive && unit.OriginalSide == BattleSide.Player && unit.PermanentCount > 0)
             .GroupBy(unit => unit.UnitTypeId, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => new BattleStackSurvivor(group.Key, checked((int)group.Sum(unit => (long)unit.Count))));
+            .Select(group => new BattleStackSurvivor(group.Key, checked((int)group.Sum(unit => (long)unit.PermanentCount))));
         return new BattleOutcome(_battleId, survivors);
+    }
+
+    public IReadOnlyList<BattleStackSurvivor> GetSurvivingOriginalStacks(BattleSide side)
+    {
+        if (!IsFinished)
+            throw new InvalidOperationException("Surviving stacks are available only after the battle ends.");
+        return Array.AsReadOnly(_units.Values
+            .Where(unit => unit.IsAlive && unit.OriginalSide == side && unit.UnitTypeId is not null &&
+                           (side != BattleSide.Player || unit.PermanentCount > 0))
+            .GroupBy(unit => unit.UnitTypeId!, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new BattleStackSurvivor(group.Key, checked((int)group.Sum(unit => (long)
+                (side == BattleSide.Player ? unit.PermanentCount : unit.Count)))))
+            .ToArray());
+    }
+
+    public IReadOnlyList<BattleStackLoss> GetDefeatedOriginalStacks(BattleSide side)
+    {
+        if (!IsFinished)
+            throw new InvalidOperationException("Defeated stacks are available only after the battle ends.");
+        return Array.AsReadOnly(_units.Values
+            .Where(unit => unit.OriginalSide == side && unit.UnitTypeId is not null)
+            .GroupBy(unit => unit.UnitTypeId!, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var started = group.Sum(unit => (long)unit.OriginalCountAtBattleStart);
+                var survivingOriginalSide = group.Where(unit => unit.IsAlive && unit.Side == side)
+                    .Sum(unit => (long)(side == BattleSide.Player ? unit.PermanentCount : unit.Count));
+                var convertedAway = group.Sum(unit => (long)unit.ConvertedAwayCount);
+                var losses = (int)Math.Clamp(started - survivingOriginalSide - convertedAway, 0, int.MaxValue);
+                return (group.Key, Count: losses);
+            })
+            .Where(stack => stack.Count > 0)
+            .OrderBy(stack => stack.Key, StringComparer.Ordinal)
+            .Select(stack => new BattleStackLoss(stack.Key, stack.Count))
+            .ToArray());
     }
 
     public Battle(BattleMap map, IEnumerable<BattleUnit> units, Random? random = null)
@@ -116,6 +162,19 @@ public sealed class Battle
         }
 
         Round++;
+        if (_pendingDamageReductionRound == Round)
+        {
+            _activeDamageReductionCells = _pendingDamageReductionCells;
+            _activeDamageReductionPercent = _pendingDamageReductionPercent;
+            _pendingDamageReductionCells = [];
+            _pendingDamageReductionPercent = 0;
+            _pendingDamageReductionRound = -1;
+        }
+        else
+        {
+            _activeDamageReductionCells = [];
+            _activeDamageReductionPercent = 0;
+        }
         _initiative = _units.Values.Where(unit => unit.IsAlive)
             .OrderByDescending(unit => unit.Speed)
             .ThenBy(unit => unit.Id, StringComparer.Ordinal)
@@ -124,6 +183,28 @@ public sealed class Battle
         _hasMoved.Clear();
         _hasAttacked.Clear();
         _usedHeroAbilities.Clear();
+        RoundStarted?.Invoke(this);
+    }
+
+    public void MarkDamageReductionForNextRound(IEnumerable<HexCoord> cells, int reductionPercent)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        if (reductionPercent is < 1 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(reductionPercent));
+        var area = cells.Distinct().Where(cell => Map.GetTile(cell) is not null).ToHashSet();
+        if (area.Count == 0) return;
+        _pendingDamageReductionCells = area;
+        _pendingDamageReductionPercent = reductionPercent;
+        _pendingDamageReductionRound = checked(Round + 1);
+    }
+
+    public bool TryRestoreTemporaryTroops(string unitId, int count)
+    {
+        if (IsFinished || ActiveUnit?.Side != BattleSide.Player ||
+            !_units.TryGetValue(unitId, out var unit) || !unit.IsAlive ||
+            unit.OriginalSide != BattleSide.Player || unit.Side != BattleSide.Player)
+            return false;
+        return unit.RestoreTemporaryTroops(count);
     }
 
     public bool Move(string unitId, HexCoord destination)
@@ -269,13 +350,29 @@ public sealed class Battle
     public bool HasMoved(string unitId) => _hasMoved.GetValueOrDefault(unitId);
     public bool HasAttacked(string unitId) => _hasAttacked.GetValueOrDefault(unitId);
 
+    /// <summary>Returns the damage an attack would deal with the battle's current defensive effects.</summary>
+    public long GetPredictedAttackDamage(BattleUnit attacker, BattleUnit target)
+    {
+        ArgumentNullException.ThrowIfNull(attacker);
+        ArgumentNullException.ThrowIfNull(target);
+
+        var damage = BattleRules.GetAttackDamage(attacker, target);
+        if (target.OriginalSide == BattleSide.Enemy && target.Side == BattleSide.Enemy &&
+            _activeDamageReductionPercent > 0 && _activeDamageReductionCells.Contains(target.Position))
+            damage = ApplyDamageReduction(damage, _activeDamageReductionPercent);
+        return damage;
+    }
+
     private bool ApplyAttackDamage(BattleUnit attacker, BattleUnit target)
     {
         if (target.Ability == UnitAbility.Hunter && _random.Next(10) == 0)
             return false;
-        target.ApplyDamage(BattleRules.GetAttackDamage(attacker, target));
+        target.ApplyDamage(GetPredictedAttackDamage(attacker, target));
         return true;
     }
+
+    private static long ApplyDamageReduction(long damage, int reductionPercent) =>
+        Math.Max(1L, checked((damage * (100 - reductionPercent) + 99) / 100));
 
     private BattleUnit? GetActiveUnit(string unitId) =>
         ActiveUnit is { IsAlive: true } active && string.Equals(active.Id, unitId, StringComparison.Ordinal)
