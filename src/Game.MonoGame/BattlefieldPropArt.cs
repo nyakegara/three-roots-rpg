@@ -6,6 +6,8 @@ namespace Game.MonoGame;
 /// <summary>Compact pixel props for generated combat terrain.</summary>
 internal static class BattlefieldPropArt
 {
+    private static readonly Point[] RockOutline = [new(-1, 0), new(1, 0), new(0, -1), new(0, 1)];
+
     private static void Shadow(PixelCanvas canvas, int x, int y, int radius, int depth, float opacity)
     {
         var ink = new Color(22, 16, 26) * opacity;
@@ -28,7 +30,21 @@ internal static class BattlefieldPropArt
         // Light falls from the upper left. Both lobes stay on the projected tile.
         Shadow(canvas, x + 5, y + 10, radius + 3, 6, .24f);
         Shadow(canvas, x + 1, y + 10, radius, 4, .45f);
-        if (assets.TryDraw(canvas, key, new Rectangle(x - width / 2, y + 13 - height, width, height)))
+        var bounds = new Rectangle(x - width / 2, y + 13 - height, width, height);
+        if (kind == BattlefieldPropKind.Rock)
+        {
+            // One extra pixel along the silhouette, leaving the interior facets intact.
+            using (canvas.PushTint(new Color(65, 57, 55)))
+            {
+                foreach (var offset in RockOutline)
+                {
+                    var edge = bounds;
+                    edge.Offset(offset);
+                    assets.TryDraw(canvas, key, edge);
+                }
+            }
+        }
+        if (assets.TryDraw(canvas, key, bounds))
             return;
 
         switch (kind)
