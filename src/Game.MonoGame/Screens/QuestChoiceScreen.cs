@@ -168,6 +168,17 @@ internal sealed class QuestChoiceScreen
 
     public void Draw()
     {
+        if (_playback.LineIndex == 0 && _playback.CurrentLine is { } line &&
+            _quest.Id is "bell-house" or "old-customs")
+        {
+            var art = _quest.Id == "bell-house" ? "cut.bell" : "cut.customs";
+            if (_assets.HasAsset(art))
+            {
+                StoryFrame.Draw(_canvas, _assets, _font, art, _playback.CurrentSpeaker!.Name,
+                    line.Text, "ENTER — ДАЛЬШЕ");
+                return;
+            }
+        }
         if (ShowingChoirCloseUp)
         {
             StoryFrame.Draw(_canvas, _assets, _font, "cut.voices", _playback.CurrentSpeaker!.Name,

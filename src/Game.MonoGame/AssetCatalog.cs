@@ -95,7 +95,7 @@ internal sealed class AssetCatalog : IDisposable
                      "vn.actor.edric", "vn.actor.morwen", "vn.actor.commander", "vn.actor.caretaker",
                      "cut.siege", "cut.sentence", "cut.exchange", "cut.refusal", "cut.boat", "cut.rollcall",
                      "menu.0", "menu.1", "menu.2", "menu.card.0", "menu.card.1", "menu.card.2",
-                     "cut.landing", "cut.shore",
+                     "cut.landing", "cut.shore", "cut.bell", "cut.customs",
                      "cut.spring", "cut.shard", "cut.keys", "cut.voices",
                      "vn.actor.choir", "vn.avatar.choir",
                      "vn.actor.mother", "vn.actor.watchman", "vn.actor.ferryman", "vn.actor.gardener",

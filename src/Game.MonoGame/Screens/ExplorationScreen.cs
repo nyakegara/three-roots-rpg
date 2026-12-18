@@ -246,13 +246,15 @@ internal sealed class ExplorationScreen : IGameScreen
             CampaignCaptureStage.HumanDialogueAfterMorwen or CampaignCaptureStage.HumanDialogueChoices) && campaign is not null &&
             units is not null && campaignId == "human-01")
         {
+            var bell = capture == CampaignCaptureStage.HumanDialogueBeforeMorwen &&
+                Environment.GetEnvironmentVariable("THREEROOTS_EDRIC_SCENE") == "bell";
             if (!campaign.ApplyChoice("citadel-briefing", "begin").Success ||
                 !campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)) ||
-                !campaign.ApplyChoice("bell-house", "take-testimony").Success ||
+                !bell && (!campaign.ApplyChoice("bell-house", "take-testimony").Success ||
                 !campaign.TryRestoreProgress(new CampaignProgressSnapshot(
-                    ["silent-ford", "flooded-road", "evacuation-road"], false)))
+                    ["silent-ford", "flooded-road", "evacuation-road"], false))))
                 throw new InvalidOperationException("Cannot prepare the human dialogue capture.");
-            var point = map.PointsOfInterest.Single(candidate => candidate.Id == "old-customs");
+            var point = map.PointsOfInterest.Single(candidate => candidate.Id == (bell ? "bell-house" : "old-customs"));
             _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
             VisitPoint(point);
             if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen)
