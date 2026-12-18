@@ -71,10 +71,12 @@ internal sealed class BattlefieldRenderer
             var center = Layout.Center(tile);
             var x = (int)center.X;
             var y = (int)center.Y;
-            if (_propsByCoordinate.TryGetValue(tile.Coordinate, out var kind))
-                BattlefieldPropArt.Draw(_canvas, kind, x, y);
-            else if (!tile.IsPassable)
-                DrawRock(x, y);
+            if (!_propsByCoordinate.TryGetValue(tile.Coordinate, out var kind))
+            {
+                if (tile.IsPassable) continue;
+                kind = BattlefieldPropKind.Rock;
+            }
+            BattlefieldPropArt.Draw(_canvas, _assets, kind, x, y);
         }
 
     }
@@ -189,12 +191,6 @@ internal sealed class BattlefieldRenderer
                     Translucent(163, 171, 94, 215), 1);
             }
         }
-    }
-
-    private void DrawRock(int x, int y)
-    {
-        if (!_assets.TryDraw(_canvas, AssetCatalog.Rock, new Rectangle(x - 28, y - 28, 56, 48)))
-            FantasyArt.DrawRock(_canvas, x, y);
     }
 
     private static Color Translucent(int red, int green, int blue, int alpha) =>

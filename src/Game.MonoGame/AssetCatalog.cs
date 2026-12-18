@@ -94,6 +94,8 @@ internal sealed class AssetCatalog : IDisposable
                      "vn.scene.human.boat-manifest", "vn.scene.human.sluice-register",
                      "vn.actor.edric", "vn.actor.morwen", "vn.actor.commander", "vn.actor.caretaker",
                      "cut.siege", "cut.sentence", "cut.exchange", "cut.refusal", "cut.boat", "cut.rollcall",
+                     "battle.prop.rock", "battle.prop.log", "battle.prop.shrub",
+                     "menu.silhouette.0", "menu.silhouette.1", "menu.silhouette.2",
                      "menu.0", "menu.1", "menu.2", "menu.card.0", "menu.card.1", "menu.card.2",
                      "cut.landing", "cut.shore", "cut.bell", "cut.customs",
                      "cut.spring", "cut.shard", "cut.keys", "cut.voices",

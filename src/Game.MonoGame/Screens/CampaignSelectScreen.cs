@@ -248,10 +248,15 @@ internal sealed class CampaignSelectScreen : IGameScreen
         var x = r.Center.X;
         var locked = i > Theme;
         Panel(r, _chapter == i);
-        _assets.TryDraw(_canvas, "menu.card." + i, new Rectangle(r.X + 16, 117, 300, 360));
-        _canvas.Rect(r.X + 16, 117, 300, 360, Ink * (locked ? .83f : .23f));
+        var portrait = !locked && _assets.TryDraw(_canvas, "menu.silhouette." + i,
+            new Rectangle(r.X + 16, 117, 300, 300));
+        if (!portrait)
+        {
+            _assets.TryDraw(_canvas, "menu.card." + i, new Rectangle(r.X + 16, 117, 300, 360));
+            _canvas.Rect(r.X + 16, 117, 300, 360, Ink * (locked ? .83f : .23f));
+        }
         for (int j = 0; j < 48; j++)
-            _canvas.Rect(r.X + 16, 381 + j * 2, 300, 2, Ink * (j / 47f));
+            _canvas.Rect(r.X + 16, (portrait ? 321 : 381) + j * 2, 300, 2, Ink * (j / 47f));
         _canvas.Rect(x - 65, 117, 130, 36, Ink);
         Label("ГЛАВА " + new string('I', i + 1), x, 128, Gold);
         if (locked)
@@ -266,10 +271,12 @@ internal sealed class CampaignSelectScreen : IGameScreen
             Label("Пройдите главу " + new string('I', i), x, 501, Paper);
             return;
         }
-        // Anchor the visible sprite, not the transparent margins of its texture.
-        var slot = new Rectangle(x - 110, 164, 220, 228);
-        slot.Y += slot.Bottom - _assets.GetCroppedDestination(Actors[i], slot).Bottom;
-        _assets.TryDrawCropped(_canvas, Actors[i], slot);
+        if (!portrait)
+        {
+            var slot = new Rectangle(x - 110, 164, 220, 228);
+            slot.Y += slot.Bottom - _assets.GetCroppedDestination(Actors[i], slot).Bottom;
+            _assets.TryDrawCropped(_canvas, Actors[i], slot);
+        }
         _canvas.Rect(x - 115, 404, 230, 1, _chapter == i ? Gold : Brass);
         Diamond(x, 404, 4, Gold);
         Label(Names[i], x + 2, 424, Ink, 3);

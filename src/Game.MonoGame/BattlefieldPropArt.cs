@@ -6,8 +6,31 @@ namespace Game.MonoGame;
 /// <summary>Compact pixel props for generated combat terrain.</summary>
 internal static class BattlefieldPropArt
 {
-    public static void Draw(PixelCanvas canvas, BattlefieldPropKind kind, int x, int y)
+    private static void Shadow(PixelCanvas canvas, int x, int y, int radius, int depth, float opacity)
     {
+        var ink = new Color(22, 16, 26) * opacity;
+        for (int row = -depth; row <= depth; row++)
+        {
+            var half = (int)MathF.Round(radius * MathF.Sqrt(1 - row * row / (float)(depth * depth + 1)));
+            canvas.Rect(x - half, y + row, 2 * half + 1, 1, ink);
+        }
+    }
+
+    public static void Draw(PixelCanvas canvas, AssetCatalog assets, BattlefieldPropKind kind, int x, int y)
+    {
+        var (key, width, height, radius) = kind switch
+        {
+            BattlefieldPropKind.Rock => ("battle.prop.rock", 52, 34, 21),
+            BattlefieldPropKind.FallenLog => ("battle.prop.log", 60, 34, 25),
+            BattlefieldPropKind.Shrub => ("battle.prop.shrub", 50, 32, 20),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        // Light falls from the upper left. Both lobes stay on the projected tile.
+        Shadow(canvas, x + 5, y + 10, radius + 3, 6, .24f);
+        Shadow(canvas, x + 1, y + 10, radius, 4, .45f);
+        if (assets.TryDraw(canvas, key, new Rectangle(x - width / 2, y + 13 - height, width, height)))
+            return;
+
         switch (kind)
         {
             case BattlefieldPropKind.Rock:
@@ -26,7 +49,6 @@ internal static class BattlefieldPropArt
 
     private static void DrawRock(PixelCanvas canvas, int x, int y)
     {
-        canvas.Rect(x - 18, y + 11, 36, 5, new Color(47, 61, 31));
         canvas.Polygon([new(x - 18, y + 10), new(x - 14, y - 7), new(x - 4, y - 16),
             new(x + 9, y - 14), new(x + 17, y - 3), new(x + 19, y + 10), new(x + 2, y + 15)],
             new Color(75, 78, 63));
@@ -39,7 +61,6 @@ internal static class BattlefieldPropArt
 
     private static void DrawLog(PixelCanvas canvas, int x, int y)
     {
-        canvas.Rect(x - 25, y + 11, 50, 4, new Color(48, 59, 30));
         canvas.Polygon([new(x - 23, y + 3), new(x - 19, y - 4), new(x + 21, y - 4),
             new(x + 25, y + 1), new(x + 19, y + 9), new(x - 18, y + 9)], new Color(85, 57, 31));
         canvas.Rect(x - 17, y - 1, 33, 3, new Color(133, 93, 47));
@@ -54,7 +75,6 @@ internal static class BattlefieldPropArt
 
     private static void DrawShrub(PixelCanvas canvas, int x, int y)
     {
-        canvas.Rect(x - 19, y + 10, 38, 5, new Color(48, 60, 31));
         canvas.Polygon([new(x - 20, y + 8), new(x - 15, y - 2), new(x - 7, y - 7),
             new(x - 1, y - 12), new(x + 8, y - 8), new(x + 16, y - 2), new(x + 20, y + 8),
             new(x + 8, y + 12)], new Color(39, 73, 34));

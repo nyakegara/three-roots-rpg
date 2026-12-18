@@ -2,6 +2,9 @@
 
 ## Current State — 18 декабря 2026
 
+В [меню](screenshots/props-campaign-select.png) выбраны бумажные силуэты. Камни, кусты и брёвна получили спрайты и полупрозрачные тени.
+Release и 902 теста прошли. Проверены [день](screenshots/props-combat.png), [ночь](screenshots/props-combat-night.png) и [застава](screenshots/props-combat-outpost.png). На заставе заметен повтор одного валуна.
+
 Выровнены [карточки](screenshots/dec18-aligned.png), добавлены сцены [в Доме колокола](screenshots/dec18-bell.png) и [таможне](screenshots/dec18-customs.png).
 На заставе появились травяные террасы [днём](screenshots/dec18-outpost.png) и [ночью](screenshots/dec18-night.png). Release и 902 теста прошли.
 На обычных полях оформление пока прежнее. При переносе террас проверить контраст подсветки хода на вершинах.
