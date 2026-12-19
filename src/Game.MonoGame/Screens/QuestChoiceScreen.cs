@@ -302,11 +302,10 @@ internal sealed class QuestChoiceScreen
     internal static (Rectangle Bounds, int Scale) StagePlacement(int index, int count, string? key)
     {
         var slot = ActorBounds(index, count);
-        if (key is "unit.flora.thorn-guard" or "unit.human.militia")
-        {
-            int height = key == "unit.flora.thorn-guard" ? 231 : 324;
-            return (new Rectangle(slot.Center.X - 161, PanelY - height, 322, height), 1);
-        }
+        if (key == "unit.flora.thorn-guard")
+            return (new Rectangle(slot.Center.X - 236, PanelY - 358, 472, 496), 1);
+        if (key == "unit.human.militia")
+            return (new Rectangle(slot.Center.X - 161, PanelY - 324, 322, 324), 1);
         if (key == AssetCatalog.FloraHero)
         {
             // Keep the staff visible and hide the lower quarter behind the panel.

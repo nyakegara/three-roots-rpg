@@ -52,9 +52,9 @@
       "frame": 0,
       "empty": false,
       "visibleBounds": {
-        "left": 21,
-        "top": 48,
-        "right": 44,
+        "left": 19,
+        "top": 30,
+        "right": 47,
         "bottom": 71
       },
       "edgePixels": 0
@@ -63,9 +63,9 @@
       "frame": 1,
       "empty": false,
       "visibleBounds": {
-        "left": 20,
-        "top": 48,
-        "right": 45,
+        "left": 18,
+        "top": 37,
+        "right": 49,
         "bottom": 71
       },
       "edgePixels": 0
@@ -74,8 +74,8 @@
       "frame": 2,
       "empty": false,
       "visibleBounds": {
-        "left": 15,
-        "top": 49,
+        "left": 12,
+        "top": 33,
         "right": 47,
         "bottom": 71
       },
@@ -85,9 +85,9 @@
       "frame": 3,
       "empty": false,
       "visibleBounds": {
-        "left": 22,
-        "top": 38,
-        "right": 46,
+        "left": 18,
+        "top": 28,
+        "right": 47,
         "bottom": 71
       },
       "edgePixels": 0
@@ -96,8 +96,8 @@
       "frame": 4,
       "empty": false,
       "visibleBounds": {
-        "left": 20,
-        "top": 51,
+        "left": 19,
+        "top": 33,
         "right": 55,
         "bottom": 71
       },
@@ -108,8 +108,8 @@
       "empty": false,
       "visibleBounds": {
         "left": 18,
-        "top": 53,
-        "right": 50,
+        "top": 37,
+        "right": 54,
         "bottom": 71
       },
       "edgePixels": 0
@@ -118,9 +118,9 @@
       "frame": 6,
       "empty": false,
       "visibleBounds": {
-        "left": 20,
-        "top": 48,
-        "right": 44,
+        "left": 15,
+        "top": 34,
+        "right": 47,
         "bottom": 71
       },
       "edgePixels": 0
@@ -129,9 +129,9 @@
       "frame": 7,
       "empty": false,
       "visibleBounds": {
-        "left": 21,
-        "top": 48,
-        "right": 45,
+        "left": 19,
+        "top": 30,
+        "right": 47,
         "bottom": 71
       },
       "edgePixels": 0
@@ -216,14 +216,14 @@
         "primaryComponents": 8,
         "totalComponents": 8,
         "detachedComponents": 0,
-        "Scale": 0.09448457230696054,
-        "FitScale": 0.09448457230696054,
+        "Scale": 0.11939215570681626,
+        "FitScale": 0.11939215570681626,
         "RowGrounds": [
-          387,
-          831
+          393,
+          835
         ],
         "Attachments": [],
-        "sha256": "21136b7edafdb504b78e5575c554fdc7b0d59a4e24681bbddfeba1edeeb50521"
+        "sha256": "30b4c3563a8e8feb50e972af6aff8cf0ab3f2b7c8aadc9d46a840def85cf8f1d"
       }
     ],
     "frames": [
@@ -238,29 +238,29 @@
           2
         ],
         "sourceCropBounds": {
-          "left": 97,
-          "top": 129,
-          "right": 357,
-          "bottom": 387
+          "left": 95,
+          "top": 42,
+          "right": 344,
+          "bottom": 393
         },
         "primaryBounds": {
-          "left": 97,
-          "top": 129,
-          "right": 357,
-          "bottom": 387
+          "left": 95,
+          "top": 42,
+          "right": 344,
+          "bottom": 393
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 214.76433750823995,
-        "pivotY": 387,
-        "primaryBottom": 387,
+        "scale": 0.11939215570681626,
+        "pivotX": 207.7328707718994,
+        "pivotY": 393,
+        "primaryBottom": 393,
         "transform": {
-          "offsetX": 11.708083423746224,
-          "offsetY": 35.43447051720627
+          "offsetX": 7.198324747377448,
+          "offsetY": 25.078882807221213
         },
         "nativeBounds": {
-          "left": 21,
-          "top": 48,
-          "rightExclusive": 45,
+          "left": 19,
+          "top": 30,
+          "rightExclusive": 48,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -272,34 +272,34 @@
         "sourceFrame": 1,
         "sourceColumn": 1,
         "sourceRow": 0,
-        "primaryComponent": 3,
+        "primaryComponent": 4,
         "componentIds": [
-          3
+          4
         ],
         "sourceCropBounds": {
-          "left": 535,
-          "top": 134,
-          "right": 809,
-          "bottom": 387
+          "left": 522,
+          "top": 95,
+          "right": 790,
+          "bottom": 391
         },
         "primaryBounds": {
-          "left": 535,
-          "top": 134,
-          "right": 809,
-          "bottom": 387
+          "left": 522,
+          "top": 95,
+          "right": 790,
+          "bottom": 391
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 656.9878794496615,
-        "pivotY": 387,
-        "primaryBottom": 387,
+        "scale": 0.11939215570681626,
+        "pivotX": 640.7839129550539,
+        "pivotY": 391,
+        "primaryBottom": 391,
         "transform": {
-          "offsetX": -30.075218800658213,
-          "offsetY": 35.43447051720627
+          "offsetX": -44.5045727099528,
+          "offsetY": 25.317667118634844
         },
         "nativeBounds": {
-          "left": 20,
-          "top": 48,
-          "rightExclusive": 46,
+          "left": 18,
+          "top": 37,
+          "rightExclusive": 50,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -311,33 +311,33 @@
         "sourceFrame": 2,
         "sourceColumn": 2,
         "sourceRow": 0,
-        "primaryComponent": 4,
+        "primaryComponent": 3,
         "componentIds": [
-          4
+          3
         ],
         "sourceCropBounds": {
-          "left": 915,
-          "top": 148,
-          "right": 1265,
-          "bottom": 387
+          "left": 931,
+          "top": 64,
+          "right": 1237,
+          "bottom": 392
         },
         "primaryBounds": {
-          "left": 915,
-          "top": 148,
-          "right": 1265,
-          "bottom": 387
+          "left": 931,
+          "top": 64,
+          "right": 1237,
+          "bottom": 392
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 1098.338841104572,
-        "pivotY": 387,
-        "primaryBottom": 387,
+        "scale": 0.11939215570681626,
+        "pivotX": 1100.261211832061,
+        "pivotY": 392,
+        "primaryBottom": 392,
         "transform": {
-          "offsetX": -71.77607564988818,
-          "offsetY": 35.43447051720627
+          "offsetX": -99.36255792122378,
+          "offsetY": 25.198274962928025
         },
         "nativeBounds": {
-          "left": 15,
-          "top": 49,
+          "left": 12,
+          "top": 33,
           "rightExclusive": 48,
           "bottomExclusive": 72
         },
@@ -355,29 +355,29 @@
           1
         ],
         "sourceCropBounds": {
-          "left": 1432,
-          "top": 26,
-          "right": 1704,
-          "bottom": 387
+          "left": 1431,
+          "top": 22,
+          "right": 1679,
+          "bottom": 392
         },
         "primaryBounds": {
-          "left": 1432,
-          "top": 26,
-          "right": 1704,
-          "bottom": 387
+          "left": 1431,
+          "top": 22,
+          "right": 1679,
+          "bottom": 392
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 1543.6437004553889,
-        "pivotY": 387,
-        "primaryBottom": 387,
+        "scale": 0.11939215570681626,
+        "pivotX": 1544.20151275683,
+        "pivotY": 392,
+        "primaryBottom": 392,
         "transform": {
-          "offsetX": -113.85051483186132,
-          "offsetY": 35.43447051720627
+          "offsetX": -152.36554745376466,
+          "offsetY": 25.198274962928025
         },
         "nativeBounds": {
-          "left": 22,
-          "top": 38,
-          "rightExclusive": 47,
+          "left": 18,
+          "top": 28,
+          "rightExclusive": 48,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -389,33 +389,33 @@
         "sourceFrame": 4,
         "sourceColumn": 0,
         "sourceRow": 1,
-        "primaryComponent": 7,
+        "primaryComponent": 6,
         "componentIds": [
-          7
+          6
         ],
         "sourceCropBounds": {
-          "left": 59,
-          "top": 610,
-          "right": 441,
-          "bottom": 830
+          "left": 87,
+          "top": 510,
+          "right": 401,
+          "bottom": 835
         },
         "primaryBounds": {
-          "left": 59,
-          "top": 610,
-          "right": 441,
-          "bottom": 830
+          "left": 87,
+          "top": 510,
+          "right": 401,
+          "bottom": 835
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 186.99027741768214,
-        "pivotY": 830,
-        "primaryBottom": 830,
+        "scale": 0.11939215570681626,
+        "pivotX": 199.98176845943482,
+        "pivotY": 835,
+        "primaryBottom": 835,
         "transform": {
-          "offsetX": 14.332303612630401,
-          "offsetY": -6.422195014777245
+          "offsetX": 8.123745561566682,
+          "offsetY": -27.692450015191582
         },
         "nativeBounds": {
-          "left": 20,
-          "top": 51,
+          "left": 19,
+          "top": 33,
           "rightExclusive": 56,
           "bottomExclusive": 72
         },
@@ -433,29 +433,29 @@
           8
         ],
         "sourceCropBounds": {
-          "left": 508,
-          "top": 627,
-          "right": 856,
-          "bottom": 830
+          "left": 515,
+          "top": 537,
+          "right": 830,
+          "bottom": 833
         },
         "primaryBounds": {
-          "left": 508,
-          "top": 627,
-          "right": 856,
-          "bottom": 830
+          "left": 515,
+          "top": 537,
+          "right": 830,
+          "bottom": 833
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 652.8432304038005,
-        "pivotY": 830,
-        "primaryBottom": 830,
+        "scale": 0.11939215570681626,
+        "pivotX": 634.4252021563342,
+        "pivotY": 833,
+        "primaryBottom": 833,
         "transform": {
-          "offsetX": -29.683613408197587,
-          "offsetY": -6.422195014777245
+          "offsetX": -43.74539252017743,
+          "offsetY": -27.453665703777943
         },
         "nativeBounds": {
           "left": 18,
-          "top": 53,
-          "rightExclusive": 51,
+          "top": 37,
+          "rightExclusive": 55,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -467,34 +467,34 @@
         "sourceFrame": 6,
         "sourceColumn": 2,
         "sourceRow": 1,
-        "primaryComponent": 6,
+        "primaryComponent": 7,
         "componentIds": [
-          6
+          7
         ],
         "sourceCropBounds": {
-          "left": 969,
-          "top": 579,
+          "left": 958,
+          "top": 512,
           "right": 1237,
-          "bottom": 831
+          "bottom": 835
         },
         "primaryBounds": {
-          "left": 969,
-          "top": 579,
+          "left": 958,
+          "top": 512,
           "right": 1237,
-          "bottom": 831
+          "bottom": 835
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 1100.8097147950089,
-        "pivotY": 831,
-        "primaryBottom": 831,
+        "scale": 0.11939215570681626,
+        "pivotX": 1099.476721862251,
+        "pivotY": 835,
+        "primaryBottom": 835,
         "transform": {
-          "offsetX": -72.00953509375363,
-          "offsetY": -6.516679587084212
+          "offsetX": -99.26889597259779,
+          "offsetY": -27.692450015191582
         },
         "nativeBounds": {
-          "left": 20,
-          "top": 48,
-          "rightExclusive": 45,
+          "left": 15,
+          "top": 34,
+          "rightExclusive": 48,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -511,29 +511,29 @@
           5
         ],
         "sourceCropBounds": {
-          "left": 1425,
-          "top": 572,
-          "right": 1694,
-          "bottom": 831
+          "left": 1427,
+          "top": 486,
+          "right": 1675,
+          "bottom": 835
         },
         "primaryBounds": {
-          "left": 1425,
-          "top": 572,
-          "right": 1694,
-          "bottom": 831
+          "left": 1427,
+          "top": 486,
+          "right": 1675,
+          "bottom": 835
         },
-        "scale": 0.09448457230696054,
-        "pivotX": 1544.0283466264282,
-        "pivotY": 831,
-        "primaryBottom": 831,
+        "scale": 0.11939215570681626,
+        "pivotX": 1536.9600347523892,
+        "pivotY": 835,
+        "primaryBottom": 835,
         "transform": {
-          "offsetX": -113.88685796082149,
-          "offsetY": -6.516679587084212
+          "offsetX": -151.500971784311,
+          "offsetY": -27.692450015191582
         },
         "nativeBounds": {
-          "left": 21,
-          "top": 48,
-          "rightExclusive": 46,
+          "left": 19,
+          "top": 30,
+          "rightExclusive": 48,
           "bottomExclusive": 72
         },
         "translatedClipping": 0,
@@ -545,8 +545,8 @@
     "image": "../../../docs/art/animations/sources/thorn-guard.source.png",
     "width": 1774,
     "height": 887,
-    "transparentPixels": 1126491,
-    "partialAlphaPixels": 446290,
-    "opaquePixels": 757
+    "transparentPixels": 922607,
+    "partialAlphaPixels": 650872,
+    "opaquePixels": 59
   }
 }

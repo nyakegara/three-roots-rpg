@@ -3,7 +3,8 @@
 ## Current State — 19 декабря 2026
 
 Для [камня](screenshots/rock-outline.png) выбран промежуточный уровень детализации. Внешний контур расширен на один пиксель.
-Сборка Release и 903 теста прошли. Три новых варианта Кабачка проверены только в отдельной сборке.
+Установлен Кабачок-крепыш с листом-щитом. Обновлены [стойка](screenshots/leaf-guard-combat.png), [удар](screenshots/leaf-guard-combat-melee.png), [ожидание](screenshots/leaf-guard-idle-map.png) и [диалог](screenshots/leaf-guard-guide-introduction.png).
+Release и 904 теста прошли. Стойка и диалог совпадают с выбранным превью, рамки персонажей примыкают без пересечения.
 
 ### 18 декабря 2026
 

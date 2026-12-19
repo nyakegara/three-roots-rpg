@@ -203,6 +203,17 @@ public sealed class QuestDialoguePlaybackTests
     }
 
     [Fact]
+    public void SquashGuideSharesLiarasStageHeightAndHidesRootsBelowThePanel()
+    {
+        var guide = QuestChoiceScreen.StagePlacement(1, 2, "unit.flora.thorn-guard").Bounds;
+        var liara = QuestChoiceScreen.StagePlacement(0, 2, "hero.flora").Bounds;
+        Assert.InRange(guide.Top, liara.Top, liara.Top + 4);
+        Assert.Equal(138, guide.Bottom - 426);
+        Assert.Equal(liara.Right, guide.Left);
+        Assert.False(guide.Intersects(liara));
+    }
+
+    [Fact]
     public void LiaraKeepsStaffVisibleAndLowerQuarterBehindDialoguePanel()
     {
         var (bounds, scale) = QuestChoiceScreen.StagePlacement(1, 3, "hero.flora");
