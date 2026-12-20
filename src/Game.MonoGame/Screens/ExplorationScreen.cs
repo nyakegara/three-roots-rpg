@@ -34,18 +34,21 @@ internal sealed class ExplorationScreen : IGameScreen
     private float _mapRatio = 1;
     private float _mapScale = 1;
 
+    private readonly MapZoom _zoom;
+
     internal void ResizeMap(float uiScale)
     {
         var world = _projection.WorldSize;
-        _mapScale = _travel is null ? uiScale :
-            Math.Max(1f, MathF.Ceiling(Math.Max(1280 * uiScale / world.X, MapViewportHeight * uiScale / world.Y)));
-        if (_map.Id == "undead-01") _mapScale *= 1.18f;
-        var ratio = uiScale / _mapScale;
+        var minimum = Math.Max(1280 / world.X, MapViewportHeight / world.Y);
+        var zoom = _travel is null ? 1f : Math.Max(minimum, _zoom.Percent / 100f);
+        _mapScale = uiScale * zoom;
+        var ratio = 1f / zoom;
         if (ratio == _mapRatio) return;
+        var center = _camera.ToWorld(new NumericsVector2(1280, MapViewportHeight) * (_mapRatio / 2));
         _mapRatio = ratio;
         var size = new NumericsVector2(1280, MapViewportHeight) * ratio;
-        _camera = new AdventureMapCamera(size, world, _projection.FromArt(_travel!.Position) - size / 2);
-        _renderer.MapRatio = ratio;
+        _camera = new AdventureMapCamera(size, world, center - size / 2);
+        _renderer.MapRatio = _points.MapRatio = ratio;
     }
     private readonly AdventureMapRenderer _renderer;
     private readonly ExplorationHud _hud;
@@ -157,6 +160,7 @@ internal sealed class ExplorationScreen : IGameScreen
         _canvas = canvas;
         _assets = assets;
         _map = map;
+        _zoom = new MapZoom(map.Id);
         _hero = hero;
         _campaign = campaign;
         _units = units;
@@ -477,6 +481,7 @@ internal sealed class ExplorationScreen : IGameScreen
         _questScreen = null;
         _encounterScreen = null;
         _camera.CenterOn(_projection.FromArt(new MapPosition(770, 690)));
+        if (_travel is not null) _travelInput.Hover(_travel, new MapPosition(770, 690));
     }
 
     internal void CaptureRecruitmentPurchasePreview() => _recruitmentScreen?.CapturePurchasePreview();
@@ -490,6 +495,10 @@ internal sealed class ExplorationScreen : IGameScreen
         _nightBlend = BattleLighting.AdvanceFade(_nightBlend,
             _previewNight || _campaign?.IsNight == true ? 1f : 0f, elapsedSeconds);
         _idleSeconds = (_idleSeconds + Math.Clamp(elapsedSeconds, 0f, 0.1f)) % 60f;
+        var zoomChanged = _zoom.Update(mouse.ScrollWheelValue,
+            _travel is not null && !HasOpenModal && _siegeIntro is null &&
+            mouse.X is >= 0 and < 1280 && mouse.Y is >= 0 and < MapViewportHeight);
+        if (zoomChanged) ResizeMap(_canvas.UiScale);
         _currentMouse = mouse;
         _currentKeyboard = keyboard;
         if (_siegeIntro is not null)
@@ -821,7 +830,8 @@ internal sealed class ExplorationScreen : IGameScreen
         _renderer.Draw(_map, _projection, _camera, _movement.Position,
             _movement.Path.IsReachable ? _movement.Path.Coordinates : Array.Empty<HexCoord>(), _hover,
             _points.VisibleIdleActors(), _idleSeconds,
-            drawHero: !_previewNorthTrail, travel: _travel, hoverPosition: _travelInput.HoverPosition, showNavigation: ShowNavigation,
+            drawHero: !_previewNorthTrail, travel: _travel,
+            hoverPosition: HasOpenModal || _travelInput.HoverPoint is not null ? null : _travelInput.HoverPosition, showNavigation: ShowNavigation,
             activeQuestPoints: _points.ActiveQuestPoints(), activeEncounterPoints: _points.ActiveEncounterPoints(),
             activeRecruitmentPoints: _points.ActiveRecruitmentPoints());
         _necropolis.Draw(_campaign, _camera);

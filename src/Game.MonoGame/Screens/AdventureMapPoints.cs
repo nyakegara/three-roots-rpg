@@ -12,6 +12,8 @@ namespace Game.MonoGame.Screens;
 internal sealed class AdventureMapPoints(WorldMap map, Campaign? campaign, UnitCatalog? units,
     AdventureMapProjection projection)
 {
+    public float MapRatio { get; set; } = 1;
+
     public IReadOnlyDictionary<string, string> VisibleIdleActors()
     {
         var actors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -50,10 +52,11 @@ internal sealed class AdventureMapPoints(WorldMap map, Campaign? campaign, UnitC
                 var anchor = InteractionPosition(point);
                 var artPosition = projection.FromArt(position);
                 var artAnchor = projection.FromArt(anchor);
+                var spritePointer = artAnchor + (artPosition - artAnchor) / MapRatio;
                 var pointer = new Point((int)artPosition.X, (int)artPosition.Y);
                 var ground = new Point((int)artAnchor.X, (int)artAnchor.Y);
                 var actorHit = hitSprites && actors.ContainsKey(point.Id) && AdventureMapRenderer.IsIdleActorHit(
-                    artPosition, artAnchor, map.Id == "flora-01",
+                    spritePointer, artAnchor, map.Id == "flora-01",
                     activeQuests?.Contains(point.Id) == true, actors[point.Id]);
                 var buildingHit = hitSprites && point.Type == "recruitment" &&
                     RecruitmentPointArt.GetAssetKey(point.RecruitmentSiteId) is not null &&
@@ -66,7 +69,7 @@ internal sealed class AdventureMapPoints(WorldMap map, Campaign? campaign, UnitC
                 var distance = MapPosition.Distance(position, anchor);
                 return (Point: point, Anchor: anchor, Distance: distance,
                     Hit: (hitSprites && activeQuests?.Contains(point.Id) == true &&
-                        new Rectangle(ground.X - 15, ground.Y - 38, 30, 40).Contains(pointer)) || actorHit || buildingHit || locationHit || distance <= radius);
+                        new Rectangle(ground.X - 15, ground.Y - 38, 30, 40).Contains((int)spritePointer.X, (int)spritePointer.Y)) || actorHit || buildingHit || locationHit || distance <= radius);
             })
             .Where(item => item.Hit && (hitSprites || travel.CanInteractWith(item.Anchor, radius)))
             .OrderBy(item => item.Distance)

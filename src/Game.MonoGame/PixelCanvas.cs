@@ -39,20 +39,25 @@ internal sealed class PixelCanvas : IDisposable
             (int)MathF.Floor((mouse.Y - _origin.Y) / UiScale), mouse.ScrollWheelValue,
             mouse.LeftButton, mouse.MiddleButton, mouse.RightButton, mouse.XButton1, mouse.XButton2);
 
-    public void BeginLayer(float scale)
+    private bool _smooth;
+
+    public void BeginLayer(float scale, bool smooth = false)
     {
         _scale = scale;
+        _smooth = smooth;
         _device.ScissorRectangle = _bounds;
-        _batch.Begin(samplerState: SamplerState.PointClamp, blendState: BlendState.AlphaBlend,
+        _batch.Begin(samplerState: smooth ? SamplerState.LinearClamp : SamplerState.PointClamp, blendState: BlendState.AlphaBlend,
             rasterizerState: _raster, transformMatrix: Matrix.CreateScale(scale, scale, 1) *
                 Matrix.CreateTranslation(_origin.X, _origin.Y, 0));
     }
 
-    public void SwitchLayer(float scale)
+    public void SwitchLayer(float scale, bool smooth = false)
     {
-        if (_scale == scale) return;
+        if (_scale == scale && _smooth == smooth) return;
+        var clip = _device.ScissorRectangle;
         _batch.End();
-        BeginLayer(scale);
+        BeginLayer(scale, smooth);
+        _device.ScissorRectangle = clip;
     }
 
     public IDisposable PushClip(Rectangle rectangle)

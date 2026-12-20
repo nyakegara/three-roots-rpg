@@ -68,14 +68,17 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         _activeQuestPoints = activeQuestPoints;
         var viewport = new Rectangle(0, 0, MapWidth, (int)MathF.Ceiling(600 * MapRatio));
         using var clip = canvas.PushClip(viewport);
+        var mapScale = canvas.UiScale / MapRatio;
+        canvas.SwitchLayer(mapScale, smooth: true);
         var hasScenicGround = DrawGround(map, projection, camera);
+        canvas.SwitchLayer(mapScale);
         if (!hasScenicGround) DrawWater(map, projection, camera);
         // Authored landscapes already contain their main trails.
         // The graph stays invisible so it cannot draw straight lines across the art.
         if (map.Id != "undead-01" && map.Id != "flora-01" && (map.Id != "human-01" || !assets.HasAsset(AssetCatalog.HumanBorderGround)))
             DrawRoadNetwork(map, projection, camera);
         if (travel is null) DrawRoute(map, projection, camera, route);
-        else DrawFreeRoute(projection, camera, travel, hoverPosition);
+        else DrawFreeRoute(projection, camera, travel);
         if (showNavigation && map.Navigation is { } navigation)
         {
             foreach (var region in navigation.WalkableAreas)
@@ -85,6 +88,14 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             void _canvasOutline(IReadOnlyList<MapPosition> points, Color color) => canvas.Outline(points
                 .Select(p => camera.ToScreen(projection.FromArt(p)))
                 .Select(p => new XnaVector2(p.X, p.Y)).ToArray(), color, 2);
+        }
+
+        // Keep sprite sizes in UI pixels, but sort by the original ground position.
+        void DrawSprite(Action draw)
+        {
+            canvas.SwitchLayer(canvas.UiScale);
+            draw();
+            canvas.SwitchLayer(mapScale);
         }
 
         var objects = new List<(float Depth, Action Draw)>();
@@ -103,13 +114,18 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
                     activeEncounterPoints, activeRecruitmentPoints)) continue;
             var screen = camera.ToScreen(projection.ProjectPoint(point));
             if (idleActors.TryGetValue(point.Id, out var idleKey))
-                objects.Add((screen.Y, () => DrawIdleActor(point, idleKey, screen, idleSeconds)));
+            {
+                var anchor = (screen + IdleActorOffset(point.Id)) / MapRatio;
+                objects.Add((screen.Y, () => DrawSprite(() => DrawIdleActor(point, idleKey, anchor, idleSeconds))));
+            }
+            else if (point.Type == "quest" && HumanLocationArt.GetAssetKey(point.Id) is null)
+                objects.Add((screen.Y, () => DrawSprite(() => DrawPoint(point, tile, screen / MapRatio))));
             else objects.Add((screen.Y, () => DrawPoint(point, tile, screen)));
         }
         if (drawHero && travel is not null)
         {
             var screen = camera.ToScreen(projection.FromArt(travel.Position));
-            objects.Add((screen.Y, () => DrawWalkingHero(screen, travel)));
+            objects.Add((screen.Y, () => DrawSprite(() => DrawWalkingHero(screen / MapRatio, travel))));
         }
         else if (drawHero && map.GetTile(heroPosition) is { } heroTile)
         {
@@ -118,6 +134,8 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         }
 
         foreach (var item in objects.OrderBy(item => item.Depth)) item.Draw();
+        if (travel is not null && hoverPosition is { } cursor)
+            DrawTerrainHint(projection, camera, travel.Surface, cursor);
         if (travel is null && hoveredTile is { } hovered && map.GetTile(hovered) is { } hoveredWorldTile)
         {
             var marker = camera.ToScreen(projection.Project(hovered, hoveredWorldTile.Height));
@@ -125,8 +143,46 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         }
     }
 
+    private void DrawTerrainHint(AdventureMapProjection projection, AdventureMapCamera camera,
+        AdventureSurface surface, MapPosition cursor)
+    {
+        // Anchor samples to the landscape so the dots stay still as the pointer moves.
+        const int step = 18, radius = 100;
+        var center = projection.FromArt(cursor);
+        var origin = new WorldVector2(MathF.Round(center.X / step), MathF.Round(center.Y / step)) * step;
+        for (int y = -6; y <= 6; y++)
+        for (int x = -6; x <= 6; x++)
+        {
+            var sample = origin + new WorldVector2(x, y) * step;
+            var distance = WorldVector2.Distance(center, sample);
+            if (distance >= radius || distance < 16 || !surface.IsWalkable(projection.ToArt(sample))) continue;
+            var p = camera.ToScreen(sample);
+            var alpha = Math.Min(1f, (radius - distance) / 42);
+            canvas.Rect((int)p.X - 3, (int)p.Y - 2, 6, 5, Ink * (alpha * 0.8f));
+            canvas.Rect((int)p.X - 2, (int)p.Y - 1, 4, 3, new Color(161, 244, 179) * alpha);
+        }
+
+        var c = camera.ToScreen(center);
+        var open = surface.IsWalkable(cursor);
+        for (int width = 6; width >= 3; width -= 3)
+        {
+            var color = width == 6 ? Ink : open ? new Color(161, 244, 179) : new Color(255, 108, 85);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                if (!open)
+                {
+                    canvas.Line(new(c.X - 10, c.Y - side * 10), new(c.X + 10, c.Y + side * 10), color, width);
+                    continue;
+                }
+                var tip = new WorldVector2(c.X + side * 13, c.Y);
+                canvas.Line(tip, new(c.X, c.Y - 9), color, width);
+                canvas.Line(tip, new(c.X, c.Y + 9), color, width);
+            }
+        }
+    }
+
     private void DrawFreeRoute(AdventureMapProjection projection, AdventureMapCamera camera,
-        AdventureTravel travel, MapPosition? hover)
+        AdventureTravel travel)
     {
         var path = travel.DisplayPath;
         for (var index = 1; index < path.Count; index++)
@@ -141,7 +197,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
                 FantasyArt.Oval(canvas, (int)p.X, (int)p.Y, 4, 2, new Color(239, 207, 139));
             }
         }
-        var target = travel.Destination ?? hover;
+        var target = travel.Destination;
         if (target is not { } position) return;
         var center = camera.ToScreen(projection.FromArt(position));
         var reachable = travel.Surface.IsWalkable(position) &&
@@ -318,7 +374,6 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
 
     private void DrawIdleActor(WorldPointOfInterest point, string idleKey, WorldVector2 p, float seconds)
     {
-        p += IdleActorOffset(point.Id);
         var phase = point.Id.Sum(character => (int)character) & 3;
         var frameMs = idleKey.StartsWith("unit.human.", StringComparison.Ordinal) ? 320f : 260f;
         var frame = ((int)(seconds * 1000f / frameMs) + phase) % 4;
@@ -380,7 +435,9 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         {
             var rect = new Rectangle((int)p.X - 80, (int)p.Y - 132, 160, 150);
             if (!assets.TryDraw(canvas, AssetCatalog.AncientOak, rect)) ExplorationArt.DrawAncientOak(canvas, (int)p.X, (int)p.Y + 10);
-            DrawQuestMarker((int)p.X + 55, (int)p.Y - 151);
+            canvas.SwitchLayer(canvas.UiScale);
+            DrawQuestMarker((int)((p.X + 55) / MapRatio), (int)((p.Y - 151) / MapRatio));
+            canvas.SwitchLayer(canvas.UiScale / MapRatio);
         }
         else if (point.Type.Equals("recruitment", StringComparison.OrdinalIgnoreCase))
         {
