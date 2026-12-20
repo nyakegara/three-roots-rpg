@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+body{margin:0;background:#101313;color:#fff4d8;font:19px/1.5 Georgia,serif}
+header{display:flex;flex-direction:column;justify-content:space-between;min-height:max(715px,100svh);padding:0 7vw;background:linear-gradient(0deg,#101313,transparent 23%,transparent 85%,#090f13a8),linear-gradient(90deg,#090e12f5,#090e12ad 34%,transparent 75%),var(--scene,url(art/menu.0.png)) center/cover}
+nav,.chapters{display:flex;align-items:center;gap:3vw;padding:26px 0}
+nav,small,footer{font:15px/1.6 "Segoe UI",sans-serif}
+strong,small{letter-spacing:.15em;text-transform:uppercase;color:#f4cc85}
+strong{margin-right:auto}
+a{color:inherit;text-decoration:none}
+a:hover,button:hover{color:#ffd68b}
+h1,h2{font-weight:normal;line-height:1.04;margin:.18em 0;letter-spacing:-.04em}
+h1{font-size:clamp(62px,9vw,150px)}
+h2{font-size:clamp(27px,3vw,52px);color:#f4cc85}
+p{max-width:455px;min-height:5em;text-shadow:0 1px 3px #000}
+.download{display:inline-block;background:#ebc27c;color:#241907;padding:13px 22px;outline:1px solid #785428;outline-offset:-5px;font:bold 17px/1.5 Georgia}
+.download:hover{background:#ffde9a;color:#130f08}
+button{color:#dfd7c6;background:none;font:inherit;border:0;border-bottom:2px solid #ffecbb40;padding:14px 0;cursor:pointer;flex:1;text-align:left}
+[aria-pressed=true]{color:#ffda8b;border-color:currentColor}
+main{width:86%;margin:80px auto}
+.shots{display:grid;grid-template-columns:repeat(6,1fr);gap:24px;margin:40px 0}
+.shots a{grid-column:span 2}
+.shots a:nth-child(-n+2){grid-column:span 3}
+img{display:block;width:100%;margin-bottom:10px;aspect-ratio:16/9}
+footer{padding-top:24px;border-top:1px solid #ffecbb40;color:#cec6b6}
+footer a{text-decoration:underline}
+@media(max-width:750px){
+header{background:linear-gradient(#090e1280,transparent 21%,#101313e8 47%,#101313 90%),var(--scene,url(art/menu.0.png)) 65% top/auto 55% no-repeat;min-height:max(790px,100svh)}
+nav,small{font-size:12px}nav a:first-of-type{display:none}
+section{margin-top:auto}button{font-size:15px;text-align:center}
+p{font-size:17px;min-height:7.5em}
+.shots{display:block}.shots a{display:block;margin-bottom:32px}
+.download{font-size:15px}
+}
