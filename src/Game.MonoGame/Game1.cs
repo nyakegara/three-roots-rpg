@@ -12,6 +12,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
 {
     private readonly GraphicsDeviceManager _graphics;
     private readonly GameLaunchOptions _options;
+    private readonly GameAudio _audio = new();
+    private bool _mouseDown;
     private KeyboardState _previousKeyboard;
     private SpriteBatch _spriteBatch = null!;
     private PixelCanvas _canvas = null!;
@@ -326,6 +328,18 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
             if (_screen is ExplorationScreen current) current.ResizeMap(_canvas.UiScale);
             _screen.Update(_canvas.ToUi(Mouse.GetState()), keyboard, (float)gameTime.ElapsedGameTime.TotalSeconds);
         }
+        if (_options.ScreenshotPath is null)
+        {
+            var adventure = _screen as ExplorationScreen;
+            var battle = _screen as BattleScreen;
+            var music = adventure?.Music ?? (battle is null ? "title" : "island-war");
+            var mouseDown = Mouse.GetState().LeftButton == ButtonState.Pressed;
+            var confirm = mouseDown && !_mouseDown || keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
+            _mouseDown = mouseDown;
+            var cue = adventure?.TakeSound() ?? battle?.TakeSound();
+            if (cue is null && confirm) cue = music == "parley" ? "page" : "click";
+            _audio.Update(music, cue, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        }
         _previousKeyboard = keyboard;
 
         base.Update(gameTime);
@@ -352,6 +366,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
 
     protected override void UnloadContent()
     {
+        _audio.Dispose();
         _frame?.Dispose();
         _assets.Dispose();
         _canvas.Dispose();

@@ -195,6 +195,11 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
             else quests++;
             var color = encounter is not null ? new Color(189, 67, 53) :
                 recruitment ? new Color(103, 157, 87) : Gold;
+            if (point.Type == "quest" && activeQuestPoints?.Contains(point.Id) == true)
+            {
+                QuestPin.Draw(canvas, p.X, p.Y + 4, 1);
+                continue;
+            }
             var radius = map.Id == "undead-01" ? 5 : 3;
             canvas.Rect(p.X - radius - 1, p.Y - radius - 1, radius * 2 + 3, radius * 2 + 3, Wood);
             canvas.Frame(p.X - radius, p.Y - radius, radius * 2 + 1, radius * 2 + 1, color, 2);

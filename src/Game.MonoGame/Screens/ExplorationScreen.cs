@@ -39,6 +39,7 @@ internal sealed class ExplorationScreen : IGameScreen
         var world = _projection.WorldSize;
         _mapScale = _travel is null ? uiScale :
             Math.Max(1f, MathF.Ceiling(Math.Max(1280 * uiScale / world.X, MapViewportHeight * uiScale / world.Y)));
+        if (_map.Id == "undead-01") _mapScale *= 1.18f;
         var ratio = uiScale / _mapScale;
         if (ratio == _mapRatio) return;
         _mapRatio = ratio;
@@ -69,7 +70,7 @@ internal sealed class ExplorationScreen : IGameScreen
     private EncounterScreen? _encounterScreen;
     private BattleScreen? _battleScreen;
     private QuestChoiceScreen? _questScreen;
-    private CryptExplorationScreen? _cryptScreen;
+    private CryptExplorationScreen? _cryptScreen, _pausedCrypt;
     private int _morwenEpiloguePage;
     private bool _showResults;
     private WorldPointOfInterest? _siegeIntro;
@@ -77,6 +78,21 @@ internal sealed class ExplorationScreen : IGameScreen
     private float _idleSeconds;
     public bool ShowNavigation { get; set; }
 
+    internal string Music
+    {
+        get
+        {
+            var theme = _map.Id switch { "human-01" => "river", "undead-01" => "garden", _ => "island" };
+            if (_campaign is { IsVictory: true } or { IsDefeated: true }) return "ending";
+            if (_siegeIntro is not null || _battleScreen?.IsSiege == true) return "siege";
+            if (_battleScreen is not null || _encounterScreen is not null) return theme + "-war";
+            if (_cryptScreen is not null || _pausedCrypt is not null) return "crypt";
+            if (_questScreen is not null) return "parley";
+            return _campaign?.IsNight == true ? "dusk" : theme;
+        }
+    }
+
+    internal string? TakeSound() => _battleScreen?.TakeSound();
     internal string? DestinationId => _travelInput.Destination?.Id;
     public bool HasOpenRecruitmentScreen => _recruitmentScreen is not null;
     public bool IsCampaignDefeated => _campaign?.IsDefeated == true;
@@ -156,7 +172,7 @@ internal sealed class ExplorationScreen : IGameScreen
             floraMap ? 5 : 10, floraMap ? 2 : 7);
         _points = new AdventureMapPoints(map, campaign, units, _projection);
         _travelInput = new AdventureTravelInput(_points);
-        _necropolis = new NecropolisOverlay(canvas, _font, map, _projection);
+        _necropolis = new NecropolisOverlay(canvas, map, _projection);
         var start = map.StartPosition ?? throw new ArgumentException("The map needs a starting position.", nameof(map));
         string? restoreWarning = null;
         if (restoreSave is not null && campaign is not null && units is not null && campaignId is not null &&
@@ -205,6 +221,10 @@ internal sealed class ExplorationScreen : IGameScreen
 
         if (capture != CampaignCaptureStage.None && campaign is not null)
             PrepareCapture(capture, campaign, units, campaignId);
+        else if (campaignId == "undead-01" && !previewIdleMap && !previewMapPanel && !previewJournalPanel &&
+                 previewRecruitmentSiteId is null && !previewQuestHover &&
+                 campaign?.CanAccessQuest("arrival") == true && !campaign.CompletedQuestIds.Contains("arrival"))
+            OpenQuestDialogue(campaign.Quests.Single(q => q.Id == "arrival"));
         else if (campaignId == "human-01" && restoreSave is null && previewRecruitmentSiteId is null &&
                  !previewIdleMap && !previewMapPanel && !previewJournalPanel && !previewQuestHover)
             VisitPoint(map.PointsOfInterest.Single(point => point.Id == "citadel-briefing"));
@@ -400,6 +420,7 @@ internal sealed class ExplorationScreen : IGameScreen
             {
                 "choir" or "choir-before" or "voices" => "last-refrain",
                 "mother" => "arrival",
+                "scribe" => "scribe-ledger",
                 "gardener" => "seed-cart",
                 "ferryman" => "ferryman",
                 _ => "fugitives"
@@ -594,6 +615,7 @@ internal sealed class ExplorationScreen : IGameScreen
                         _cryptScreen = new CryptExplorationScreen(_canvas, _assets,
                             () =>
                             {
+                                _pausedCrypt = _cryptScreen;
                                 _cryptScreen = null;
                                 OpenQuestDialogue(quest);
                             },
@@ -648,7 +670,16 @@ internal sealed class ExplorationScreen : IGameScreen
     private void OpenQuestDialogue(Game.Core.Campaigns.Quest quest) =>
         _questScreen = new QuestChoiceScreen(_canvas, _assets, quest,
             choiceId => ResolveQuestChoice(quest, choiceId),
-            () => _questScreen = null, _currentMouse, _currentKeyboard);
+            () => CloseQuest(false), _currentMouse, _currentKeyboard);
+
+    private void CloseQuest(bool resolved)
+    {
+        _questScreen = null;
+        if (_pausedCrypt is null) return;
+        _cryptScreen = _pausedCrypt;
+        _pausedCrypt = null;
+        _cryptScreen.Resume(resolved, _currentMouse, _currentKeyboard);
+    }
 
     private void VisitPointAt(HexCoord coordinate)
     {
@@ -667,7 +698,7 @@ internal sealed class ExplorationScreen : IGameScreen
     private void ResolveQuestChoice(Game.Core.Campaigns.Quest quest, string choiceId)
     {
         var result = _campaign!.ApplyChoice(quest.Id, choiceId);
-        _questScreen = null;
+        CloseQuest(result.Success);
         if (!result.Success)
         {
             _interactionMessage = result.Message;
@@ -675,6 +706,7 @@ internal sealed class ExplorationScreen : IGameScreen
         }
         RefreshCampaignNavigation();
         SaveProgress();
+        if (_cryptScreen is not null) return;
         var branchBattle = _campaign.Encounters.FirstOrDefault(encounter =>
             _campaign.CanAccessEncounter(encounter.Id) &&
             _map.PointsOfInterest.Any(point => point.Id == encounter.PointOfInterestId &&
@@ -791,6 +823,12 @@ internal sealed class ExplorationScreen : IGameScreen
         _necropolis.Draw(_campaign, _camera);
         _canvas.SwitchLayer(_canvas.UiScale);
         DrawMapPlaque();
+        if (!HasOpenModal && Shortcut() is { } route)
+        {
+            _canvas.Rect(450, 537, 380, 40, new Color(34, 25, 40));
+            _canvas.Frame(450, 537, 380, 40, new Color(215, 169, 97), 2);
+            _font.Draw("T — " + route.Label, 470, 550, Color.Wheat, 2);
+        }
         var hoveredPoint = _travel is not null ? _travelInput.HoverPoint : _hover is { } coordinate && _pointsByCoordinate.TryGetValue(coordinate, out var points)
             ? points.FirstOrDefault() : null;
         _hud.Draw(_hero, _hero.Army.Stacks, hoveredPoint, CurrentActionText(hoveredPoint));
@@ -852,9 +890,43 @@ internal sealed class ExplorationScreen : IGameScreen
         return _pointsByCoordinate.ContainsKey(_movement.Position) ? "E — ОСМОТРЕТЬ МЕСТО" : "ЛКМ — ВЫБРАТЬ ЦЕЛЬ";
     }
 
+    private static readonly Rectangle ShortcutButton = new(450, 537, 380, 40);
+
+    private (string To, string Label)? Shortcut()
+    {
+        if (_map.Id != "undead-01" || _travel is not { IsMoving: false } || _campaign is null) return null;
+        bool Near(string id) => _travel.CanInteractWith(
+            _points.InteractionPosition(_map.PointsOfInterest.Single(p => p.Id == id)), 38);
+        if (_campaign.IsUnlocked("ferryman-shortcut"))
+        {
+            if (Near("ferryman")) return ("undead-gate-t1", "ЛОДКА К ВОРОТАМ");
+            if (Near("undead-gate-t1")) return ("ferryman", "ЛОДКА К ПРИСТАНИ");
+        }
+        if (_campaign.IsUnlocked("gardener-shortcut"))
+        {
+            if (Near("seed-cart")) return ("undead-burial-yard-t2", "ТРОПА КО ДВОРУ НАЙМА");
+            if (Near("undead-burial-yard-t2")) return ("seed-cart", "ТРОПА К ПОЛЯМ");
+        }
+        return null;
+    }
+
     private void UpdateFreeTravel(NumericsVector2 pointer, bool clicked, KeyboardState keyboard, float elapsedSeconds)
     {
         var travel = _travel!;
+        if (Shortcut() is { } route && (IsPressed(keyboard, _previousKeyboard, Keys.T) ||
+            clicked && ShortcutButton.Contains((int)pointer.X, (int)pointer.Y)))
+        {
+            var point = _map.PointsOfInterest.Single(p => p.Id == route.To);
+            var arrival = new AdventurePathfinder(travel.Surface).FindNearestWalkable(_points.InteractionPosition(point));
+            _travel = new AdventureTravel(travel.Surface, arrival);
+            _movement = new MovementSelection(CreateMovementMap(point.Coordinate), point.Coordinate);
+            _travelInput.ClearDestination();
+            _travelInput.Hover(_travel, null);
+            _camera.CenterOn(_projection.FromArt(arrival));
+            _interactionMessage = null;
+            SaveProgress();
+            return;
+        }
         var saveDue = _travelInput.Advance(travel, elapsedSeconds, out var target);
         _camera.CenterOn(_projection.FromArt(travel.Position));
         if (target is not null) VisitPointAt(target.Coordinate);

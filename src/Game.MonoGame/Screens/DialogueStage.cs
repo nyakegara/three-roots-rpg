@@ -66,6 +66,8 @@ internal sealed class DialogueStage(PixelCanvas canvas, AssetCatalog assets,
     internal static (Rectangle Bounds, int Scale) StagePlacement(int index, int count, string? key)
     {
         var slot = ActorBounds(index, count);
+        if (key == "vn.actor.edric")
+            return (new Rectangle(slot.Center.X - 168, PanelY - 432, 336, 432), 3);
         if (key == "unit.flora.thorn-guard")
             return (new Rectangle(slot.Center.X - 236, PanelY - 358, 472, 496), 1);
         if (key == "unit.human.militia")

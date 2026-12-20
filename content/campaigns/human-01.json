@@ -404,7 +404,7 @@
       "id": "evacuation-road",
       "pointOfInterestId": "evacuation-road",
       "name": "Нежить у лодочного спуска",
-      "seed": 50317, "battlefieldId": "bank",
+      "seed": 50323, "battlefieldId": "bank",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 8 },
         { "unitId": "undead.silat", "count": 4 },

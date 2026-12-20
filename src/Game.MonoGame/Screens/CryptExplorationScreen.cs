@@ -25,6 +25,13 @@ internal sealed class CryptExplorationScreen : IGameScreen
     private MouseState _previousMouse;
     private KeyboardState _previousKeyboard;
     private int _selected;
+    private bool _resolved;
+
+    public void Resume(bool resolved, MouseState mouse, KeyboardState keyboard)
+    {
+        _resolved = resolved;
+        Remember(mouse, keyboard);
+    }
     private bool _showingPlaqueMemory;
     private int _memoryPage;
     private float _fade;
@@ -85,7 +92,7 @@ internal sealed class CryptExplorationScreen : IGameScreen
         if (Clicked(mouse))
         {
             if (FindNearestNode(mouse.Position) is { } nearest) _selected = nearest;
-            else if (ContinueBounds.Contains(mouse.Position)) _continue();
+            else if (ContinueBounds.Contains(mouse.Position)) Continue();
             else if (BackBounds.Contains(mouse.Position)) _cancel();
         }
         Remember(mouse, keyboard);
@@ -107,8 +114,8 @@ internal sealed class CryptExplorationScreen : IGameScreen
         _canvas.Rect(55, 550, 1170, 103, new Color(34, 28, 23) * .94f);
         _canvas.Frame(55, 550, 1170, 103, new Color(148, 111, 57), 2);
         _font.Draw(Names[_selected], 80, 570, new Color(226, 196, 125), 2);
-        _font.Draw(Notes[_selected], 80, 602, new Color(217, 203, 161), 1);
-        DrawButton(ContinueBounds, "К РАЗГОВОРУ", true);
+        _font.Draw(_resolved && _selected is 1 or 3 ? "Дело сделано. Можно осмотреть усыпальницу или вернуться наверх." : Notes[_selected], 80, 602, new Color(217, 203, 161), 1);
+        DrawButton(ContinueBounds, _resolved ? "НА ПОВЕРХНОСТЬ" : "К РАЗГОВОРУ", true);
         DrawButton(BackBounds, "НАЗАД", false);
         _font.Draw("СТРЕЛКИ — ХОДИТЬ     ENTER — ОСМОТРЕТЬ     ESC — НАЗАД", 333, 675,
             new Color(217, 203, 161), 1);
@@ -161,6 +168,12 @@ internal sealed class CryptExplorationScreen : IGameScreen
         if (_fade > 0) _canvas.Rect(0, 0, 1280, 720, Color.Black * _fade);
     }
 
+    private void Continue()
+    {
+        if (_resolved) _cancel();
+        else _continue();
+    }
+
     private void Interact()
     {
         if (_selected == 2)
@@ -169,8 +182,8 @@ internal sealed class CryptExplorationScreen : IGameScreen
             _fade = 1;
             _showingPlaqueMemory = true;
         }
-        else if (_selected is 0 or 1 or 3 or 4)
-            _continue();
+        else if (_selected is 0 or 4) _cancel();
+        else if (!_resolved) _continue();
     }
 
     private void Move(int dx, int dy)

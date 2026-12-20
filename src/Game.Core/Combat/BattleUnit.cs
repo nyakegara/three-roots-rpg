@@ -71,6 +71,13 @@ public sealed class BattleUnit
 
     internal void SetAttackMode(AttackMode mode) => AttackMode = mode;
 
+    internal BattleUnit PreviewAt(BattleTile tile)
+    {
+        var preview = (BattleUnit)MemberwiseClone();
+        preview.MoveTo(tile);
+        return preview;
+    }
+
     internal void MoveTo(BattleTile tile)
     {
         Position = tile.Coordinate;
