@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Три корня — пошаговая стратегия для Windows</title>
+<meta name="description" content="Защитите остров, выведите людей из затопленной долины и узнайте, зачем Морвен собирает имена погибших. Три связанные кампании с боями на гексах.">
+<link rel="stylesheet" href="style.css">
+<header>
+<nav><strong>❖　ТРИ КОРНЯ</strong><a href="#game">Кадры игры</a><a href="https://github.com/nyakegara/three-roots-rpg">GitHub ↗</a></nav>
+<section>
+<small>Пошаговая стратегия　 /　 Windows</small>
+<h1>Три корня</h1>
+<div aria-live="polite">
+<h2 id="chapter">I　·　Защита острова</h2>
+<p id="story">На западном берегу горит лес. Лиара спешит к аванпосту, но дорогу ей преграждают крестьяне. Они тоже просят о помощи.</p>
+</div>
+<a class="download" href="https://github.com/nyakegara/three-roots-rpg/releases/latest/download/ThreeRoots-win-x64.zip">↓　Скачать для Windows x64</a>
+</section>
+<div class="chapters" aria-label="Главы"><button aria-pressed="true">I　Лиара</button><button>II　Эдрик</button><button>III　Морвен</button></div>
+</header>
+<main id="game">
+<small>Из игры</small><h2>Путь по долине</h2>
+<div class="shots">
+<a href="art/map.png"><img loading="lazy" src="art/map.png" alt="Карта некрополя">Исследование</a>
+<a href="art/dialogue.png"><img loading="lazy" src="art/dialogue.png" alt="Разговор Морвен">Диалоги</a>
+<a href="art/liara.png"><img loading="lazy" src="art/liara.png" alt="Армия Лиары">Остров</a>
+<a href="art/edric.png"><img loading="lazy" src="art/edric.png" alt="Армия Эдрика">Долина</a>
+<a href="art/siege.png"><img loading="lazy" src="art/siege.png" alt="Армия Морвен">Осада рощи</a>
+</div>
+<footer>Распакуйте архив целиком и запустите <code>Game.MonoGame.exe</code>. Клавиша F11 переключает полноэкранный режим.　<a href="https://github.com/nyakegara/three-roots-rpg#readme">Управление ↗</a></footer>
+</main>
+<script>
+const chapter=document.querySelector('#chapter'), story=document.querySelector('#story')
+const chapters = [
+ [chapter.textContent,story.textContent],
+ ['II　·　Граница рассвета','Вода уже на ступенях домов. Капитан Эдрик сверяет список эвакуации и замечает, что кто-то вычеркнул целые улицы.'],
+ ['III　·　Сад без рассвета','Пока Морвен была в отъезде, корни раскололи надгробия. Впервые за сорок лет старый страж оставил свой пост. За ним ушли остальные.']
+]
+const buttons = document.querySelectorAll('button')
+buttons.forEach((button,i)=>button.onclick=()=>{
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+ document.querySelector('header').style.setProperty('--scene','url("art/menu.'+i+'.png")')
+ chapter.textContent=chapters[i][0]
+ story.textContent=chapters[i][1]
+})
+</script></html>
