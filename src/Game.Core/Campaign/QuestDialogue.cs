@@ -54,6 +54,14 @@ public sealed class QuestDialogue
         _lineView = Array.AsReadOnly(lineList);
     }
 
+    public QuestDialogue WithArchiveText()
+    {
+        if (!Lines.Any(line => line.ArchiveText is not null)) return this;
+        var variant = Lines.Select(line => line.ArchiveText is null
+            ? line : new DialogueLine(line.SpeakerId, line.ArchiveText));
+        return new QuestDialogue(BackgroundKey, Participants, variant, StageBackgroundKey);
+    }
+
     public DialogueParticipant? GetParticipant(string id) =>
         string.IsNullOrWhiteSpace(id) ? null : _participantsById.GetValueOrDefault(id);
 }
@@ -90,11 +98,14 @@ public sealed record DialogueLine
     public string SpeakerId { get; }
     public string Text { get; }
 
-    public DialogueLine(string speakerId, string text)
+    public string? ArchiveText { get; }
+
+    public DialogueLine(string speakerId, string text, string? archiveText = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(speakerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         SpeakerId = speakerId.Trim();
         Text = text.Trim();
+        ArchiveText = archiveText?.Trim();
     }
 }

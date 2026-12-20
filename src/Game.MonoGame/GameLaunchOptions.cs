@@ -99,60 +99,18 @@ public sealed record GameLaunchOptions
                 case "--screenshot-human-overview":
                 case "--screenshot-human-navigation":
                 case "--screenshot-human-dam":
-                case "--screenshot-human-safety":
-                case "--screenshot-human-undead-battle":
-                case "--screenshot-human-dialogue":
-                case "--screenshot-human-dialogue-before":
-                case "--screenshot-human-dialogue-after":
-                case "--screenshot-human-dialogue-choice":
-                case "--screenshot-human-journal":
-                case "--screenshot-campaign-select":
-                case "--screenshot-morwen-battle":
-                case "--screenshot-morwen-siege":
-                case "--screenshot-morwen-siege-preview":
-                case "--screenshot-morwen-crypt":
-                case "--screenshot-morwen-dialogue":
-                case "--screenshot-morwen-roots-map":
-                case "--screenshot-morwen-epilogue":
-                case "--screenshot-morwen-epilogue-2":
-                case "--screenshot-morwen-epilogue-3":
                 case "--screenshot-navigation":
                 case "--screenshot-travel":
                 case "--screenshot-journal":
-                case "--screenshot-encounter-empty":
-                case "--screenshot-encounter":
-                case "--screenshot-campaign-battle":
-                case "--screenshot-campaign-result":
-                case "--screenshot-after-encounter":
-                case "--screenshot-after-choice":
-                case "--screenshot-map-after-choice":
                 case "--screenshot-grid":
-                case "--screenshot-combat-outpost":
-                case "--screenshot-combat-undead":
                 case "--screenshot-combat":
                 case "--screenshot-combat-night":
-                case "--screenshot-combat-heal":
-                case "--screenshot-combat-result":
-                case "--screenshot-combat-arrow":
-                case "--screenshot-combat-magic":
-                case "--screenshot-combat-holy-fire":
-                case "--screenshot-combat-blocked":
-                case "--screenshot-combat-after-attack":
-                case "--screenshot-combat-sprite-target":
-                case "--screenshot-combat-initiative":
-                case "--screenshot-combat-action":
-                case "--screenshot-combat-hunter":
-                case "--screenshot-combat-hunter-rest":
-                case "--screenshot-combat-arrow-impact":
-                case "--screenshot-combat-magic-impact":
-                case "--screenshot-combat-melee":
-                case "--screenshot-combat-range":
-                case "--screenshot-combat-target":
-                case "--screenshot-combat-ranged-target":
                 case "--screenshot-grid-descent":
                 case "--screenshot-recruitment":
                 case "--screenshot-recruitment-sun":
                 case "--screenshot-recruitment-spore":
+                case var _ when CampaignStage(argument) != CampaignCaptureStage.None ||
+                                CombatStage(argument) != BattleCaptureStage.Opening:
                     SetMode(argument);
                     if (++index >= args.Length || !Path.IsPathFullyQualified(args[index]))
                         throw new ArgumentException(argument + " requires an absolute PNG output path.");
@@ -166,44 +124,10 @@ public sealed record GameLaunchOptions
         var battle = mode is "--battle" or "--screenshot-grid" or "--screenshot-grid-descent";
         if (mapPixelSize > 0 && mapDetailStyle != "original")
             throw new ArgumentException("Choose --map-pixels or --map-detail, not both.");
-        if (hasCampaignId && mode == "--human-map")
-            throw new ArgumentException("--campaign cannot be combined with the diagnostic --human-map mode.");
-        if ((mode is "--screenshot-morwen-battle" or "--screenshot-morwen-siege" or
-            "--screenshot-morwen-siege-preview" or
-            "--screenshot-morwen-crypt" or "--screenshot-morwen-dialogue" or
-            "--screenshot-morwen-roots-map" or "--screenshot-morwen-epilogue" or
-            "--screenshot-morwen-epilogue-2" or "--screenshot-morwen-epilogue-3") &&
-            (!hasCampaignId || campaignId != "undead-01"))
-            throw new ArgumentException("Morwen battle captures require --campaign undead-01.");
-        var humanCapture = mode is "--screenshot-human-map" or "--screenshot-human-overview" or
-            "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety" or
-            "--screenshot-human-undead-battle" or "--screenshot-human-dialogue" or
-            "--screenshot-human-dialogue-before" or "--screenshot-human-dialogue-after" or
-            "--screenshot-human-dialogue-choice" or
-            "--screenshot-human-journal";
-        if (hasCampaignId && humanCapture && campaignId != "human-01")
-            throw new ArgumentException("Human campaign screenshots cannot be combined with --campaign flora-01.");
-        if (hasCampaignId && campaignId == "human-01" && mode is not null &&
-            mode is not ("--screenshot-map" or "--screenshot-navigation" or "--screenshot-journal" or
-                "--screenshot-human-map" or "--screenshot-human-overview" or
-                "--screenshot-human-navigation" or "--screenshot-human-dam" or "--screenshot-human-safety" or
-                "--screenshot-human-undead-battle" or "--screenshot-human-dialogue" or
-                "--screenshot-human-dialogue-before" or "--screenshot-human-dialogue-after" or
-                "--screenshot-human-dialogue-choice" or
-                "--screenshot-human-journal"))
-            throw new ArgumentException($"Launch fixture '{mode}' is not supported with --campaign human-01.");
-        var combat = mode is "--screenshot-combat-outpost" or "--screenshot-combat-undead" or "--combat" or "--combat-undead" or "--screenshot-combat" or "--screenshot-combat-night"
-            or "--screenshot-combat-heal" or "--screenshot-combat-result"
-            or "--screenshot-combat-arrow" or "--screenshot-combat-magic"
-            or "--screenshot-combat-holy-fire"
-            or "--screenshot-combat-blocked" or "--screenshot-combat-after-attack"
-            or "--screenshot-combat-sprite-target"
-            or "--screenshot-combat-initiative"
-            or "--screenshot-combat-action"
-            or "--screenshot-combat-hunter" or "--screenshot-combat-hunter-rest"
-            or "--screenshot-combat-arrow-impact" or "--screenshot-combat-magic-impact"
-            or "--screenshot-combat-melee"
-            or "--screenshot-combat-range" or "--screenshot-combat-target" or "--screenshot-combat-ranged-target";
+        ValidateCampaignMode(mode, hasCampaignId, campaignId);
+        var combatStage = CombatStage(mode);
+        var combat = combatStage != BattleCaptureStage.Opening ||
+            mode is "--combat" or "--screenshot-combat" or "--screenshot-combat-night";
         if ((hasSeed || night) && !battle && !combat && !(night && !hasSeed && mode == "--screenshot-idle-map"))
             throw new ArgumentException("--seed and --night require --battle, --combat or their screenshot modes.");
         if (hasSeed && mode == "--screenshot-grid-descent")
@@ -218,57 +142,8 @@ public sealed record GameLaunchOptions
             MapDetailStyle = mapDetailStyle,
             BattlePreview = battle,
             PlayableCombat = combat,
-            CampaignCapture = mode switch
-            {
-                "--screenshot-encounter-empty" => CampaignCaptureStage.EmptyEncounter,
-                "--screenshot-encounter" => CampaignCaptureStage.ReadyEncounter,
-                "--screenshot-campaign-battle" => CampaignCaptureStage.Combat,
-                "--screenshot-campaign-result" => CampaignCaptureStage.Result,
-                "--screenshot-after-encounter" => CampaignCaptureStage.Returned,
-                "--screenshot-after-choice" or "--screenshot-map-after-choice" => CampaignCaptureStage.AfterChoice,
-                "--screenshot-human-safety" => CampaignCaptureStage.HumanSafetyPreview,
-                "--screenshot-human-undead-battle" => CampaignCaptureStage.HumanUndeadBattle,
-                "--screenshot-human-dialogue" => CampaignCaptureStage.HumanDialogue,
-                "--screenshot-human-dialogue-choice" => CampaignCaptureStage.HumanDialogueChoices,
-                "--screenshot-human-dialogue-before" => CampaignCaptureStage.HumanDialogueBeforeMorwen,
-                "--screenshot-human-dialogue-after" => CampaignCaptureStage.HumanDialogueAfterMorwen,
-                "--screenshot-human-journal" => CampaignCaptureStage.HumanJournalSummary,
-                "--screenshot-campaign-select" => CampaignCaptureStage.CampaignSelect,
-                "--screenshot-morwen-battle" => CampaignCaptureStage.MorwenBattle,
-                "--screenshot-morwen-siege" => CampaignCaptureStage.MorwenSiege,
-                "--screenshot-morwen-siege-preview" => CampaignCaptureStage.MorwenSiegePreview,
-                "--screenshot-morwen-crypt" => CampaignCaptureStage.MorwenCrypt,
-                "--screenshot-morwen-dialogue" => CampaignCaptureStage.MorwenDialogue,
-                "--screenshot-morwen-roots-map" => CampaignCaptureStage.MorwenRootsMap,
-                "--screenshot-morwen-epilogue" => CampaignCaptureStage.MorwenEpilogue,
-                "--screenshot-morwen-epilogue-2" => CampaignCaptureStage.MorwenEpilogueSecond,
-                "--screenshot-morwen-epilogue-3" => CampaignCaptureStage.MorwenEpilogueThird,
-                _ => CampaignCaptureStage.None
-            },
-            CombatCapture = mode switch
-            {
-                "--screenshot-combat-outpost" => BattleCaptureStage.Outpost,
-                "--screenshot-combat-undead" or "--combat-undead" => BattleCaptureStage.Undead,
-                "--screenshot-combat-heal" => BattleCaptureStage.Healing,
-                "--screenshot-combat-result" => BattleCaptureStage.Result,
-                "--screenshot-combat-arrow" => BattleCaptureStage.Arrow,
-                "--screenshot-combat-magic" => BattleCaptureStage.Magic,
-                "--screenshot-combat-holy-fire" => BattleCaptureStage.HolyFire,
-                "--screenshot-combat-blocked" => BattleCaptureStage.BlockedShot,
-                "--screenshot-combat-after-attack" => BattleCaptureStage.AfterAttack,
-                "--screenshot-combat-sprite-target" => BattleCaptureStage.SpriteTarget,
-                "--screenshot-combat-initiative" => BattleCaptureStage.Initiative,
-                "--screenshot-combat-action" => BattleCaptureStage.ActionLock,
-                "--screenshot-combat-hunter" => BattleCaptureStage.HunterAttack,
-                "--screenshot-combat-hunter-rest" => BattleCaptureStage.HunterRest,
-                "--screenshot-combat-arrow-impact" => BattleCaptureStage.ArrowImpact,
-                "--screenshot-combat-magic-impact" => BattleCaptureStage.MagicImpact,
-                "--screenshot-combat-melee" => BattleCaptureStage.Melee,
-                "--screenshot-combat-range" => BattleCaptureStage.Range,
-                "--screenshot-combat-target" => BattleCaptureStage.Target,
-                "--screenshot-combat-ranged-target" => BattleCaptureStage.RangedTarget,
-                _ => BattleCaptureStage.Opening
-            },
+            CampaignCapture = CampaignStage(mode),
+            CombatCapture = combatStage,
             PreviewDescent = mode == "--screenshot-grid-descent",
             PreviewQuestHover = mode == "--screenshot-quest-hover",
             PreviewNorthTrail = mode == "--screenshot-north-trail",
@@ -309,4 +184,73 @@ public sealed record GameLaunchOptions
             mode = requested;
         }
     }
+
+    private static void ValidateCampaignMode(string? mode, bool hasCampaignId, string campaignId)
+    {
+        if (mode is null) return;
+        if (hasCampaignId && mode == "--human-map")
+            throw new ArgumentException("--campaign cannot be combined with the diagnostic --human-map mode.");
+        if (mode.StartsWith("--screenshot-morwen-", StringComparison.Ordinal) &&
+            (!hasCampaignId || campaignId != "undead-01"))
+            throw new ArgumentException("Morwen battle captures require --campaign undead-01.");
+        var humanCapture = mode.StartsWith("--screenshot-human-", StringComparison.Ordinal);
+        if (hasCampaignId && humanCapture && campaignId != "human-01")
+            throw new ArgumentException("Human campaign screenshots cannot be combined with --campaign flora-01.");
+        if (hasCampaignId && campaignId == "human-01" && !humanCapture &&
+            mode is not ("--screenshot-map" or "--screenshot-navigation" or "--screenshot-journal"))
+            throw new ArgumentException($"Launch fixture '{mode}' is not supported with --campaign human-01.");
+    }
+
+    private static CampaignCaptureStage CampaignStage(string? mode) => mode switch
+    {
+        "--screenshot-encounter-empty" => CampaignCaptureStage.EmptyEncounter,
+        "--screenshot-encounter" => CampaignCaptureStage.ReadyEncounter,
+        "--screenshot-campaign-battle" => CampaignCaptureStage.Combat,
+        "--screenshot-campaign-result" => CampaignCaptureStage.Result,
+        "--screenshot-after-encounter" => CampaignCaptureStage.Returned,
+        "--screenshot-after-choice" or "--screenshot-map-after-choice" => CampaignCaptureStage.AfterChoice,
+        "--screenshot-human-safety" => CampaignCaptureStage.HumanSafetyPreview,
+        "--screenshot-human-undead-battle" => CampaignCaptureStage.HumanUndeadBattle,
+        "--screenshot-human-dialogue" => CampaignCaptureStage.HumanDialogue,
+        "--screenshot-human-dialogue-choice" => CampaignCaptureStage.HumanDialogueChoices,
+        "--screenshot-human-dialogue-before" => CampaignCaptureStage.HumanDialogueBeforeMorwen,
+        "--screenshot-human-dialogue-after" => CampaignCaptureStage.HumanDialogueAfterMorwen,
+        "--screenshot-human-journal" => CampaignCaptureStage.HumanJournalSummary,
+        "--screenshot-campaign-select" => CampaignCaptureStage.CampaignSelect,
+        "--screenshot-morwen-battle" => CampaignCaptureStage.MorwenBattle,
+        "--screenshot-morwen-siege" => CampaignCaptureStage.MorwenSiege,
+        "--screenshot-morwen-siege-preview" => CampaignCaptureStage.MorwenSiegePreview,
+        "--screenshot-morwen-crypt" => CampaignCaptureStage.MorwenCrypt,
+        "--screenshot-morwen-dialogue" => CampaignCaptureStage.MorwenDialogue,
+        "--screenshot-morwen-roots-map" => CampaignCaptureStage.MorwenRootsMap,
+        "--screenshot-morwen-epilogue" => CampaignCaptureStage.MorwenEpilogue,
+        "--screenshot-morwen-epilogue-2" => CampaignCaptureStage.MorwenEpilogueSecond,
+        "--screenshot-morwen-epilogue-3" => CampaignCaptureStage.MorwenEpilogueThird,
+        _ => CampaignCaptureStage.None
+    };
+
+    private static BattleCaptureStage CombatStage(string? mode) => mode switch
+    {
+        "--screenshot-combat-outpost" => BattleCaptureStage.Outpost,
+        "--screenshot-combat-undead" or "--combat-undead" => BattleCaptureStage.Undead,
+        "--screenshot-combat-heal" => BattleCaptureStage.Healing,
+        "--screenshot-combat-result" => BattleCaptureStage.Result,
+        "--screenshot-combat-arrow" => BattleCaptureStage.Arrow,
+        "--screenshot-combat-magic" => BattleCaptureStage.Magic,
+        "--screenshot-combat-holy-fire" => BattleCaptureStage.HolyFire,
+        "--screenshot-combat-blocked" => BattleCaptureStage.BlockedShot,
+        "--screenshot-combat-after-attack" => BattleCaptureStage.AfterAttack,
+        "--screenshot-combat-sprite-target" => BattleCaptureStage.SpriteTarget,
+        "--screenshot-combat-initiative" => BattleCaptureStage.Initiative,
+        "--screenshot-combat-action" => BattleCaptureStage.ActionLock,
+        "--screenshot-combat-hunter" => BattleCaptureStage.HunterAttack,
+        "--screenshot-combat-hunter-rest" => BattleCaptureStage.HunterRest,
+        "--screenshot-combat-arrow-impact" => BattleCaptureStage.ArrowImpact,
+        "--screenshot-combat-magic-impact" => BattleCaptureStage.MagicImpact,
+        "--screenshot-combat-melee" => BattleCaptureStage.Melee,
+        "--screenshot-combat-range" => BattleCaptureStage.Range,
+        "--screenshot-combat-target" => BattleCaptureStage.Target,
+        "--screenshot-combat-ranged-target" => BattleCaptureStage.RangedTarget,
+        _ => BattleCaptureStage.Opening
+    };
 }

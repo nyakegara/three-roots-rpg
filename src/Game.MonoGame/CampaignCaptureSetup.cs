@@ -127,25 +127,14 @@ public static class CampaignCaptureSetup
         for (var step = 0; step < 5000 && !battle.IsFinished; step++)
         {
             if (session.GetMorwenRaiseOptions().Count > 0) return;
-            if (battle.ActiveUnit is not { } active)
+            if (battle.ActiveUnit is null)
             {
                 battle.StartRound();
                 continue;
             }
 
-            var action = ai.ChooseAction(battle, active.Id);
-            var applied = action.Type switch
-            {
-                BattleActionType.Move => battle.Move(active.Id, action.Destination!.Value),
-                BattleActionType.Attack => battle.Attack(active.Id, action.TargetId!),
-                BattleActionType.Heal => battle.TryHeal(active.Id, action.TargetId!),
-                _ => false
-            };
-            if (!applied)
-            {
-                battle.EndActivation();
-                if (battle.ActiveUnit is null) battle.StartRound();
-            }
+            if (ai.Step(battle).Type == BattleActionType.EndActivation && battle.ActiveUnit is null)
+                battle.StartRound();
         }
 
         throw new InvalidOperationException("Cannot prepare a Morwen ability battle capture with surviving losses.");

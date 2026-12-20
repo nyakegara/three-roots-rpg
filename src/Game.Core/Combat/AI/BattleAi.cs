@@ -8,6 +8,26 @@ public sealed class BattleAi
 {
     private readonly AStarPathfinder _pathfinder = new();
 
+    /// <summary>Исполняет одну команду активного отряда. Новый раунд запускает вызывающий код.</summary>
+    public BattleAction Step(Battle battle)
+    {
+        ArgumentNullException.ThrowIfNull(battle);
+        if (battle.IsFinished || battle.ActiveUnit is not { } unit) return BattleAction.End();
+
+        var action = ChooseAction(battle, unit.Id);
+        var applied = action.Type switch
+        {
+            BattleActionType.Move when action.Destination is { } cell => battle.Move(unit.Id, cell),
+            BattleActionType.Attack when action.TargetId is { } enemy => battle.Attack(unit.Id, enemy),
+            BattleActionType.Heal when action.TargetId is { } ally => battle.TryHeal(unit.Id, ally),
+            _ => false
+        };
+        if (applied) return action;
+
+        battle.EndActivation();
+        return BattleAction.End();
+    }
+
     public BattleAction ChooseAction(Battle battle, string unitId)
     {
         ArgumentNullException.ThrowIfNull(battle);
@@ -20,42 +40,46 @@ public sealed class BattleAi
 
         if (!battle.HasAttacked(unitId))
         {
-            if (unit.Ability == UnitAbility.HealAlly)
-            {
-                // Spending an attack to restore a scratch is worse than attacking. Reserve
-                // healing for a substantial wound, including a lost 8-HP Utburd.
-                var heal = BattleRules.GetHealingAmount(unit);
-                var wounded = battle.Units.Where(ally => ally.IsAlive && ally.Side == unit.Side &&
-                                  ally.Id != unit.Id && ally.MaximumHitPointsAtBattleStart - ally.RemainingHitPoints >=
-                                  Math.Max(3, heal - 3))
-                    .OrderByDescending(ally => Math.Min(heal, ally.MaximumHitPointsAtBattleStart - ally.RemainingHitPoints))
-                    .ThenBy(ally => ally.Id, StringComparer.Ordinal).FirstOrDefault();
-                if (wounded is not null) return BattleAction.Heal(wounded.Id);
-            }
-            var target = battle.GetEnemies(unit.Side)
-                .Where(enemy => BattleRules.CanAttack(unit, enemy, battle.Map))
-                .OrderBy(enemy => unit.Ability == UnitAbility.Hunter && IsRangedThreat(enemy, unit.Position) ? 0 : 1)
-                .ThenBy(enemy => enemy.Count)
-                .ThenBy(enemy => enemy.Id, StringComparer.Ordinal)
-                .FirstOrDefault();
-            if (target is not null)
-            {
-                return BattleAction.Attack(target.Id);
-            }
+            var action = ChooseHealOrAttack(battle, unit);
+            if (action is not null) return action;
         }
 
-        if (battle.HasMoved(unitId) || unit.Movement == 0)
+        if (battle.HasMoved(unitId) || unit.Movement == 0) return BattleAction.End();
+        return ChooseMovement(battle, unit);
+    }
+
+    private static BattleAction? ChooseHealOrAttack(Battle battle, BattleUnit unit)
+    {
+        if (unit.Ability == UnitAbility.HealAlly)
         {
-            return BattleAction.End();
+            // Spending an attack to restore a scratch is worse than attacking. Reserve
+            // healing for a substantial wound, including a lost 8-HP Utburd.
+            var heal = BattleRules.GetHealingAmount(unit);
+            var wounded = battle.Units.Where(ally => ally.IsAlive && ally.Side == unit.Side &&
+                              ally.Id != unit.Id && ally.MaximumHitPointsAtBattleStart - ally.RemainingHitPoints >=
+                              Math.Max(3, heal - 3))
+                .OrderByDescending(ally => Math.Min(heal, ally.MaximumHitPointsAtBattleStart - ally.RemainingHitPoints))
+                .ThenBy(ally => ally.Id, StringComparer.Ordinal).FirstOrDefault();
+            if (wounded is not null) return BattleAction.Heal(wounded.Id);
         }
+        var target = battle.GetEnemies(unit.Side)
+            .Where(enemy => BattleRules.CanAttack(unit, enemy, battle.Map))
+            .OrderBy(enemy => unit.Ability == UnitAbility.Hunter && IsRangedThreat(enemy, unit.Position) ? 0 : 1)
+            .ThenBy(enemy => enemy.Count)
+            .ThenBy(enemy => enemy.Id, StringComparer.Ordinal)
+            .FirstOrDefault();
+        return target is null ? null : BattleAction.Attack(target.Id);
+    }
 
+    private BattleAction ChooseMovement(Battle battle, BattleUnit unit)
+    {
         var enemies = battle.GetEnemies(unit.Side);
         if (enemies.Count == 0)
         {
             return BattleAction.End();
         }
 
-        var occupied = battle.Units.Where(other => other.IsAlive && other.Id != unitId)
+        var occupied = battle.Units.Where(other => other.IsAlive && other.Id != unit.Id)
             .Select(other => other.Position).ToHashSet();
         // Follow a real route to an enemy, even if its first step stays equally far
         // away or goes backwards around a wall. Straight distance alone can stall.
@@ -75,6 +99,12 @@ public sealed class BattleAi
         if (approach.Path is not null || !(unit.IsRanged || unit.Ability == UnitAbility.RadiantModes))
             return BattleAction.End();
 
+        return ApproachIsolatedEnemy(battle, unit, enemies, occupied);
+    }
+
+    private BattleAction ApproachIsolatedEnemy(Battle battle, BattleUnit unit,
+        IReadOnlyList<BattleUnit> enemies, HashSet<HexCoord> occupied)
+    {
         // A shooter may still approach an isolated enemy without a walking route
         // to its neighbors. Keep the existing distance-based fallback in that case.
         var candidates = new List<(HexCoord Coordinate, int PathCost, int Distance)>

@@ -1,6 +1,5 @@
 using Game.Core.Combat;
 using Game.Core.Combat.AI;
-using Game.Core.Combat.Pathfinding;
 using Game.Core.Campaigns;
 using Game.Core.Combat.Generation;
 using Game.Core.Content;
@@ -24,11 +23,9 @@ internal sealed class BattleScreen : IGameScreen
     private readonly CampaignBattle? _campaignBattle;
     private readonly Func<EncounterResolution>? _returnToMap;
     private string? _resultError;
-    private readonly AStarPathfinder _pathfinder = new();
+    private readonly BattleHighlights _highlights = new();
     private BattleInteraction _interaction = null!;
     private BattlefieldRenderer _field = null!;
-    private HashSet<HexCoord> _reachable = [];
-    private HashSet<HexCoord> _attackArea = [];
     private MouseState _currentMouse;
     private MouseState _previousMouse;
     private KeyboardState _previousKeyboard;
@@ -36,8 +33,8 @@ internal sealed class BattleScreen : IGameScreen
     private bool _showGrid = true;
     private bool _healMode;
     private bool _morwenTargeting;
-    private float _nightBlend;
-    private float _nightTarget;
+    private readonly float _nightBlend;
+
     private float _commanderSeconds;
     private float _morwenFlashSeconds;
     private float _opponentDelay = 0.7f;
@@ -46,7 +43,8 @@ internal sealed class BattleScreen : IGameScreen
     private bool _actionSecondary;
     private float _actionSeconds;
     private BattleAttackEffect? _attackEffect;
-    private string _message = "ЛКМ: ПОКАЗАТЬ ПУТЬ. ПОВТОРНАЯ ЛКМ: ПЕРЕМЕСТИТЬ ОТРЯД.";
+    private const string MovementHint = "ЛКМ: ПОКАЗАТЬ ПУТЬ. ПОВТОРНАЯ ЛКМ: ПЕРЕМЕСТИТЬ ОТРЯД.";
+    private string _message = MovementHint;
     private Battle Battle => _interaction.Battle;
     private bool CanIssueCommands => BattleHud.CanIssueCommands(Battle, _actionSeconds > 0f);
     private static readonly Color Gold = new(218, 190, 113);
@@ -54,162 +52,30 @@ internal sealed class BattleScreen : IGameScreen
     private static readonly Color Red = new(210, 118, 89);
     private static readonly Color Blue = new(125, 195, 185);
     private static readonly int[] EdgeByNeighbor = [1, 0, 5, 4, 3, 2];
-    private static readonly Rectangle RestartButton = new(444, 488, 186, 34);
-    private static readonly Rectangle ExitButton = new(650, 488, 186, 34);
-    private static readonly Rectangle ReturnButton = new(517, 488, 246, 34);
-    private static readonly Rectangle MorwenAbilityButton = new(780, 635, 140, 34);
+    private readonly BattleResultPanel _results;
+    private BattleCommanderRenderer _commanders = null!;
 
     public BattleScreen(PixelCanvas canvas, AssetCatalog assets, UnitCatalog catalog,
         int seed, bool night, Action exit, BattleCaptureStage capture = BattleCaptureStage.Opening)
         : this(canvas, assets, catalog, exit, night)
     {
         _seed = seed;
-        if (capture == BattleCaptureStage.Undead)
+        var demo = BattlePreviewSetup.CreateDemo(catalog, seed, capture);
+        LoadBattle(demo.Battle, demo.Field);
+        if (capture is BattleCaptureStage.Opening or BattleCaptureStage.Undead or BattleCaptureStage.Outpost) return;
+
+        var preview = new BattlePreviewSetup(capture, _interaction, _highlights);
+        _hover = preview.Hover;
+        _healMode = preview.HealMode;
+        _message = preview.Message ?? _message;
+        if (preview.Animation is { } animation)
         {
-            var demo = BattleDemo.Create(_catalog, _seed, undeadPreview: true);
-            LoadBattle(demo.Battle, demo.Field);
-            return;
+            BeginAttackAnimation(animation.Actor, animation.Target);
+            for (var frame = 0; frame < animation.Frames; frame++)
+                _attackEffect!.Advance(animation.Step);
+            _actionSeconds = animation.Remaining;
         }
-        if (capture == BattleCaptureStage.Outpost)
-        {
-            var demo = BattleDemo.Create(_catalog, _seed, mountain: true);
-            LoadBattle(demo.Battle, demo.Field);
-            return;
-        }
-        if (capture == BattleCaptureStage.HolyFire)
-        {
-            var demo = BattleDemo.Create(_catalog, _seed, inquisitorPreview: true);
-            LoadBattle(demo.Battle, demo.Field);
-            var caster = Battle.Units.First(unit => unit.UnitTypeId == "human.inquisitor");
-            for (var step = 0; step < Battle.Units.Count && Battle.ActiveUnit != caster; step++)
-                Battle.EndActivation();
-            RefreshReachable();
-            var target = Battle.Units.First(unit => unit.Side != caster.Side &&
-                caster.Position.DistanceTo(unit.Position) > 1);
-            BeginAttackAnimation(caster, target);
-            for (var frame = 0; frame < 4; frame++) _attackEffect!.Advance(0.08f);
-            _actionSeconds = 0.48f;
-            _message = "ПРЕДПРОСМОТР: АВТОМАТИЧЕСКАЯ АТАКА ИНКВИЗИТОРА.";
-            return;
-        }
-        if (capture == BattleCaptureStage.Initiative)
-        {
-            var demo = BattleDemo.Create(_catalog, _seed, fullRoster: true);
-            LoadBattle(demo.Battle, demo.Field);
-            BattleCaptureSetup.Advance(Battle, capture);
-            RefreshReachable();
-            _message = "ОЧЕРЕДЬ: ТЕКУЩИЙ ОТРЯД СЛЕВА. ПОХОДИВШИЕ УБРАНЫ ДО НОВОГО РАУНДА.";
-            return;
-        }
-        if (capture is BattleCaptureStage.HunterAttack or BattleCaptureStage.HunterRest)
-        {
-            var demo = BattleDemo.Create(_catalog, _seed, hunterPreview: true);
-            LoadBattle(demo.Battle, demo.Field);
-            var cell = BattleCaptureSetup.Advance(Battle, capture);
-            RefreshReachable();
-            if (capture == BattleCaptureStage.HunterAttack)
-            {
-                var actor = Battle.ActiveUnit!;
-                var target = Battle.Units.Single(unit => unit.IsAlive && unit.Position == cell);
-                if (!Battle.Attack(actor.Id, target.Id))
-                    throw new InvalidOperationException("Cannot execute the hunter capture attack.");
-                BeginAttackAnimation(actor, target);
-                for (var frame = 0; frame < 4; frame++) _attackEffect!.Advance(0.08f);
-                _actionSeconds = 0.48f;
-            }
-            _message = capture == BattleCaptureStage.HunterAttack
-                ? "ЛОВЧИЙ: ПРИСЕДАЮЩАЯ АТАКА СОХРАНЯЕТ МАСШТАБ ТЕЛА." : "ЛОВЧИЙ: ПОЗА ПЕРЕД ДОСТУПНОЙ АТАКОЙ.";
-            return;
-        }
-        Restart();
-        if (capture is BattleCaptureStage.Range or BattleCaptureStage.BlockedShot)
-        {
-            for (var step = 0; step < Battle.Units.Count * 2 &&
-                 Battle.ActiveUnit?.UnitTypeId != "flora.sprout"; step++)
-            {
-                Battle.EndActivation();
-                if (Battle.ActiveUnit is null) Battle.StartRound();
-            }
-            RefreshReachable();
-            _hover = _attackArea.Where(cell => !_reachable.Contains(cell) &&
-                    Battle.Units.All(unit => unit.Position != cell) &&
-                    (capture != BattleCaptureStage.BlockedShot ||
-                     !BattleRules.CanAttackTile(Battle.ActiveUnit!, Battle.Map.GetTile(cell)!, Battle.Map)))
-                .OrderBy(cell => cell.DistanceTo(Battle.ActiveUnit!.Position))
-                .LastOrDefault();
-            _message = "ЗЕЛЁНЫЙ: ХОД. СВЕТЛОЕ ЗОЛОТО С ТЁМНОЙ ОБВОДКОЙ: ДАЛЬНОСТЬ. КРАСНЫЙ: ЦЕЛЬ.";
-            return;
-        }
-        if (capture is BattleCaptureStage.Target or BattleCaptureStage.AfterAttack or BattleCaptureStage.ActionLock)
-        {
-            _hover = BattleCaptureSetup.Advance(Battle,
-                capture == BattleCaptureStage.ActionLock ? BattleCaptureStage.Target : capture);
-            RefreshReachable();
-            if (capture == BattleCaptureStage.ActionLock)
-            {
-                var actor = Battle.ActiveUnit!;
-                var target = Battle.Units.Single(unit => unit.IsAlive && unit.Position == _hover);
-                if (!Battle.Attack(actor.Id, target.Id))
-                    throw new InvalidOperationException("Cannot execute the action-lock capture attack.");
-                BeginAttackAnimation(actor, target);
-                for (var frame = 0; frame < 4; frame++) _attackEffect!.Advance(0.1f);
-                _actionSeconds = 0.4f;
-                RefreshReachable();
-                return;
-            }
-            _message = "КРАСНЫЙ КОНТУР: ЦЕЛЬ МОЖНО АТАКОВАТЬ СЕЙЧАС.";
-            if (capture == BattleCaptureStage.AfterAttack)
-            {
-                _hover = _reachable.OrderBy(cell => cell.DistanceTo(Battle.ActiveUnit!.Position)).FirstOrDefault();
-                _message = "АТАКА ИСПОЛЬЗОВАНА. ЗЕЛЁНЫЕ КЛЕТКИ: МОЖНО ЕЩЁ ПЕРЕМЕСТИТЬСЯ.";
-            }
-            return;
-        }
-        if (capture is BattleCaptureStage.RangedTarget or BattleCaptureStage.SpriteTarget)
-        {
-            _hover = BattleCaptureSetup.Advance(Battle, BattleCaptureStage.RangedTarget);
-            RefreshReachable();
-            _message = "ЗОЛОТО: РАДИУС. КРАСНЫЙ: ДОСТУПНАЯ ЦЕЛЬ. МЕЧ: АТАКА.";
-            if (capture == BattleCaptureStage.SpriteTarget) CaptureSpriteTarget();
-            return;
-        }
-        if (capture is BattleCaptureStage.Arrow or BattleCaptureStage.Magic or
-            BattleCaptureStage.ArrowImpact or BattleCaptureStage.MagicImpact or BattleCaptureStage.Melee)
-        {
-            if (capture == BattleCaptureStage.Melee)
-            {
-                var meleeActor = Battle.Units.First(unit => unit.UnitTypeId == "flora.thorn-guard");
-                var meleeTarget = Battle.Units.First(unit => unit.Side != meleeActor.Side);
-                for (var step = 0; step < Battle.Units.Count && Battle.ActiveUnit != meleeActor; step++)
-                    Battle.EndActivation();
-                RefreshReachable();
-                BeginAttackAnimation(meleeActor, meleeTarget);
-                for (var frame = 0; frame < 4; frame++) _attackEffect!.Advance(0.1f);
-                _actionSeconds = 0.4f;
-                _message = "ПРЕДПРОСМОТР: УДАР КАБАЧКА БЕЗ СНАРЯДА.";
-                return;
-            }
-            var arrow = capture is BattleCaptureStage.Arrow or BattleCaptureStage.ArrowImpact;
-            var impact = capture is BattleCaptureStage.ArrowImpact or BattleCaptureStage.MagicImpact;
-            var attackerId = arrow ? "human.longbow" : "flora.ember-bloom";
-            var attacker = Battle.Units.First(unit => unit.UnitTypeId == attackerId);
-            var target = Battle.Units.First(unit => unit.Side != attacker.Side);
-            for (var step = 0; step < Battle.Units.Count && Battle.ActiveUnit != attacker; step++)
-                Battle.EndActivation();
-            RefreshReachable();
-            BeginAttackAnimation(attacker, target);
-            for (var frame = 0; frame < (impact ? 8 : 4); frame++) _attackEffect!.Advance(impact ? 0.075f : 0.08f);
-            _actionSeconds = AttackAnimationTiming.Duration - (impact ? 0.6f : 0.32f);
-            _message = arrow ? "ПРЕДПРОСМОТР: СТРЕЛА." : "ПРЕДПРОСМОТР: ПЛАМЕННЫЙ СНАРЯД.";
-            return;
-        }
-        if (capture != BattleCaptureStage.Opening)
-        {
-            _hover = BattleCaptureSetup.Advance(Battle, capture);
-            _healMode = capture == BattleCaptureStage.Healing;
-            _message = _healMode ? "H: ЛЕЧЕНИЕ. ЛКМ ПО РАНЕНОМУ СОЮЗНИКУ ВОССТАНОВИТ 10 ОЗ." : "БОЙ ЗАВЕРШЁН.";
-            RefreshReachable();
-        }
+        if (capture == BattleCaptureStage.SpriteTarget) CaptureSpriteTarget();
     }
 
     internal bool PrepareMorwenRaisePreview()
@@ -217,7 +83,7 @@ internal sealed class BattleScreen : IGameScreen
         if (_campaignBattle is null || _campaignBattle.GetMorwenRaiseOptions().Count == 0) return false;
         _morwenTargeting = true;
         _message = "ПРЕДПРОСМОТР: ВЫБЕРИТЕ ОТРЯД, ЧТОБЫ ПОДНЯТЬ ЧАСТЬ ПОТЕРЬ.";
-        RefreshReachable();
+        _highlights.Refresh(_interaction);
         return true;
     }
 
@@ -241,9 +107,10 @@ internal sealed class BattleScreen : IGameScreen
         _assets = assets;
         _catalog = catalog;
         _font = new PixelFont(canvas);
+        _results = new BattleResultPanel(canvas, _font, catalog);
         _hud = new BattleHud(canvas, assets, catalog);
         _exit = exit;
-        _nightBlend = _nightTarget = night ? 1f : 0f;
+        _nightBlend = night ? 1f : 0f;
     }
 
     private void Restart()
@@ -255,7 +122,8 @@ internal sealed class BattleScreen : IGameScreen
     private void LoadBattle(Battle battle, GeneratedBattlefield field)
     {
         _interaction = new BattleInteraction(battle);
-        _field = new BattlefieldRenderer(_canvas, _assets, field.Map, field.Props, field.IsMountainOutpost);
+        _field = new BattlefieldRenderer(_canvas, _assets, field.Map, field.Props, field.Terrain);
+        _commanders = new BattleCommanderRenderer(_canvas, _assets, _font, _field, _campaignBattle);
         _healMode = false;
         _hover = null;
         _opponentDelay = 0.7f;
@@ -263,13 +131,13 @@ internal sealed class BattleScreen : IGameScreen
         _actionTargetId = null;
         _actionSeconds = 0f;
         _attackEffect = null;
-        _message = "ЛКМ: ПОКАЗАТЬ ПУТЬ. ПОВТОРНАЯ ЛКМ: ПЕРЕМЕСТИТЬ ОТРЯД.";
-        RefreshReachable();
+        _message = MovementHint;
+        _highlights.Refresh(_interaction);
     }
 
     public void Update(MouseState mouse, KeyboardState keyboard, float elapsedSeconds)
     {
-        _nightBlend = BattleLighting.AdvanceFade(_nightBlend, _nightTarget, elapsedSeconds);
+
         _commanderSeconds += Math.Clamp(elapsedSeconds, 0f, 0.1f);
         _morwenFlashSeconds = Math.Max(0f, _morwenFlashSeconds - Math.Clamp(elapsedSeconds, 0f, 0.1f));
         _currentMouse = mouse;
@@ -284,149 +152,148 @@ internal sealed class BattleScreen : IGameScreen
         {
             _hover = null;
         }
-        var clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
-        if (Pressed(Keys.G) || clicked && BattleHud.GridButton.Contains(mouse.Position)) _showGrid = !_showGrid;
-        if (Pressed(Keys.N)) _nightTarget = 1f - _nightTarget;
+        var input = new BattleInput(mouse, _previousMouse, keyboard, _previousKeyboard);
+        if (input.Pressed(Keys.G) || input.Clicked(BattleHud.GridButton)) _showGrid = !_showGrid;
+
 
         if (_actionSeconds > 0f)
         {
             _actionSeconds = Math.Max(0f, _actionSeconds - Math.Clamp(elapsedSeconds, 0f, 0.1f));
             _attackEffect?.Advance(elapsedSeconds);
-            _previousMouse = mouse;
-            _previousKeyboard = keyboard;
-            return;
         }
-
-        if (_campaignBattle is { HasMorwenAbility: true } campaignBattle && !Battle.IsFinished)
+        else if (Battle.IsFinished) HandleResult(input);
+        else if (!HandleMorwen(input))
         {
-            if (!_morwenTargeting && (Pressed(Keys.M) || clicked && MorwenAbilityButton.Contains(mouse.Position)))
-            {
-                if (campaignBattle.MorwenAbilityUsed)
-                    _message = "МОРВЕН УЖЕ ПОДНЯЛА ПАВШИХ В ЭТОМ БОЮ.";
-                else if (Battle.ActiveUnit?.Side != BattleSide.Player)
-                    _message = "ДОЖДИТЕСЬ СВОЕГО ХОДА, ЧТОБЫ ПРИЗВАТЬ ПАВШИХ.";
-                else if (campaignBattle.GetMorwenRaiseOptions().Count == 0)
-                    _message = "В ЖИВЫХ ОТРЯДАХ НЕТ ПАВШИХ, КОТОРЫХ МОЖНО ПОДНЯТЬ.";
-                else
-                {
-                    _morwenTargeting = true;
-                    _message = "ВЫБЕРИТЕ ЖИВОЙ ОТРЯД. ПОДНИМЕТСЯ ЧАСТЬ ЕГО ПОТЕРЬ.";
-                }
-                _previousMouse = mouse;
-                _previousKeyboard = keyboard;
-                return;
-            }
-            if (_morwenTargeting)
-            {
-                if (Pressed(Keys.Escape))
-                {
-                    _morwenTargeting = false;
-                    _message = "ПОДЪЁМ ОТМЕНЁН.";
-                }
-                else if (clicked && _hover is { } targetCell)
-                {
-                    var target = Battle.Units.FirstOrDefault(unit => unit.IsAlive && unit.Side == BattleSide.Player &&
-                        unit.Position == targetCell);
-                    if (target is null) _message = "ВЫБЕРИТЕ ОТМЕЧЕННЫЙ ЖИВОЙ ОТРЯД.";
-                    else
-                    {
-                        var result = campaignBattle.TryUseMorwenAbility(target.UnitTypeId);
-                        var countWord = result.RaisedCount % 10 == 1 && result.RaisedCount % 100 != 11
-                            ? "бойца" : result.RaisedCount % 10 is >= 2 and <= 4 &&
-                              result.RaisedCount % 100 is not (>= 12 and <= 14) ? "бойца" : "бойцов";
-                        _message = result.Success
-                            ? $"Морвен подняла {result.RaisedCount} {countWord}. Они принимают урон первыми и уйдут после боя."
-                            : result.Message;
-                        if (result.Success) _morwenFlashSeconds = 0.8f;
-                    }
-                    _morwenTargeting = false;
-                }
-                _previousMouse = mouse;
-                _previousKeyboard = keyboard;
-                return;
-            }
-        }
-
-        if (Battle.IsFinished)
-        {
-            if (_returnToMap is not null)
-            {
-                if (Pressed(Keys.Enter) || Pressed(Keys.Escape) || clicked && ReturnButton.Contains(mouse.Position))
-                {
-                    var result = _returnToMap();
-                    if (!result.Success) _resultError = "НЕ УДАЛОСЬ ПРИМЕНИТЬ ИТОГ. ПОВТОРИТЕ ВОЗВРАТ.";
-                }
-            }
-            else if (Pressed(Keys.R) || clicked && RestartButton.Contains(mouse.Position)) Restart();
-            else if (Pressed(Keys.Escape) || clicked && ExitButton.Contains(mouse.Position)) _exit();
-        }
-        else if (Pressed(Keys.Escape)) _exit();
-        else if (_interaction.IsPlayerTurn)
-        {
-            _opponentDelay = 0.7f;
-            if (Pressed(Keys.Enter) || clicked && BattleHud.EndTurnButton.Contains(mouse.Position))
-            {
-                _interaction.EndPlayerTurn();
-                _healMode = false;
-                _message = "ХОД ПЕРЕДАН СЛЕДУЮЩЕМУ ОТРЯДУ.";
-                RefreshReachable();
-            }
-            else if (Pressed(Keys.A) && Battle.ActiveUnit is { Ability: UnitAbility.SacrificePulse } pulse)
-            {
-                if (_interaction.TryAttackArea())
-                {
-                    BeginAreaAttackAnimation(pulse);
-                    _message = "НАХЦЕРЕР: УДАРНАЯ ВОЛНА ПО ВСЕМ ВРАГАМ В РАДИУСЕ 4.";
-                }
-                else _message = "В РАДИУСЕ УДАРНОЙ ВОЛНЫ НЕТ ВРАГОВ ИЛИ АТАКА УЖЕ ИСПОЛЬЗОВАНА.";
-                RefreshReachable();
-            }
-            else if (Pressed(Keys.H) && Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } ||
-                     clicked && BattleHud.HealButton.Contains(mouse.Position))
-            {
-                if (Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } active && !Battle.HasAttacked(active.Id))
-                {
-                    _healMode = !_healMode;
-                    _message = _healMode ? "ЛЕЧЕНИЕ: ЛКМ ПО РАНЕНОМУ СОЮЗНИКУ. +10 ОЗ ДО НАЧАЛЬНОГО МАКСИМУМА."
-                        : "ЛЕЧЕНИЕ ОТМЕНЕНО.";
-                }
-            }
-            else if (clicked && _hover is { } coordinate)
-                SelectCell(coordinate);
-        }
-        else
-        {
-            _opponentDelay -= Math.Clamp(elapsedSeconds, 0f, 0.1f);
-            if (_opponentDelay <= 0)
-            {
-                var actor = Battle.ActiveUnit;
-                var action = _interaction.StepOpponent();
-                _opponentDelay = 0.7f;
-                if (actor is not null && action?.Type == BattleActionType.Attack && Find(action.TargetId) is { } enemyTarget)
-                {
-                    if (actor.Ability == UnitAbility.SacrificePulse) BeginAreaAttackAnimation(actor);
-                    else BeginAttackAnimation(actor, enemyTarget, conversion: enemyTarget.Side == actor.Side);
-                }
-                if (actor is not null && action?.Type == BattleActionType.Heal && Find(action.TargetId) is { } healed)
-                    BeginAttackAnimation(actor, healed, healing: true);
-                if (actor is not null && action is not null)
-                    _message = action.Type switch
-                    {
-                        BattleActionType.Attack => actor.Ability == UnitAbility.SacrificePulse
-                            ? Name(actor) + ": УДАРНАЯ ВОЛНА ПО ПЛОЩАДИ."
-                            : Name(actor) + ": АТАКА ПО " + Name(Find(action.TargetId)!),
-                        BattleActionType.Heal => Name(actor) + ": ЛЕЧЕНИЕ " + Name(Find(action.TargetId)!),
-                        BattleActionType.Move => Name(actor) + ": ПЕРЕМЕЩЕНИЕ.",
-                        _ => Name(actor) + ": ХОД ЗАВЕРШЁН."
-                    };
-                RefreshReachable();
-            }
+            if (input.Pressed(Keys.Escape)) _exit();
+            else if (_interaction.IsPlayerTurn) HandlePlayerTurn(input);
+            else UpdateOpponent(elapsedSeconds);
         }
         _previousMouse = mouse;
         _previousKeyboard = keyboard;
-        return;
+    }
 
-        bool Pressed(Keys key) => keyboard.IsKeyDown(key) && !_previousKeyboard.IsKeyDown(key);
+    private bool HandleMorwen(BattleInput input)
+    {
+        if (_campaignBattle is not { HasMorwenAbility: true } campaignBattle) return false;
+        if (!_morwenTargeting && (input.Pressed(Keys.M) || input.Clicked(BattleHud.RaiseButton)))
+        {
+            if (campaignBattle.MorwenAbilityUsed)
+                _message = "МОРВЕН УЖЕ ПОДНЯЛА ПАВШИХ В ЭТОМ БОЮ.";
+            else if (Battle.ActiveUnit?.Side != BattleSide.Player)
+                _message = "ДОЖДИТЕСЬ СВОЕГО ХОДА, ЧТОБЫ ПРИЗВАТЬ ПАВШИХ.";
+            else if (campaignBattle.GetMorwenRaiseOptions().Count == 0)
+                _message = "В ЖИВЫХ ОТРЯДАХ НЕТ ПАВШИХ, КОТОРЫХ МОЖНО ПОДНЯТЬ.";
+            else
+            {
+                _morwenTargeting = true;
+                _healMode = false;
+                _message = "ВЫБЕРИТЕ ЖИВОЙ ОТРЯД. ПОДНИМЕТСЯ ЧАСТЬ ЕГО ПОТЕРЬ.";
+            }
+            return true;
+        }
+        if (_morwenTargeting)
+        {
+            if (input.Pressed(Keys.Escape) || input.Clicked(BattleHud.RaiseButton))
+            {
+                _morwenTargeting = false;
+                _message = "ПОДЪЁМ ОТМЕНЁН.";
+            }
+            else if (input.LeftClick && _hover is { } targetCell)
+            {
+                var target = Battle.Units.FirstOrDefault(unit => unit.IsAlive && unit.Side == BattleSide.Player &&
+                    unit.Position == targetCell);
+                if (target is null) _message = "ВЫБЕРИТЕ ОТМЕЧЕННЫЙ ЖИВОЙ ОТРЯД.";
+                else
+                {
+                    var result = campaignBattle.TryUseMorwenAbility(target.UnitTypeId);
+                    var countWord = result.RaisedCount % 10 == 1 && result.RaisedCount % 100 != 11
+                        ? "бойца" : result.RaisedCount % 10 is >= 2 and <= 4 &&
+                          result.RaisedCount % 100 is not (>= 12 and <= 14) ? "бойца" : "бойцов";
+                    _message = result.Success
+                        ? $"Морвен подняла {result.RaisedCount} {countWord}. Они принимают урон первыми и уйдут после боя."
+                        : result.Message;
+                    if (result.Success) _morwenFlashSeconds = 0.8f;
+                }
+                _morwenTargeting = false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void HandleResult(BattleInput input)
+    {
+        if (_returnToMap is not null)
+        {
+            if (input.Pressed(Keys.Enter) || input.Pressed(Keys.Escape) || input.Clicked(BattleResultPanel.ReturnButton))
+            {
+                var result = _returnToMap();
+                if (!result.Success) _resultError = "НЕ УДАЛОСЬ ПРИМЕНИТЬ ИТОГ. ПОВТОРИТЕ ВОЗВРАТ.";
+            }
+        }
+        else if (input.Pressed(Keys.R) || input.Clicked(BattleResultPanel.RestartButton)) Restart();
+        else if (input.Pressed(Keys.Escape) || input.Clicked(BattleResultPanel.ExitButton)) _exit();
+    }
+
+    private void HandlePlayerTurn(BattleInput input)
+    {
+        _opponentDelay = 0.7f;
+        if (input.Pressed(Keys.Enter) || input.Clicked(BattleHud.EndTurnButton))
+        {
+            _interaction.EndPlayerTurn();
+            _healMode = false;
+            _message = "ХОД ПЕРЕДАН СЛЕДУЮЩЕМУ ОТРЯДУ.";
+            _highlights.Refresh(_interaction);
+        }
+        else if ((input.Pressed(Keys.A) || input.Clicked(BattleHud.AbilityButton)) && Battle.ActiveUnit is { Ability: UnitAbility.SacrificePulse } pulse)
+        {
+            if (_interaction.TryAttackArea())
+            {
+                BeginAreaAttackAnimation(pulse);
+                _message = "НАХЦЕРЕР: УДАРНАЯ ВОЛНА ПО ВСЕМ ВРАГАМ В РАДИУСЕ 4.";
+            }
+            else _message = "В РАДИУСЕ УДАРНОЙ ВОЛНЫ НЕТ ВРАГОВ ИЛИ АТАКА УЖЕ ИСПОЛЬЗОВАНА.";
+            _highlights.Refresh(_interaction);
+        }
+        else if (input.Pressed(Keys.H) && Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } ||
+                 input.Clicked(BattleHud.AbilityButton))
+        {
+            if (Battle.ActiveUnit is { Ability: UnitAbility.HealAlly } active && !Battle.HasAttacked(active.Id))
+            {
+                _healMode = !_healMode;
+                _message = _healMode ? "ЛЕЧЕНИЕ: ЛКМ ПО РАНЕНОМУ СОЮЗНИКУ. +10 ОЗ ДО НАЧАЛЬНОГО МАКСИМУМА."
+                    : "ЛЕЧЕНИЕ ОТМЕНЕНО.";
+            }
+        }
+        else if (input.LeftClick && _hover is { } coordinate)
+            SelectCell(coordinate);
+    }
+
+    private void UpdateOpponent(float elapsedSeconds)
+    {
+        _opponentDelay -= Math.Clamp(elapsedSeconds, 0f, 0.1f);
+        if (_opponentDelay > 0) return;
+        var actor = Battle.ActiveUnit;
+        var action = _interaction.StepOpponent();
+        _opponentDelay = 0.7f;
+        if (actor is not null && action?.Type == BattleActionType.Attack && Find(action.TargetId) is { } enemyTarget)
+        {
+            if (actor.Ability == UnitAbility.SacrificePulse) BeginAreaAttackAnimation(actor);
+            else BeginAttackAnimation(actor, enemyTarget, conversion: enemyTarget.Side == actor.Side);
+        }
+        if (actor is not null && action?.Type == BattleActionType.Heal && Find(action.TargetId) is { } healed)
+            BeginAttackAnimation(actor, healed, healing: true);
+        if (actor is not null && action is not null)
+            _message = action.Type switch
+            {
+                BattleActionType.Attack => actor.Ability == UnitAbility.SacrificePulse
+                    ? Name(actor) + ": УДАРНАЯ ВОЛНА ПО ПЛОЩАДИ."
+                    : Name(actor) + ": АТАКА ПО " + Name(Find(action.TargetId)!),
+                BattleActionType.Heal => Name(actor) + ": ЛЕЧЕНИЕ " + Name(Find(action.TargetId)!),
+                BattleActionType.Move => Name(actor) + ": ПЕРЕМЕЩЕНИЕ.",
+                _ => Name(actor) + ": ХОД ЗАВЕРШЁН."
+            };
+        _highlights.Refresh(_interaction);
     }
 
     private void SelectCell(HexCoord coordinate)
@@ -468,27 +335,9 @@ internal sealed class BattleScreen : IGameScreen
                 !_interaction.SelectedPath.IsReachable ? "ПУТЬ ПЕРЕКРЫТ ИЛИ КЛЕТКА ЗАНЯТА." :
                 _interaction.SelectedPath.Cost > active.Movement ? "СЛИШКОМ ДАЛЕКО ДЛЯ ОДНОГО ХОДА." :
                 $"ПУТЬ: {_interaction.SelectedPath.Cost} ИЗ {active.Movement}. ПОВТОРИТЕ ЛКМ ДЛЯ ХОДА.";
-        RefreshReachable();
+        _highlights.Refresh(_interaction);
     }
 
-    private void RefreshReachable()
-    {
-        _reachable.Clear();
-        _attackArea.Clear();
-        if (!_interaction.IsPlayerTurn || Battle.ActiveUnit is not { } active) return;
-        if (!Battle.HasAttacked(active.Id))
-            foreach (var tile in Battle.Map.Tiles)
-                if (tile.IsPassable && BattleRules.IsWithinAttackRange(active, tile))
-                    _attackArea.Add(tile.Coordinate);
-        if (Battle.HasMoved(active.Id)) return;
-        var occupied = Battle.Units.Where(unit => unit.IsAlive && unit.Id != active.Id).Select(unit => unit.Position).ToHashSet();
-        foreach (var tile in Battle.Map.Tiles)
-        {
-            if (tile.Coordinate == active.Position || occupied.Contains(tile.Coordinate)) continue;
-            var path = _pathfinder.FindPath(Battle.Map, active.Position, tile.Coordinate, occupied);
-            if (path.IsReachable && path.Cost <= active.Movement) _reachable.Add(tile.Coordinate);
-        }
-    }
 
     private void BeginAttackAnimation(BattleUnit actor, BattleUnit target, bool healing = false,
         bool conversion = false)
@@ -514,12 +363,12 @@ internal sealed class BattleScreen : IGameScreen
 
     public void Draw()
     {
-        _field.DrawTerrain(_showGrid, _nightBlend);
+        _field.DrawTerrain(_showGrid, _nightBlend, _commanderSeconds);
         DrawTacticalOverlay();
         _field.DrawProps(_nightBlend);
-        DrawLiaraRoots();
-        DrawBattleCommanders();
-        DrawMorwenTargetPreview();
+        _commanders.DrawLiaraRoots(Battle);
+        _commanders.DrawBattleCommanders(_commanderSeconds, _morwenFlashSeconds);
+        _commanders.DrawMorwenTargetPreview(Battle, _morwenTargeting);
         foreach (var unit in Battle.Units.Where(unit => unit.IsAlive ||
                      _actionSeconds > 0f && unit.Id == _actionTargetId)
                      .OrderBy(unit => unit.Position.R).ThenBy(unit => unit.Position.Q))
@@ -530,94 +379,9 @@ internal sealed class BattleScreen : IGameScreen
             ? Battle.Units.FirstOrDefault(unit => unit.IsAlive && unit.Position == cell) : null;
         _hud.Draw(Battle, _actionSeconds > 0f ? "ДОЖДИТЕСЬ ЗАВЕРШЕНИЯ ДЕЙСТВИЯ."
             : Battle.IsFinished ? "БОЙ ЗАВЕРШЁН." : DescribeHover(hovered), hovered, _healMode, _showGrid,
-            actionInProgress: _actionSeconds > 0f);
-        DrawMorwenAbilityButton();
-        if (Battle.IsFinished && _actionSeconds <= 0f) DrawResult();
-    }
+            _campaignBattle, _morwenTargeting, actionInProgress: _actionSeconds > 0f, hoveredCell: _hover);
 
-    private void DrawMorwenAbilityButton()
-    {
-        if (_campaignBattle is not { HasMorwenAbility: true } campaignBattle) return;
-        var available = !Battle.IsFinished && !campaignBattle.MorwenAbilityUsed &&
-                        campaignBattle.GetMorwenRaiseOptions().Count > 0;
-        _canvas.Rect(MorwenAbilityButton.X, MorwenAbilityButton.Y, MorwenAbilityButton.Width,
-            MorwenAbilityButton.Height, available ? new Color(52, 45, 31) : new Color(38, 33, 26));
-        _canvas.Frame(MorwenAbilityButton.X, MorwenAbilityButton.Y, MorwenAbilityButton.Width,
-            MorwenAbilityButton.Height, _morwenTargeting ? new Color(170, 143, 89) : new Color(133, 107, 63), 1);
-        _font.Draw(campaignBattle.MorwenAbilityUsed ? "ПАВШИЕ ПОДНЯТЫ" : "M: ПОДНЯТЬ",
-            MorwenAbilityButton.X + 8, MorwenAbilityButton.Y + 13,
-            available || _morwenTargeting ? new Color(221, 211, 174) : new Color(112, 104, 83), 1);
-        _font.Draw("ОДИН РАЗ ЗА БОЙ. БОЙЦЫ УЙДУТ ПОСЛЕ ПОБЕДЫ.", 780, 684,
-            new Color(164, 158, 129), 1);
-    }
-
-    private void DrawMorwenTargetPreview()
-    {
-        if (!_morwenTargeting || _campaignBattle is null) return;
-        foreach (var option in _campaignBattle.GetMorwenRaiseOptions())
-        {
-            var unit = Battle.Units.FirstOrDefault(candidate => candidate.Id == option.BattleUnitId);
-            if (unit is null) continue;
-            var corners = _field.Layout.Corners(Battle.Map.GetTile(unit.Position)!, 6);
-            _canvas.Polygon(corners, new Color(163, 194, 139) * 0.28f);
-            _canvas.Outline(corners, new Color(196, 218, 154), 2);
-            var center = _field.Layout.Center(Battle.Map.GetTile(unit.Position)!);
-            _font.Draw("+" + option.Count, (int)center.X + 13, (int)center.Y - 23,
-                new Color(220, 234, 178), 2);
-        }
-    }
-
-    private void DrawLiaraRoots()
-    {
-        if (_campaignBattle is null || _campaignBattle.LastLiaraMarkedCells.Count == 0) return;
-        var pending = Battle.PendingDamageReductionCells;
-        var active = Battle.ActiveDamageReductionCells;
-        foreach (var coordinate in Battle.MarkedDamageReductionCells)
-        {
-            var tile = Battle.Map.GetTile(coordinate);
-            if (tile is null) continue;
-            var corners = _field.Layout.Corners(tile, 4);
-            _canvas.Polygon(corners, active.Contains(coordinate)
-                ? new Color(126, 91, 150) * 0.34f : new Color(126, 91, 150) * 0.15f);
-            _canvas.Outline(corners, pending.Contains(coordinate)
-                ? new Color(190, 152, 208) : new Color(141, 118, 157) * 0.65f, active.Contains(coordinate) ? 2 : 1);
-        }
-        if (active.Count > 0)
-            _font.Draw("КОРНИ ЛИАРЫ: СЕЙЧАС УРОН ФЛОРЕ НИЖЕ НА 30 ПРОЦЕНТОВ", 390, 35,
-                new Color(230, 204, 230), 1);
-        if (pending.Count > 0)
-            _font.Draw("КОРНИ ЛИАРЫ: СЛЕДУЮЩИЙ РАУНД — УРОН ФЛОРЕ НИЖЕ НА 30 ПРОЦЕНТОВ", 390,
-                active.Count > 0 ? 51 : 35, new Color(230, 204, 230), 1);
-    }
-
-    private void DrawBattleCommanders()
-    {
-        if (_campaignBattle is not { } campaignBattle) return;
-        DrawCommander(AssetCatalog.HeroKey(campaignBattle.HeroId), new Rectangle(32, 438, 62, 92), false);
-        if (campaignBattle.Encounter.Id == "last-grove")
-            DrawCommander(AssetCatalog.HeroKey("flora"), new Rectangle(1184, 438, 62, 92), true);
-    }
-
-    private void DrawCommander(string key, Rectangle bounds, bool faceLeft)
-    {
-        var bob = (int)MathF.Round(MathF.Sin(_commanderSeconds * 2.4f) * 1.2f);
-        bounds.Offset(0, bob);
-        if (_morwenFlashSeconds > 0f && !faceLeft)
-        {
-            var pulse = 0.25f + 0.35f * MathF.Sin(_morwenFlashSeconds * 14f);
-            var glow = new Color(165, 190, 130) * pulse;
-            _canvas.Rect(bounds.X - 8, bounds.Bottom - 14, bounds.Width + 16, 2, glow);
-            _canvas.Rect(bounds.X - 4, bounds.Bottom - 18, bounds.Width + 8, 2, glow * 0.7f);
-        }
-        if (!_assets.TryDrawIdle(_canvas, key, bounds, (int)(_commanderSeconds * 2f) % 4, out _) &&
-            !_assets.TryDrawCropped(_canvas, key, bounds, faceLeft))
-        {
-            _canvas.Polygon([new Vector2(bounds.Center.X - 18, bounds.Bottom - 38),
-                new Vector2(bounds.Center.X + 14, bounds.Bottom - 38),
-                new Vector2(bounds.Center.X + 25, bounds.Bottom),
-                new Vector2(bounds.Center.X - 25, bounds.Bottom)],
-                faceLeft ? new Color(58, 91, 47) : new Color(72, 54, 75));
-        }
+        if (Battle.IsFinished && _actionSeconds <= 0f) _results.Draw(Battle, _campaignBattle, _resultError);
     }
 
     private void DrawTacticalOverlay()
@@ -625,21 +389,21 @@ internal sealed class BattleScreen : IGameScreen
         if (CanIssueCommands && !_healMode)
         {
             // Moving and attacking are independent allowances: an attack does not consume movement.
-            foreach (var coordinate in _reachable)
+            foreach (var coordinate in _highlights.Movement)
             {
                 var corners = _field.Layout.Corners(Battle.Map.GetTile(coordinate)!, 5);
-                _canvas.Polygon(corners, Green * 0.28f);
-                _canvas.Outline(corners, Green * 0.9f, 2);
+                _canvas.Polygon(corners, Green * 0.13f);
+                _canvas.Outline(corners, Green * 0.74f, 2);
             }
             if (Battle.ActiveUnit is { } active && !Battle.HasAttacked(active.Id))
             {
-                foreach (var coordinate in _attackArea)
+                foreach (var coordinate in _highlights.Attack)
                 {
                     var tile = Battle.Map.GetTile(coordinate)!;
                     var corners = _field.Layout.Corners(tile, 4);
                     if (!BattleRules.CanAttackTile(active, tile, Battle.Map))
                     {
-                        if (_reachable.Contains(coordinate)) continue;
+                        if (_highlights.Movement.Contains(coordinate)) continue;
                         // Within distance, but the shot is blocked: no bright attack fill.
                         var center = _field.Layout.Center(tile);
                         var muted = new Color(143, 118, 77);
@@ -802,7 +566,7 @@ internal sealed class BattleScreen : IGameScreen
         var badge = BattleUnitSpriteLayout.CountBounds(label, new Point(x, y));
         _canvas.Rect(badge.X, badge.Y, badge.Width, badge.Height, new Color(35, 29, 23));
         _canvas.Frame(badge.X, badge.Y, badge.Width, badge.Height, unit.Side == BattleSide.Player ? Green : Red, 1);
-        _font.Draw(label, x + 16, y + 15, Gold, 1);
+        _font.Draw(label, badge.X + 4, badge.Y + 3, Color.White, 2);
     }
 
     private HexCoord? HitTestBattle(Point pointer)
@@ -833,7 +597,7 @@ internal sealed class BattleScreen : IGameScreen
     {
         var groundOccupied = groundHit is { } ground &&
             Battle.Units.Any(unit => unit.IsAlive && unit.Position == ground);
-        return BattleCellClickResolution.Resolve(spriteHit, groundHit, _reachable, groundOccupied);
+        return BattleCellClickResolution.Resolve(spriteHit, groundHit, _highlights.Movement, groundOccupied);
     }
 
     private void CaptureSpriteTarget()
@@ -861,7 +625,8 @@ internal sealed class BattleScreen : IGameScreen
 
     private string DescribeHover(BattleUnit? unit)
     {
-        if (Battle.IsFinished || !_interaction.IsPlayerTurn) return _message;
+        if (!_interaction.IsPlayerTurn && _message == MovementHint) return "ПРОТИВНИК ВЫБИРАЕТ ДЕЙСТВИЕ.";
+        if (Battle.IsFinished || !_interaction.IsPlayerTurn || _morwenTargeting) return _message;
         if (_healMode && Battle.ActiveUnit is { } healer)
         {
             if (unit is null) return "ЛЕЧЕНИЕ: ВЫБЕРИТЕ РАНЕНОГО СОЮЗНИКА.";
@@ -918,45 +683,6 @@ internal sealed class BattleScreen : IGameScreen
             }
         }
         return _message;
-    }
-
-    private void DrawResult()
-    {
-        _canvas.Rect(0, 0, 1280, 610, Color.Black * 0.6f);
-        _canvas.Rect(368, 164, 544, 386, new Color(44, 36, 25));
-        _canvas.Frame(368, 164, 544, 386, Gold, 2);
-        var title = Battle.Winner == BattleSide.Player ? "ПОБЕДА" : "ПОРАЖЕНИЕ";
-        _font.Draw(title, 640 - title.Length * 12, 190, Gold, 4);
-        _font.Draw("ОТРЯД", 402, 244, Gold, 1);
-        _font.Draw("ВЫЖИЛО / ПОГИБЛО", 732, 244, Gold, 1);
-        var index = 0;
-        foreach (var unit in Battle.Units.Where(unit => unit.OriginalSide == BattleSide.Player))
-        {
-            var initial = unit.MaximumHitPointsAtBattleStart / unit.HitPointsPerCreature;
-            _font.Draw(Name(unit), 402, 274 + index * 30, new Color(221, 211, 174), 2);
-            _font.Draw($"{unit.Count} / {initial - unit.Count}", 732, 274 + index++ * 30, Gold, 2);
-        }
-        if (_campaignBattle is not null)
-        {
-            var encounter = _campaignBattle.Encounter;
-            _font.Draw(_resultError ?? (Battle.Winner == BattleSide.Player
-                ? $"НАГРАДА: {encounter.GoldReward} ЗОЛОТА, {encounter.ExperienceReward} ОПЫТА."
-                : "ПОРАЖЕНИЕ: НАГРАДЫ НЕТ. ПОТЕРИ СОХРАНЯТСЯ."), 402, 444, Gold, 1);
-            _font.Draw("ВЫЖИВШИЕ ВЕРНУТСЯ В АРМИЮ ПОЛНОСТЬЮ ЗДОРОВЫМИ.", 402, 461, Gold, 1);
-            ResultButton(ReturnButton, "ENTER / ESC: НА КАРТУ");
-        }
-        else
-        {
-            _font.Draw("ПРОБНЫЙ БОЙ: АРМИЯ КАМПАНИИ НЕ ИЗМЕНЯЕТСЯ.", 402, 444, Gold, 1);
-            ResultButton(RestartButton, "R: ПОВТОРИТЬ");
-            ResultButton(ExitButton, "ESC: ВЫХОД");
-        }
-    }
-
-    private void ResultButton(Rectangle rect, string text)
-    {
-        _canvas.Frame(rect.X, rect.Y, rect.Width, rect.Height, Gold, 1);
-        _font.Draw(text, rect.X + (rect.Width - text.Length * 6) / 2, rect.Y + 13, Gold, 1);
     }
 
     private BattleUnit? Find(string? id) => Battle.Units.FirstOrDefault(unit => unit.Id == id);

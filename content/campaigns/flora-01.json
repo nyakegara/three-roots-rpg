@@ -222,7 +222,7 @@
       "id": "plants-pasture-battle",
       "pointOfInterestId": "plants-pasture-battle",
       "name": "Растения на пастбище",
-      "seed": 50211,
+      "seed": 50211, "battlefieldId": "pasture",
       "enemyFactionId": "flora",
       "enemyArmy": [
         {
@@ -241,7 +241,7 @@
       "id": "farmers-pasture-battle",
       "pointOfInterestId": "farmers-pasture-battle",
       "name": "Крестьяне на пастбище",
-      "seed": 50212,
+      "seed": 50212, "battlefieldId": "pasture",
       "enemyArmy": [
         {
           "unitId": "human.militia",
@@ -267,7 +267,7 @@
       "id": "burned-forest",
       "pointOfInterestId": "burned-forest",
       "name": "Рыцари у выжженной рощи",
-      "seed": 50213,
+      "seed": 50213, "battlefieldId": "ash",
       "enemyArmy": [
         {
           "unitId": "human.banner-knight",
@@ -316,7 +316,7 @@
       "id": "mushroom-outpost",
       "pointOfInterestId": "mushroom-outpost",
       "name": "Осада грибного аванпоста",
-      "seed": 50215,
+      "seed": 50215, "battlefieldId": "forest",
       "enemyArmy": [
         {
           "unitId": "human.banner-knight",
@@ -342,7 +342,7 @@
       "id": "final-landing",
       "pointOfInterestId": "final-landing",
       "name": "Последняя высадка",
-      "seed": 50216,
+      "seed": 50216, "battlefieldId": "coast",
       "enemyArmy": [
         {
           "unitId": "human.militia",
@@ -372,7 +372,7 @@
       "id": "optional-patrol",
       "pointOfInterestId": "optional-patrol",
       "name": "Патруль у восточной тропы",
-      "seed": 50217,
+      "seed": 50217, "battlefieldId": "forest",
       "enemyArmy": [
         {
           "unitId": "human.militia",
@@ -390,7 +390,7 @@
       "id": "artifact-ash",
       "pointOfInterestId": "artifact-ash-guard",
       "name": "Страж пепельного оберега",
-      "seed": 50218,
+      "seed": 50218, "battlefieldId": "ash",
       "enemyArmy": [
         {
           "unitId": "human.banner-knight",
@@ -412,7 +412,7 @@
       "id": "artifact-spore",
       "pointOfInterestId": "artifact-spore-guard",
       "name": "Страж спорного венца",
-      "seed": 50219,
+      "seed": 50219, "battlefieldId": "grove",
       "enemyArmy": [
         {
           "unitId": "human.banner-knight",
@@ -434,7 +434,7 @@
       "id": "mad-forest-plants",
       "pointOfInterestId": "mad-forest-plants",
       "name": "Обезумевшие растения в северном лесу",
-      "seed": 50220,
+      "seed": 50220, "battlefieldId": "forest",
       "enemyFactionId": "flora",
       "enemyArmy": [
         {

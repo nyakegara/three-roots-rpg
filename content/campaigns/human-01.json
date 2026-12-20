@@ -365,7 +365,7 @@
       "id": "silent-ford",
       "pointOfInterestId": "silent-ford",
       "name": "Нежить у северной переправы",
-      "seed": 50311,
+      "seed": 50311, "battlefieldId": "bank",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 6 },
         { "unitId": "undead.utburd", "count": 6 },
@@ -384,7 +384,7 @@
       "id": "flooded-road",
       "pointOfInterestId": "flooded-road",
       "name": "Засада на затопленном тракте",
-      "seed": 50316,
+      "seed": 50316, "battlefieldId": "flood",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 9 },
         { "unitId": "undead.silat", "count": 4 },
@@ -404,7 +404,7 @@
       "id": "evacuation-road",
       "pointOfInterestId": "evacuation-road",
       "name": "Нежить у лодочного спуска",
-      "seed": 50317,
+      "seed": 50317, "battlefieldId": "bank",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 8 },
         { "unitId": "undead.silat", "count": 4 },
@@ -425,7 +425,7 @@
       "id": "supply-cache",
       "pointOfInterestId": "supply-cache",
       "name": "Мародёры у склада",
-      "seed": 50312,
+      "seed": 50312, "battlefieldId": "citadel",
       "enemyFactionId": "human",
       "enemyArmy": [
         { "unitId": "human.militia", "count": 7 },
@@ -439,7 +439,7 @@
       "id": "empty-hamlet",
       "pointOfInterestId": "empty-hamlet",
       "name": "Затопленный хутор",
-      "seed": 50318,
+      "seed": 50318, "battlefieldId": "flood",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 7 },
         { "unitId": "undead.silat", "count": 5 },
@@ -452,7 +452,7 @@
       "id": "western-raiders",
       "pointOfInterestId": "western-raiders",
       "name": "Налётчики на обозной дороге",
-      "seed": 50319,
+      "seed": 50319, "battlefieldId": "pasture",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 9 },
         { "unitId": "undead.silat", "count": 3 },
@@ -473,7 +473,7 @@
       "id": "necropolis-approach",
       "pointOfInterestId": "necropolis-approach",
       "name": "Дозор у ворот некрополя",
-      "seed": 50320,
+      "seed": 50320, "battlefieldId": "cemetery",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 10 },
         { "unitId": "undead.silat", "count": 4 },
@@ -494,7 +494,7 @@
       "id": "western-necropolis",
       "pointOfInterestId": "western-necropolis",
       "name": "Последний бой у западного некрополя",
-      "seed": 50313,
+      "seed": 50313, "battlefieldId": "cemetery",
       "enemyArmy": [
         { "unitId": "undead.utburd", "count": 7 },
         { "unitId": "undead.silat", "count": 7 },
@@ -515,7 +515,7 @@
       "id": "dam-guard",
       "pointOfInterestId": "dam-guard",
       "name": "Стража южной плотины",
-      "seed": 50315,
+      "seed": 50315, "battlefieldId": "dam",
       "enemyFactionId": "human",
       "enemyArmy": [
         { "unitId": "human.militia", "count": 10 },
@@ -536,7 +536,7 @@
       "id": "eastern-watch",
       "pointOfInterestId": "eastern-watch",
       "name": "Восточный дозор Ордена",
-      "seed": 50321,
+      "seed": 50321, "battlefieldId": "dam",
       "enemyFactionId": "human",
       "enemyArmy": [
         { "unitId": "human.militia", "count": 11 },
@@ -557,7 +557,7 @@
       "id": "citadel-archive",
       "pointOfInterestId": "citadel-archive",
       "name": "Гарнизон у архива цитадели",
-      "seed": 50314,
+      "seed": 50314, "battlefieldId": "dam",
       "enemyFactionId": "human",
       "enemyArmy": [
         { "unitId": "human.militia", "count": 11 },

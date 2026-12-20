@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Game.Core.Content;
 using Game.MonoGame;
 using Game.MonoGame.Screens;
@@ -17,8 +16,8 @@ public sealed class MorwenCampaignScreenFlowTests
         var (definition, _) = LoadMorwenCampaign();
         var quest = definition.CreateGameState().Quests.Single(q => q.Id == "last-refrain");
         var scene = new QuestChoiceScreen(
-            (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
-            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)),
+            ScreenTestResources.CreateCanvas(),
+            ScreenTestResources.CreateAssets(),
             quest, _ => Assert.Fail("Unexpected choice"), () => Assert.Fail("Cancelled"), default, default);
         scene.PrepareDialogueLinePreview(7);
         Assert.False(scene.ShowingChoirCloseUp);
@@ -100,7 +99,7 @@ public sealed class MorwenCampaignScreenFlowTests
     [InlineData("deal", "seal-path", "cut.exchange")]
     [InlineData("deal", "divert-roots", "cut.refusal")]
     public void GroveArtFollowsTheDecisionAndExit(string decision, string passage, string art) =>
-        Assert.Equal(art, ExplorationScreen.GroveArt(decision, passage));
+        Assert.Equal(art, CampaignEndingRenderer.GroveArt(decision, passage));
 
     [Fact]
     public void CryptClicksOutsideNodesRemainAvailableToTheModalButtons()
@@ -142,8 +141,8 @@ public sealed class MorwenCampaignScreenFlowTests
 
     private static ExplorationScreen CreateScreen(CampaignDefinition definition, UnitCatalog units,
         CampaignCaptureStage capture) => new(
-        (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
-        (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)), definition, units,
+        ScreenTestResources.CreateCanvas(),
+        ScreenTestResources.CreateAssets(), definition, units,
         capture: capture);
 
     private static void Press(ExplorationScreen screen, Keys key)

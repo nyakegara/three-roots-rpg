@@ -11,7 +11,7 @@ public sealed class RecruitmentCycleTests
         var site = new RecruitmentSite("site", [new RecruitmentOffer("unit", 1, 5)]);
         var rules = new EconomyRules();
         Assert.True(rules.TryRecruit(hero, site, "unit", 1).Success);
-        typeof(RecruitmentSite).GetMethod("CompleteBattle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(site, null);
+        site.CompleteBattle();
         Assert.Equal(2, site.BattlesUntilRestock);
         Assert.False(rules.TryRecruit(hero, site, "unit", 99).Success);
         Assert.Equal(2, site.BattlesUntilRestock);

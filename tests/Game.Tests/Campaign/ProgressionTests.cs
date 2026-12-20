@@ -1,4 +1,3 @@
-using System.Reflection;
 using Game.Core.Campaigns;
 using Game.Core.Characters;
 using Game.Core.Combat;
@@ -52,9 +51,8 @@ public sealed class ProgressionTests
 
     private static void KillSide(CampaignBattle session, BattleSide side)
     {
-        var damage = typeof(BattleUnit).GetMethod("ApplyDamage", BindingFlags.Instance | BindingFlags.NonPublic)!;
         foreach (var unit in session.Battle.Units.Where(unit => unit.Side == side))
-            damage.Invoke(unit, [long.MaxValue]);
+            unit.ApplyDamage(long.MaxValue);
     }
 
     [Fact]

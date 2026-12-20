@@ -7,7 +7,7 @@ namespace Game.MonoGame.Screens;
 /// <summary>Visual-novel scene with a location background, visible cast, speaker portrait and choices.</summary>
 internal sealed class QuestChoiceScreen
 {
-    private const int PanelY = 426;
+    private const int PanelY = DialogueStage.PanelY;
     private const int PanelHeight = 278;
     private const int ChoiceViewportTop = 470;
     private const int ChoiceViewportBottom = 664;
@@ -17,12 +17,9 @@ internal sealed class QuestChoiceScreen
     private const int MaxDialogueLinesPerPage = 8;
     private const int MaxCastMembers = 9;
     private readonly IReadOnlyList<DialogueParticipant> _foreground;
-    private readonly DialogueParticipant? _choir;
+    private readonly DialogueStage _stage;
     private const int DialogueColumns = 82;
-    private const int ActorDisplayScale = 2;
-    private const int ActorDisplayWidth = 224;
-    private const int ActorDisplayHeight = 288;
-    private const int ActorBaseline = PanelY;
+    private const int ActorDisplayScale = DialogueStage.ActorDisplayScale;
     private static readonly Color Wood = new(44, 31, 22);
     private static readonly Color Bronze = new(148, 111, 57);
     private static readonly Color Gold = new(226, 196, 125);
@@ -71,11 +68,12 @@ internal sealed class QuestChoiceScreen
         if (actorSpriteCount > 0 && actorSpriteCount != dialogue.Participants.Count)
             throw new ArgumentException("A visual-novel scene must define actor sprites for its full cast.",
                 nameof(quest));
-        _choir = dialogue.Participants.FirstOrDefault(p => p.Id == "choir" && p.ActorSpriteKey == "vn.actor.choir");
-        _foreground = dialogue.Participants.Where(p => p != _choir).ToArray();
+        var choir = dialogue.Participants.FirstOrDefault(p => p.Id == "choir" && p.ActorSpriteKey == "vn.actor.choir");
+        _foreground = dialogue.Participants.Where(p => p != choir).ToArray();
         if (actorSpriteCount > 0 && _foreground.Count > 3)
             throw new ArgumentException("Visual-novel actor sprites support at most 3 participants per scene.",
                 nameof(quest));
+        _stage = new DialogueStage(canvas, assets, _foreground, choir);
         _playback = new QuestDialoguePlayback(quest, dialogue);
         _choiceLayouts = quest.Choices.Select((choice, index) =>
         {
@@ -94,6 +92,7 @@ internal sealed class QuestChoiceScreen
             throw new ArgumentOutOfRangeException(nameof(lineIndex));
         while (_playback.LineIndex < lineIndex) _playback.Advance();
     }
+    internal int DialogueLineCount => _playback.Dialogue.Lines.Count;
     internal int DialoguePageIndex => _dialoguePageIndex;
     internal bool ChoicesVisible => _playback.ChoicesVisible;
     internal int ChoiceOffset => _choiceOffset;
@@ -187,7 +186,7 @@ internal sealed class QuestChoiceScreen
         }
         DrawBackground();
         DrawHeader();
-        DrawCast();
+        _stage.Draw(_playback);
         DrawDialoguePanel();
     }
 
@@ -242,168 +241,6 @@ internal sealed class QuestChoiceScreen
         if (location.Length > 0) _font.Draw(location, 1000, 28, new Color(202, 180, 130), 1);
     }
 
-    private void DrawCast()
-    {
-        var visibleLine = Math.Min(_playback.LineIndex, _playback.Dialogue.Lines.Count - 1);
-        var currentSpeaker = _playback.Dialogue.Lines[visibleLine].SpeakerId;
-        var participants = _foreground;
-        if (_choir is not null && visibleLine >= _choir.VisibleFromLine)
-            _assets.TryDraw(_canvas, _choir.ActorSpriteKey!, new Rectangle(12, 65, 480, 240),
-                currentSpeaker == _choir.Id ? 0.82f : 0.52f);
-        var hasStageSprites = participants.Any(participant =>
-            !string.IsNullOrWhiteSpace(participant.ActorSpriteKey));
-        if (hasStageSprites)
-        {
-            for (var index = 0; index < participants.Count; index++)
-            {
-                var participant = participants[index];
-                if (participant.VisibleFromLine > visibleLine) continue;
-                var (bounds, scale) = StagePlacement(index, participants.Count, participant.ActorSpriteKey);
-                var flipHorizontally = ShouldFlipStageActor(index, participants,
-                    currentSpeaker == _choir?.Id ? "morwen" : currentSpeaker);
-                if (participant.Id == currentSpeaker)
-                {
-                    var drewSprite = DrawStageActor(participant.ActorSpriteKey, bounds, scale, flipHorizontally);
-                    if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
-                        !string.IsNullOrWhiteSpace(participant.PortraitKey))
-                        _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds, flipHorizontally);
-                }
-                else
-                {
-                    using (_canvas.PushTint(new Color(154, 154, 170)))
-                    {
-                    var drewSprite = DrawStageActor(participant.ActorSpriteKey, bounds, scale, flipHorizontally);
-                        if (!drewSprite && !_assets.HasAsset(participant.ActorSpriteKey) &&
-                            !string.IsNullOrWhiteSpace(participant.PortraitKey))
-                            _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds, flipHorizontally);
-                    }
-                }
-            }
-            return;
-        }
-
-        // Legacy dialogues keep their established portrait grid until they receive a coordinated cast set.
-        var legacyCast = participants.Where(participant => participant.VisibleFromLine <= visibleLine).ToArray();
-        for (var index = 0; index < legacyCast.Length; index++)
-        {
-            var participant = legacyCast[index];
-            if (string.IsNullOrWhiteSpace(participant.PortraitKey)) continue;
-            var bounds = LegacyActorBounds(index, legacyCast.Length);
-            if (participant.Id == currentSpeaker)
-            {
-                _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
-            }
-            else
-                using (_canvas.PushTint(new Color(154, 154, 170)))
-                    _assets.TryDrawCropped(_canvas, participant.PortraitKey, bounds);
-        }
-    }
-
-    internal static (Rectangle Bounds, int Scale) StagePlacement(int index, int count, string? key)
-    {
-        var slot = ActorBounds(index, count);
-        if (key == "unit.flora.thorn-guard")
-            return (new Rectangle(slot.Center.X - 236, PanelY - 358, 472, 496), 1);
-        if (key == "unit.human.militia")
-            return (new Rectangle(slot.Center.X - 161, PanelY - 324, 322, 324), 1);
-        if (key == AssetCatalog.FloraHero)
-        {
-            // Keep the staff visible and hide the lower quarter behind the panel.
-            const int floraWidth = 360;
-            const int floraHeight = 480;
-            return (new Rectangle(slot.Center.X - floraWidth / 2, PanelY - floraHeight * 3 / 4,
-                floraWidth, floraHeight), 1);
-        }
-        if (count > 3 || key is not ("vn.actor.commander" or "vn.actor.caretaker" or
-            "vn.actor.mother" or "vn.actor.watchman" or "vn.actor.ferryman" or "vn.actor.gardener" or
-            "vn.actor.morwen" or "vn.actor.scribe" or "vn.actor.pilot" or "vn.actor.keeper"))
-            return (slot, ActorDisplayScale);
-
-        // The panel masks the bottom 40 rows of full-length sprites. Edric is already cropped.
-        const int scale = 3;
-        const int width = 112 * scale;
-        var x = (slot.Center.X - width / 2 + 1) / scale * scale;
-        return (new Rectangle(x, PanelY - 104 * scale, width, 144 * scale), scale);
-    }
-
-    private bool DrawStageActor(string? key, Rectangle bounds, int scale, bool flipHorizontally) =>
-        key is AssetCatalog.FloraHero or "unit.flora.thorn-guard" or "unit.human.militia"
-            ? _assets.TryDrawCropped(_canvas, key, bounds, flipHorizontally)
-            : !string.IsNullOrWhiteSpace(key) &&
-              _assets.TryDrawIntegerScaled(_canvas, key, bounds, scale, flipHorizontally);
-
-    private static Rectangle ActorBounds(int index, int count)
-    {
-        if (count is >= 1 and <= 3)
-        {
-            var slotX = count switch
-            {
-                1 => 528,
-                2 => index == 0 ? 320 : 736,
-                _ => index switch { 0 => 160, 1 => 528, _ => 896 }
-            };
-            return new Rectangle(slotX, ActorBaseline - ActorDisplayHeight, ActorDisplayWidth, ActorDisplayHeight);
-        }
-
-        return LegacyActorBounds(index, count);
-    }
-
-    internal static bool ShouldFlipStageActor(int actorIndex,
-        IReadOnlyList<DialogueParticipant> participants, string speakerId)
-    {
-        if (actorIndex < 0 || actorIndex >= participants.Count || participants.Count < 2)
-            return false;
-
-        var speakerIndex = -1;
-        var edricIndex = -1;
-        for (var index = 0; index < participants.Count; index++)
-        {
-            if (participants[index].Id == speakerId) speakerIndex = index;
-            if (participants[index].Id == "edric") edricIndex = index;
-        }
-        if (speakerIndex < 0) return false;
-
-        var targetIndex = actorIndex == speakerIndex
-            ? (participants[actorIndex].Id != "edric" && edricIndex >= 0
-                ? edricIndex
-                : FindNearestActor(actorIndex, participants.Count))
-            : speakerIndex;
-        if (targetIndex < 0 || targetIndex == actorIndex) return false;
-
-        var actorBounds = StagePlacement(actorIndex, participants.Count,
-            participants[actorIndex].ActorSpriteKey).Bounds;
-        var targetBounds = StagePlacement(targetIndex, participants.Count,
-            participants[targetIndex].ActorSpriteKey).Bounds;
-        return targetBounds.Center.X < actorBounds.Center.X;
-    }
-
-    internal static bool ShouldFlipSpeakerAvatar(int speakerIndex,
-        IReadOnlyList<DialogueParticipant> participants, string speakerId) =>
-        participants.Any(participant => !string.IsNullOrWhiteSpace(participant.ActorSpriteKey)) &&
-        ShouldFlipStageActor(speakerIndex, participants, speakerId);
-
-    private static int FindNearestActor(int actorIndex, int count) =>
-        count < 2 ? -1 : actorIndex == 0 ? 1 : actorIndex - 1;
-
-    private static Rectangle LegacyActorBounds(int index, int count)
-    {
-        const int areaX = 30;
-        const int areaY = 76;
-        const int areaWidth = 1220;
-        const int areaHeight = 338;
-        var columns = count switch { <= 1 => 1, <= 3 => count, 4 => 2, _ => 3 };
-        var rows = (int)Math.Ceiling(count / (double)columns);
-        var cellWidth = areaWidth / columns;
-        var cellHeight = areaHeight / rows;
-        var width = Math.Min(columns == 1 ? 300 : columns == 2 ? 280 : 250, cellWidth - 20);
-        var height = Math.Min(320, cellHeight - 8);
-        var column = index % columns;
-        var row = index / columns;
-        var x = areaX + column * cellWidth + (cellWidth - width) / 2;
-        var y = areaY + row * cellHeight + (cellHeight - height) / 2;
-        return new Rectangle(x, y, width, height);
-    }
-
     private void DrawDialoguePanel()
     {
         _canvas.Rect(22, PanelY, 1236, PanelHeight, Wood);
@@ -420,7 +257,7 @@ internal sealed class QuestChoiceScreen
                 speakerIndex = index;
                 break;
             }
-        var flipAvatar = speakerIndex >= 0 && ShouldFlipSpeakerAvatar(speakerIndex,
+        var flipAvatar = speakerIndex >= 0 && DialogueStage.ShouldFlipSpeakerAvatar(speakerIndex,
             _foreground, speaker!.Id);
         DrawSpeakerPortrait(speaker, flipAvatar);
 

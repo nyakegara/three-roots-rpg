@@ -260,14 +260,9 @@ public sealed class Campaign
                 return new(false, $"Unit type '{troop.UnitTypeId}' has missing or invalid battle values.");
         }
 
-        var field = encounter.BattlefieldId switch
-        {
-            null or "generated" => new BattlefieldGenerator().Generate(encounter.Seed),
-            "mountain-outpost" => MountainOutpostBattlefield.Create(encounter.Seed),
-            _ => null
-        };
-        if (field is null)
+        if (BattlefieldTerrains.Parse(encounter.BattlefieldId) is not { } terrain)
             return new(false, $"Unknown battlefield '{encounter.BattlefieldId}'.");
+        var field = new BattlefieldGenerator().Generate(encounter.Seed, terrain);
         var units = Deploy(startingArmy, BattleSide.Player).Concat(Deploy(encounter.EnemyArmy, BattleSide.Enemy));
         var battle = new Battle(field.Map, units, new Random(encounter.Seed));
         var enemyCosts = encounter.EnemyArmy.Select(stack => stack.UnitTypeId).Distinct(StringComparer.Ordinal)
@@ -405,7 +400,7 @@ public sealed class Campaign
                 return new RecruitmentStockRestoreResult(false, "Saved recruitment stock contains duplicate or invalid keys.");
         }
 
-        if (!ValidRestockTimers(savedStocks))
+        if (!RecruitmentStockMigration.ValidRestockTimers(savedStocks))
             return new(false, "Saved restock timers are invalid.");
 
         foreach (var (siteId, unitId, offer) in expected)
@@ -420,11 +415,6 @@ public sealed class Campaign
             _recruitmentSites[group.Key].RestoreRestockTimer(group.First().BattlesUntilRestock);
         return new RecruitmentStockRestoreResult(true, "Recruitment stock restored.");
     }
-
-    private static bool ValidRestockTimers(IReadOnlyList<SavedRecruitmentStock> stocks) =>
-        stocks.All(stock => stock.BattlesUntilRestock is >= 0 and <= 3) &&
-        stocks.GroupBy(stock => stock.SiteId).All(group =>
-            group.Select(stock => stock.BattlesUntilRestock).Distinct().Count() == 1);
 
     public ChoiceResult ApplyChoice(string questId, string choiceId)
     {
@@ -544,7 +534,7 @@ public sealed class Campaign
             !save.CompletedQuestIds.Order(StringComparer.Ordinal)
                 .SequenceEqual(selectedChoices.Keys.Order(StringComparer.Ordinal)))
             return Fail(out error, "Saved choices and completed quests do not match this campaign.");
-        if (!HasReachableEncounterHistory(completedEncounters, selectedChoices,
+        if (!CampaignHistoryValidator.IsReachable(_progression, completedEncounters, selectedChoices,
                 campaignId == "human-01" && savedProgressionVersion < 3))
             return Fail(out error, "Saved encounter progress violates campaign progression requirements.");
         if (save.IsDefeated && (!_progression.DefeatOnArmyWipe || save.Army.Count != 0))
@@ -580,118 +570,9 @@ public sealed class Campaign
         if (save.SkillIds.Count != 0 || save.ArtifactIds.Count != 0)
             return Fail(out error, "This campaign build cannot restore skills or artifacts yet.");
 
-        if (save.RecruitmentStocks.Any(stock => stock is null || string.IsNullOrWhiteSpace(stock.SiteId) ||
-                string.IsNullOrWhiteSpace(stock.UnitId)))
-            return Fail(out error, "Saved recruitment stock contains invalid keys.");
-        if (!ValidRestockTimers(save.RecruitmentStocks) ||
-            save.CompletedBattleCount is { } battleCount && battleCount < save.CompletedEncounterIds.Count)
-            return Fail(out error, "Saved battle clock or restock timers are invalid.");
-        IReadOnlyList<SavedRecruitmentStock> recruitmentStocks = save.RecruitmentStocks;
-        SavedRecruitmentStock? relocatedKnightStock = null;
-        SavedRecruitmentStock? relocatedVetalaStock = null;
-        // Human content v2 moves the existing knight offer from the citadel to the
-        // post-crossing Order site. Its stock and restock clock belong to that same
-        // offer; preserving both avoids replenishing a depleted legacy shop for free.
-        if (campaignId == "human-01" && _contentVersion >= 2 && save.CampaignContentVersion < 2 &&
-            _recruitmentSites.ContainsKey("human-order-recruitment"))
-        {
-            var oldKnightStocks = recruitmentStocks.Where(stock => stock.SiteId == "citadel-recruitment" &&
-                stock.UnitId == "human.banner-knight").ToArray();
-            if (oldKnightStocks.Length != 1 || oldKnightStocks[0].RemainingStock is < 0 or > 3)
-                return Fail(out error, "Legacy knight recruitment stock is missing or invalid.");
-            relocatedKnightStock = oldKnightStocks[0] with { SiteId = "human-order-recruitment" };
-            recruitmentStocks = recruitmentStocks.Where(stock => stock.SiteId != "citadel-recruitment" ||
-                stock.UnitId != "human.banner-knight").ToArray();
-        }
-        // Pre-v4 saves kept Vetala in two T1 graveyards. Move both into the shared
-        // T2 site. Merge the remaining legacy stock without granting more than one
-        // current offer could hold, and keep the longer existing restock delay.
-        if (campaignId == "human-01" && _contentVersion >= 4 && save.CampaignContentVersion < 4 &&
-            _recruitmentSites.ContainsKey("undead-nachzehrer-recruitment"))
-        {
-            var oldVetalaStocks = recruitmentStocks.Where(stock =>
-                stock.UnitId == "undead.vetala" && stock.SiteId is "west-bank-recruitment" or "dam-recruitment")
-                .ToArray();
-            if (oldVetalaStocks.Length != 2 ||
-                !oldVetalaStocks.Select(stock => stock.SiteId).ToHashSet(StringComparer.Ordinal)
-                    .SetEquals(["west-bank-recruitment", "dam-recruitment"]) ||
-                oldVetalaStocks.Any(stock => stock.RemainingStock is < 0 or > 3))
-                return Fail(out error, "Legacy Vetala recruitment stock is missing or invalid.");
-            relocatedVetalaStock = new SavedRecruitmentStock("undead-nachzehrer-recruitment", "undead.vetala",
-                Math.Min(3, oldVetalaStocks.Sum(stock => stock.RemainingStock)),
-                oldVetalaStocks.Max(stock => stock.BattlesUntilRestock));
-            recruitmentStocks = recruitmentStocks.Where(stock => stock.UnitId != "undead.vetala" ||
-                stock.SiteId is not ("west-bank-recruitment" or "dam-recruitment")).ToArray();
-        }
-        if (campaignId == "human-01" && _contentVersion >= 5 && save.CampaignContentVersion is >= 2 and < 5)
-        {
-            const string yard = "undead-nachzehrer-recruitment";
-            if (save.CampaignContentVersion == 4)
-            {
-                var old = recruitmentStocks.Where(stock => stock.SiteId == "undead-vetala-recruitment").ToArray();
-                if (old.Length != 1 || old[0].UnitId != "undead.vetala")
-                    return Fail(out error, "Missing or invalid Vetala yard.");
-                relocatedVetalaStock = old[0] with { SiteId = yard };
-                recruitmentStocks = recruitmentStocks.Except(old).ToArray();
-            }
-            if (relocatedVetalaStock is not null)
-            {
-                // Both offers now share one clock. Never replenish either early.
-                var delay = Math.Max(relocatedVetalaStock.BattlesUntilRestock, recruitmentStocks
-                    .Where(stock => stock.SiteId == yard).Select(stock => stock.BattlesUntilRestock).DefaultIfEmpty().Max());
-                relocatedVetalaStock = relocatedVetalaStock with { BattlesUntilRestock = delay };
-                recruitmentStocks = recruitmentStocks.Append(relocatedVetalaStock)
-                    .Select(stock => stock.SiteId == yard ? stock with { BattlesUntilRestock = delay } : stock).ToArray();
-            }
-        }
-        var savedStocks = recruitmentStocks.GroupBy(stock => (stock.SiteId, stock.UnitId))
-            .ToDictionary(group => group.Key, group => group.First().RemainingStock);
-        var expectedStocks = _recruitmentSites.Values.SelectMany(site => site.Offers.Select(offer =>
-            (Key: (site.Id, offer.UnitTypeId), Site: site, Offer: offer))).ToArray();
-        var expectedStockKeys = expectedStocks.Select(stock => stock.Key).ToHashSet();
-        if (savedStocks.Count != recruitmentStocks.Count ||
-            savedStocks.Keys.Any(key => !expectedStockKeys.Contains(key)))
-            return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
-        foreach (var stock in expectedStocks)
-            if (savedStocks.TryGetValue(stock.Key, out var remaining) &&
-                (remaining < 0 || remaining > stock.Offer.StartingStock))
-                return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
-
-        var stocksForRestore = new List<SavedRecruitmentStock>(expectedStocks.Length);
-        foreach (var site in _recruitmentSites.Values)
-        {
-            var siteOffers = site.Offers.Select(offer =>
-                (Key: (site.Id, offer.UnitTypeId), Offer: offer)).ToArray();
-            if (save.CampaignContentVersion < site.IntroducedInContentVersion)
-            {
-                if (recruitmentStocks.Any(stock => stock.SiteId == site.Id))
-                    return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
-                stocksForRestore.AddRange(siteOffers.Select(stock =>
-                    relocatedVetalaStock is { } vetala && site.Id == vetala.SiteId &&
-                        stock.Key.UnitTypeId == vetala.UnitId
-                        ? vetala
-                        : relocatedKnightStock is { } knight && site.Id == knight.SiteId
-                        ? stock.Key.UnitTypeId == knight.UnitId
-                            ? knight
-                            : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId,
-                                stock.Offer.StartingStock, knight.BattlesUntilRestock)
-                        : new SavedRecruitmentStock(stock.Key.Id, stock.Key.UnitTypeId, stock.Offer.StartingStock,
-                            relocatedVetalaStock?.SiteId == site.Id ? relocatedVetalaStock.BattlesUntilRestock : 0)));
-            }
-            else
-            {
-                foreach (var stock in siteOffers)
-                {
-                    if (!recruitmentStocks.Any(saved => saved.SiteId == stock.Key.Id &&
-                            saved.UnitId == stock.Key.UnitTypeId))
-                        return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
-                    stocksForRestore.Add(recruitmentStocks.Single(saved => saved.SiteId == stock.Key.Id &&
-                        saved.UnitId == stock.Key.UnitTypeId));
-                }
-            }
-        }
-        if (!ValidRestockTimers(stocksForRestore))
-            return Fail(out error, "Saved recruitment stock is incomplete or outside its valid range.");
+        var migration = new RecruitmentStockMigration(_recruitmentSites, _contentVersion);
+        if (!migration.TryPrepare(save, campaignId, out var stocksForRestore, out var preservedTimers, out var stockError))
+            return Fail(out error, stockError);
 
         if (save.IsDefeated && save.Army.Count != 0)
             return Fail(out error, "Defeated save cannot contain a surviving army.");
@@ -714,14 +595,7 @@ public sealed class Campaign
         UsedEmergencySupply = save.UsedEmergencySupply;
         CompletedBattleCount = save.CompletedBattleCount ?? save.CompletedEncounterIds.Count;
         _progressionContentVersion = savedProgressionVersion;
-        if (save.CompletedBattleCount is null)
-            foreach (var site in _recruitmentSites.Values.Where(site =>
-                         site.Offers.Any(offer => offer.RemainingStock < offer.StartingStock)))
-                if ((relocatedKnightStock is not { BattlesUntilRestock: > 0 } movedKnight ||
-                     site.Id != movedKnight.SiteId) &&
-                    (relocatedVetalaStock is not { BattlesUntilRestock: > 0 } movedVetala ||
-                     site.Id != movedVetala.SiteId))
-                    site.RecordPurchase();
+        migration.RestoreLegacyTimers(save, preservedTimers);
         return true;
 
         bool IsUnlockedInSave(string unlockId) => !IsRevokedInSave(unlockId) &&
@@ -741,109 +615,6 @@ public sealed class Campaign
             (requirement.RequiredUnlockIds?.All(IsUnlockedInSave) ?? true) &&
             requirement.QuestId is not null && selectedChoices.TryGetValue(requirement.QuestId, out var selected) &&
             requirement.ChoiceId is not null && selected == requirement.ChoiceId;
-    }
-
-    private bool HasReachableEncounterHistory(IReadOnlySet<string> completed,
-        IReadOnlyDictionary<string, string> choices, bool legacyHumanProgression)
-    {
-        var reachable = new HashSet<string>(StringComparer.Ordinal);
-        var reachableChoices = new Dictionary<string, string>(StringComparer.Ordinal);
-        var pendingEncounters = completed.ToHashSet(StringComparer.Ordinal);
-        var pendingChoices = choices.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        while (pendingEncounters.Count > 0 || pendingChoices.Count > 0)
-        {
-            // Replay an encounter as soon as its current gates permit it. A later
-            // quest choice may revoke that gate, even though the encounter was
-            // legally won before the player made the choice.
-            var availableEncounter = pendingEncounters.Order(StringComparer.Ordinal)
-                .FirstOrDefault(encounterId => !RequiresVictoryPrerequisite(
-                        EncounterRequirement(encounterId)) &&
-                    MeetsInSave(EncounterRequirement(encounterId)));
-            if (availableEncounter is not null)
-            {
-                reachable.Add(availableEncounter);
-                pendingEncounters.Remove(availableEncounter);
-                continue;
-            }
-
-            var availableChoices = pendingChoices.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Where(pair => (!RequiresVictoryPrerequisite(QuestRequirement(pair.Key)) ||
-                                pair.Key == _progression.VictoryQuestId) &&
-                    MeetsInSave(QuestRequirement(pair.Key), pair.Key == _progression.VictoryQuestId)).ToArray();
-            var availableChoice = availableChoices.FirstOrDefault(pair =>
-                !RevokesUnlockNeededByPendingAction(pair.Key, pair.Value));
-            if (availableChoice.Key is null && availableChoices.Length > 0)
-                availableChoice = availableChoices[0];
-            if (availableChoice.Key is null)
-            {
-                break;
-            }
-
-            reachableChoices.Add(availableChoice.Key, availableChoice.Value);
-            pendingChoices.Remove(availableChoice.Key);
-        }
-
-        return pendingEncounters.Count == 0 && pendingChoices.Count == 0;
-
-        bool RequiresVictoryPrerequisite(CampaignAccessRequirement? requirement) => requirement is not null &&
-            requirement.RequiredEncounterIds.Any(_progression.VictoryEncounterIds.Contains);
-
-        bool MeetsInSave(CampaignAccessRequirement? requirement, bool allowVictoryPrerequisite = false) => requirement is null ||
-            (allowVictoryPrerequisite || !RequiresVictoryPrerequisite(requirement)) &&
-            (requirement.RequiredEncounterIds.All(reachable.Contains) &&
-             (requirement.RequiredUnlockIds?.All(IsUnlockedInReachableSet) ?? true) &&
-             (requirement.QuestId is null ||
-              (reachableChoices.TryGetValue(requirement.QuestId, out var choiceId) &&
-               (requirement.ChoiceId is null || requirement.ChoiceId == choiceId))));
-
-        bool IsUnlockedInReachableSet(string unlockId) => !IsRevokedInReachableSet(unlockId) &&
-            (_progression.UnlockEncounterIds.TryGetValue(unlockId, out var encounterId) &&
-            !_progression.VictoryEncounterIds.Contains(encounterId) && reachable.Contains(encounterId) ||
-            _progression.UnlockEncounterOptions.TryGetValue(unlockId, out var encounterOptions) &&
-            encounterOptions.Any(encounter => !_progression.VictoryEncounterIds.Contains(encounter) && reachable.Contains(encounter)) ||
-            _progression.ChoiceUnlockRequirements.TryGetValue(unlockId, out var choiceUnlock) &&
-            MeetsInSave(choiceUnlock));
-
-        bool IsRevokedInReachableSet(string unlockId) =>
-            _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
-            requirement.QuestId is not null && requirement.ChoiceId is not null &&
-            reachableChoices.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
-
-        bool RevokesUnlockNeededByPendingAction(string questId, string choiceId)
-        {
-            foreach (var (unlockId, revocation) in _progression.UnlockRevocationRequirements)
-            {
-                if (revocation.QuestId != questId || revocation.ChoiceId != choiceId) continue;
-                if (pendingEncounters.Any(encounterId =>
-                        EncounterRequirement(encounterId)?.RequiredUnlockIds?.Contains(unlockId) == true))
-                    return true;
-                if (pendingChoices.Keys.Any(pendingQuestId => pendingQuestId != questId &&
-                        QuestRequirement(pendingQuestId)?
-                            .RequiredUnlockIds?.Contains(unlockId) == true))
-                    return true;
-            }
-            return false;
-        }
-
-        CampaignAccessRequirement? EncounterRequirement(string encounterId)
-        {
-            if (legacyHumanProgression)
-            {
-                if (encounterId == "western-necropolis")
-                    return new CampaignAccessRequirement([], "old-customs", "stand-with-living");
-                if (encounterId == "citadel-archive")
-                    return new CampaignAccessRequirement(["dam-guard"], "old-customs", "raise-watch",
-                        ["southern-dam"]);
-            }
-            return _progression.EncounterRequirements.GetValueOrDefault(encounterId);
-        }
-
-        CampaignAccessRequirement? QuestRequirement(string questId)
-        {
-            if (legacyHumanProgression && questId == "old-customs")
-                return new CampaignAccessRequirement([], "bell-house", "take-testimony");
-            return _progression.QuestRequirements.GetValueOrDefault(questId);
-        }
     }
 
     private static bool Fail(out string error, string message)

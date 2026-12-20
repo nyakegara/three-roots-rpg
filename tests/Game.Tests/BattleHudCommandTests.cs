@@ -1,4 +1,3 @@
-using System.Reflection;
 using Game.Core.Combat;
 using Game.Core.Geometry;
 using Game.MonoGame.Rendering;
@@ -11,11 +10,9 @@ public sealed class BattleHudCommandTests
     [Fact]
     public void FactionLabel_UsesCurrentArmyFactionIndependentlyOfHeroIdentity()
     {
-        var factionLabel = typeof(BattleHud).GetMethod("FactionLabel", BindingFlags.Static | BindingFlags.NonPublic);
-        Assert.NotNull(factionLabel);
-        Assert.Equal("ЛЮДИ", factionLabel!.Invoke(null, ["human"]));
-        Assert.Equal("НЕЖИТЬ", factionLabel.Invoke(null, ["undead"]));
-        Assert.Equal("ФЛОРА", factionLabel.Invoke(null, ["flora"]));
+        Assert.Equal("ЛЮДИ", BattleHud.FactionLabel("human"));
+        Assert.Equal("НЕЖИТЬ", BattleHud.FactionLabel("undead"));
+        Assert.Equal("ФЛОРА", BattleHud.FactionLabel("flora"));
     }
 
     [Fact]
@@ -60,4 +57,23 @@ public sealed class BattleHudCommandTests
         new BattleTile(new(0, 0)), new BattleTile(new(1, 0)), new BattleTile(new(0, 1))]), [
         new BattleUnit("player", BattleSide.Player, new(0, 0), 1, 10, 10, 8, 2, 1, false),
         new BattleUnit("enemy", BattleSide.Enemy, new(1, 0), enemyCount, 10, 2, 1, 2, 1, false)]);
+
+    [Fact]
+    public void BattleButtons_FitBelowFieldWithoutOverlapping()
+    {
+        var buttons = new[] { BattleHud.GridButton, BattleHud.AbilityButton,
+            BattleHud.RaiseButton, BattleHud.EndTurnButton };
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            var button = buttons[i];
+            Assert.InRange(button.Top, 610, 720 - button.Height);
+            Assert.InRange(button.Left, 798, 1280 - button.Width);
+            foreach (var other in buttons.Skip(i + 1))
+                Assert.False(button.Intersects(other));
+        }
+    }
+
+    [Fact]
+    public void ProtectionPercentage_HasFontGlyph() =>
+        Assert.NotNull(Game.MonoGame.PixelFont.GetGlyph('%'));
 }

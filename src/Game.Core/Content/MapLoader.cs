@@ -69,10 +69,43 @@ public sealed class MapLoader
 
         var width = document.Width!.Value;
         var height = document.Height!.Value;
-        var originQ = document.Origin?.Q ?? 0;
-        var originR = document.Origin?.R ?? 0;
+        var tiles = LoadTiles(document, path, errors, out var coordinates);
+        var start = new HexCoord(document.Start!.Q ?? int.MinValue, document.Start.R ?? int.MinValue);
+        if (document.Start.Q is null || document.Start.R is null || !document.Contains(start))
+        {
+            errors.Add(new ContentError(path, "Required 'start' must contain q/r coordinates inside the map."));
+        }
+        else
+        {
+            var startTile = tiles.FirstOrDefault(tile => tile.Coordinate == start);
+            if (startTile is null || !startTile.IsPassable)
+            {
+                errors.Add(new ContentError(path, "The 'start' coordinate must refer to an existing passable tile."));
+            }
+        }
+
+        var points = LoadPoints(document, path, errors, coordinates);
+        if (errors.Count > 0)
+        {
+            return new MapLoadResult(false, null, errors.AsReadOnly());
+        }
+
+        if (document.Navigation is { } navigation)
+        {
+            var navigationError = navigation.Validate();
+            if (navigationError is not null) return Failed(new ContentError(path, navigationError));
+            var missing = points.FirstOrDefault(point => !navigation.Points.ContainsKey(point.Id));
+            if (missing is not null) return Failed(new ContentError(path, $"Navigation is missing landmark '{missing.Id}'."));
+        }
+        var map = new WorldMap(document.Id!, document.Name!, width, height, start, tiles, points, document.Navigation);
+        return new MapLoadResult(true, map, Array.Empty<ContentError>());
+    }
+
+    private static List<WorldTile> LoadTiles(MapDocument document, string path,
+        List<ContentError> errors, out HashSet<HexCoord> coordinates)
+    {
         var tiles = new List<WorldTile>();
-        var coordinates = new HashSet<HexCoord>();
+        coordinates = new HashSet<HexCoord>();
         for (var index = 0; index < document.Tiles!.Count; index++)
         {
             var tile = document.Tiles[index];
@@ -83,7 +116,7 @@ public sealed class MapLoader
             }
 
             var coordinate = new HexCoord(tile.Q.Value, tile.R.Value);
-            if (!IsInside(coordinate, width, height, originQ, originR))
+            if (!document.Contains(coordinate))
             {
                 errors.Add(new ContentError(path, $"Tile {index} coordinate ({coordinate.Q}, {coordinate.R}) is outside map dimensions."));
                 continue;
@@ -111,21 +144,12 @@ public sealed class MapLoader
             tiles.Add(new WorldTile(coordinate, tile.Height ?? 0, passable, terrainId,
                 tile.RequiredUnlock, tile.Road ?? false));
         }
+        return tiles;
+    }
 
-        var start = new HexCoord(document.Start!.Q ?? int.MinValue, document.Start.R ?? int.MinValue);
-        if (document.Start.Q is null || document.Start.R is null || !IsInside(start, width, height, originQ, originR))
-        {
-            errors.Add(new ContentError(path, "Required 'start' must contain q/r coordinates inside the map."));
-        }
-        else
-        {
-            var startTile = tiles.FirstOrDefault(tile => tile.Coordinate == start);
-            if (startTile is null || !startTile.IsPassable)
-            {
-                errors.Add(new ContentError(path, "The 'start' coordinate must refer to an existing passable tile."));
-            }
-        }
-
+    private static List<WorldPointOfInterest> LoadPoints(MapDocument document, string path,
+        List<ContentError> errors, IReadOnlySet<HexCoord> coordinates)
+    {
         var points = new List<WorldPointOfInterest>();
         var pointIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var point in document.PointsOfInterest ?? [])
@@ -138,7 +162,7 @@ public sealed class MapLoader
             }
 
             var coordinate = new HexCoord(point.Q.Value, point.R.Value);
-            if (!IsInside(coordinate, width, height, originQ, originR) || !coordinates.Contains(coordinate))
+            if (!coordinates.Contains(coordinate))
             {
                 errors.Add(new ContentError(path, $"Point of interest '{point.Id}' must refer to an existing map tile."));
                 continue;
@@ -153,26 +177,8 @@ public sealed class MapLoader
             var pointName = string.IsNullOrWhiteSpace(point.Name) ? point.Id : point.Name;
             points.Add(new WorldPointOfInterest(point.Id, point.Type, pointName, coordinate, point.RecruitmentSiteId));
         }
-
-        if (errors.Count > 0)
-        {
-            return new MapLoadResult(false, null, errors.AsReadOnly());
-        }
-
-        if (document.Navigation is { } navigation)
-        {
-            var navigationError = navigation.Validate();
-            if (navigationError is not null) return Failed(new ContentError(path, navigationError));
-            var missing = points.FirstOrDefault(point => !navigation.Points.ContainsKey(point.Id));
-            if (missing is not null) return Failed(new ContentError(path, $"Navigation is missing landmark '{missing.Id}'."));
-        }
-        var map = new WorldMap(document.Id!, document.Name!, width, height, start, tiles, points, document.Navigation);
-        return new MapLoadResult(true, map, Array.Empty<ContentError>());
+        return points;
     }
-
-    private static bool IsInside(HexCoord coordinate, int width, int height, int originQ, int originR) =>
-        coordinate.Q >= originQ && (long)coordinate.Q < (long)originQ + width &&
-        coordinate.R >= originR && (long)coordinate.R < (long)originR + height;
 
     private static void ValidateText(string? value, string field, string path, ICollection<ContentError> errors)
     {
@@ -194,6 +200,14 @@ public sealed class MapLoader
 
     private sealed class MapDocument
     {
+        public bool Contains(HexCoord coordinate)
+        {
+            var left = Origin?.Q ?? 0;
+            var top = Origin?.R ?? 0;
+            return coordinate.Q >= left && coordinate.Q < (long)left + Width &&
+                   coordinate.R >= top && coordinate.R < (long)top + Height;
+        }
+
         public string? Id { get; init; }
         public string? Name { get; init; }
         public int? Width { get; init; }

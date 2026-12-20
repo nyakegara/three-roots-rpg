@@ -1,3 +1,4 @@
+using Game.Core.Combat;
 using Game.Core.Combat.Generation;
 using Game.Core.Geometry;
 using Game.MonoGame;
@@ -81,5 +82,20 @@ public sealed class BattleCellClickResolutionTests
             Assert.True(fittedAction.Left >= 0, $"The Asura action pose is clipped at the left: {fittedAction}.");
             Assert.True(fittedAction.Right <= 1280, $"The Asura action pose is clipped at the right: {fittedAction}.");
         }
+    }
+
+    [Theory]
+    [InlineData(-1, 112)]
+    [InlineData(0, 156)]
+    public void VisibleSlopeBelongsToHighTileButForegroundKeepsItsTop(int q, int x)
+    {
+        var layout = new HexLayout();
+        var high = new BattleTile(new HexCoord(0, 0), 2);
+        var low = new BattleTile(new HexCoord(q, 1), 1);
+        BattleTile[] tiles = [high, low];
+
+        Assert.Equal(high.Coordinate, layout.HitTest(new Point(x, 259), tiles));
+        Assert.Equal(low.Coordinate, layout.HitTest(new Point(x, 268), tiles));
+        Assert.Null(layout.HitTest(new Point(x, 192), tiles));
     }
 }

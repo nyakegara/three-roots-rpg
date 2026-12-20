@@ -201,11 +201,8 @@ public sealed class BattleTests
     public void BattleUnit_OneHitPointOfHealingAtNinetyResurrectsTenthCreature()
     {
         var unit = Unit("ally", BattleSide.Player, new(0, 0), count: 10, hp: 10);
-        typeof(BattleUnit).GetMethod("ApplyDamage", System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic)!.Invoke(unit, [10L]);
-
-        var healed = (int)typeof(BattleUnit).GetMethod("Heal", System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic)!.Invoke(unit, [1])!;
+        unit.ApplyDamage(10);
+        var healed = unit.Heal(1);
 
         Assert.Equal(1, healed);
         Assert.Equal(91, unit.RemainingHitPoints);
@@ -216,21 +213,16 @@ public sealed class BattleTests
     public void Heal_CapsAtBattleStartMaximumAndReturnsOnlyEffectiveHealing()
     {
         var unit = Unit("ally", BattleSide.Player, new(0, 0), count: 10, hp: 10);
-        var damage = typeof(BattleUnit).GetMethod("ApplyDamage", System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic)!;
-        var heal = typeof(BattleUnit).GetMethod("Heal", System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic)!;
-        damage.Invoke(unit, [3L]);
-
-        var healed = (int)heal.Invoke(unit, [10])!;
+        unit.ApplyDamage(3);
+        var healed = unit.Heal(10);
 
         Assert.Equal(3, healed);
         Assert.Equal(100, unit.RemainingHitPoints);
-        Assert.Equal(0, (int)heal.Invoke(unit, [int.MaxValue])!);
+        Assert.Equal(0, unit.Heal(int.MaxValue));
 
         var large = Unit("large", BattleSide.Player, new(1, 0), count: 1, hp: int.MaxValue);
-        damage.Invoke(large, [1L]);
-        Assert.Equal(1, (int)heal.Invoke(large, [int.MaxValue])!);
+        large.ApplyDamage(1);
+        Assert.Equal(1, large.Heal(int.MaxValue));
         Assert.Equal(int.MaxValue, large.RemainingHitPoints);
     }
 
@@ -626,8 +618,7 @@ public sealed class BattleTests
             ability: UnitAbility.HealAlly, unitTypeId: healerType);
         var ally = Unit("ally", BattleSide.Player, new(1, 0));
         var enemy = Unit("enemy", BattleSide.Enemy, new(2, 0));
-        typeof(BattleUnit).GetMethod("ApplyDamage", System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic)!.Invoke(ally, [10L]);
+        ally.ApplyDamage(10);
         var battle = CreateBattle(healer, ally, enemy);
         battle.StartRound();
         Assert.True(battle.TryHeal(healer.Id, ally.Id));

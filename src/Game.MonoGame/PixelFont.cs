@@ -17,10 +17,12 @@ internal sealed class PixelFont(PixelCanvas canvas)
             if (character == '\n') { y += 10 * scale; x = origin; continue; }
             if (GetGlyph(character) is { } rows)
             {
+                // Keep the seven-row capitals on one baseline. Accents extend above it.
+                var top = y - (rows.Count - 7) * scale;
                 for (var row = 0; row < rows.Count; row++)
                     for (var col = 0; col < rows[row].Length; col++)
                         if (rows[row][col] == '1')
-                            canvas.Rect(x + col * scale, y + row * scale, scale, scale, color);
+                            canvas.Rect(x + col * scale, top + row * scale, scale, scale, color);
             }
             else if (character != ' ')
                 canvas.Frame(x, y, 5 * scale, 7 * scale, color, scale);
@@ -39,11 +41,11 @@ internal sealed class PixelFont(PixelCanvas canvas)
         Add('Г', "11111/10000/10000/10000/10000/10000/10000");
         Add('Д', "00110/01010/01010/01010/01010/11111/10001");
         Add('Е', "11111/10000/10000/11110/10000/10000/11111");
-        Add('Ё', "01010/00000/11111/10000/11110/10000/11111");
+        result['Ё'] = ["01010", "00000", .. result['Е']];
         Add('Ж', "10101/10101/10101/01110/10101/10101/10101");
         Add('З', "11110/00001/00001/01110/00001/00001/11110");
         Add('И', "10001/10001/10011/10101/11001/10001/10001");
-        Add('Й', "01010/00100/10001/10011/10101/11001/10001");
+        result['Й'] = ["01010", "00100", .. result['И']];
         Add('К', "10001/10010/10100/11000/10100/10010/10001");
         Add('Л', "00111/01001/01001/01001/10001/10001/10001");
         Add('М', "10001/11011/10101/10101/10001/10001/10001");
@@ -107,6 +109,7 @@ internal sealed class PixelFont(PixelCanvas canvas)
         Add('*', "00000/10101/01110/11111/01110/10101/00000");
         Add('>', "10000/01000/00100/00010/00100/01000/10000");
         Add('?', "01110/10001/00001/00010/00100/00000/00100");
+        Add('%', "11001/11001/00010/00100/01000/10011/10011");
         return result;
     }
 }

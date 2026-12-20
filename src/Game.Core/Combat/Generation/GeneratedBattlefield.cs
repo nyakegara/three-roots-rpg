@@ -6,17 +6,18 @@ namespace Game.Core.Combat.Generation;
 public sealed class GeneratedBattlefield
 {
     public int Seed { get; }
-    public bool IsMountainOutpost { get; }
+    public BattlefieldTerrain Terrain { get; }
+    public bool IsMountainOutpost => Terrain == BattlefieldTerrain.Mountain;
     public BattleMap Map { get; }
     public IReadOnlyList<BattlefieldProp> Props { get; }
     public HexCoord PlayerStart { get; }
     public HexCoord EnemyStart { get; }
 
     internal GeneratedBattlefield(int seed, BattleMap map, IEnumerable<BattlefieldProp> props,
-        HexCoord playerStart, HexCoord enemyStart, bool isMountainOutpost = false)
+        HexCoord playerStart, HexCoord enemyStart, BattlefieldTerrain terrain = BattlefieldTerrain.Forest)
     {
         Seed = seed;
-        IsMountainOutpost = isMountainOutpost;
+        Terrain = terrain;
         Map = map;
         Props = Array.AsReadOnly(props.ToArray());
         PlayerStart = playerStart;

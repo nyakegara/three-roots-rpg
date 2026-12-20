@@ -41,5 +41,5 @@ internal static class BattleUnitSpriteLayout
     };
 
     public static Rectangle CountBounds(string label, Point center) =>
-        new(center.X + 12, center.Y + 12, label.Length * 6 + 8, 13);
+        new(center.X + 9, center.Y + 9, label.Length * 12 + 8, 20);
 }

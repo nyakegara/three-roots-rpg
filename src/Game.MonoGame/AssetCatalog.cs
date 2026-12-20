@@ -81,6 +81,15 @@ internal sealed class AssetCatalog : IDisposable
     public AssetCatalog(GraphicsDevice device, int mapPixelSize = 0, string mapDetailStyle = "original",
         bool loadHumanBorder = false)
     {
+        LoadTextures(device, mapPixelSize, loadHumanBorder);
+        if (mapDetailStyle != "original") ApplyIslandDetail(mapDetailStyle);
+        LoadIdleSprites(device);
+        LoadActionSprites(device);
+        LoadHeroWalks(device);
+    }
+
+    private void LoadTextures(GraphicsDevice device, int mapPixelSize, bool loadHumanBorder)
+    {
         foreach (var key in new[] { FloraHero, HumanHero, UndeadHero, HumanGuard, Rock,
                      FloraPortrait, HumanPortrait, UndeadPortrait,
                      HumanCommanderPortrait, HumanCaretakerPortrait, HumanScribePortrait,
@@ -121,7 +130,9 @@ internal sealed class AssetCatalog : IDisposable
                      RootGreenhouse, SunnyClearing, SporeCircle,
                      "poi.human.camp", "poi.human.cathedral", "poi.undead.hut", "poi.undead.crypt",
                      HumanBellHouse, HumanOldCustoms, HumanOrderBarracks, UndeadBurialYard,
-                     BattlefieldForestDay, BattlefieldForestNight })
+                     BattlefieldForestDay, BattlefieldForestNight,
+                     "battlefield.crypt", "battlefield.flood", "battlefield.grove", "battlefield.cemetery",
+                     "battlefield.citadel", "battlefield.coast", "battlefield.ridge", "battlefield.ash", "battlefield.pasture" })
         {
             if (key is HumanBorderGround or HumanBorderDamEdit && !loadHumanBorder) continue;
             var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", key + ".png");
@@ -153,36 +164,44 @@ internal sealed class AssetCatalog : IDisposable
                 System.Diagnostics.Trace.TraceWarning("Cannot load art '{0}': {1}", path, exception.Message);
             }
         }
+    }
 
-        if (mapDetailStyle != "original")
+    private void ApplyIslandDetail(string mapDetailStyle)
+    {
+        var keys = new[] { FloraIslandNorthWest, FloraIslandNorthEast,
+            FloraIslandSouthWest, FloraIslandSouthEast };
+        if (keys.All(_textures.ContainsKey))
         {
-            var keys = new[] { FloraIslandNorthWest, FloraIslandNorthEast,
-                FloraIslandSouthWest, FloraIslandSouthEast };
-            if (keys.All(_textures.ContainsKey))
+            var textures = keys.Select(key => _textures[key].Texture).ToArray();
+            var width = textures[0].Width;
+            var height = textures[0].Height;
+            if (textures.All(texture => texture.Width == width && texture.Height == height))
             {
-                var textures = keys.Select(key => _textures[key].Texture).ToArray();
-                var width = textures[0].Width;
-                var height = textures[0].Height;
-                if (textures.All(texture => texture.Width == width && texture.Height == height))
-                {
-                    var tiles = textures.Select(texture => {
-                        var data = new Color[width * height];
-                        texture.GetData(data);
-                        return data;
-                    }).ToArray();
-                    // Filter the assembled island so internal joins use their actual neighbours.
-                    MapDetailFilter.ApplyTiles(tiles, width, height, mapDetailStyle);
-                    for (var index = 0; index < textures.Length; index++) textures[index].SetData(tiles[index]);
-                }
+                var tiles = textures.Select(texture => {
+                    var data = new Color[width * height];
+                    texture.GetData(data);
+                    return data;
+                }).ToArray();
+                // Filter the assembled island so internal joins use their actual neighbours.
+                MapDetailFilter.ApplyTiles(tiles, width, height, mapDetailStyle);
+                for (var index = 0; index < textures.Length; index++) textures[index].SetData(tiles[index]);
             }
         }
+    }
 
+    private static string AnimationPath(string key)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", key + ".png");
+        var revised = Path.ChangeExtension(path, "v2.png");
+        return File.Exists(revised) ? revised : path;
+    }
+
+    private void LoadIdleSprites(GraphicsDevice device)
+    {
         foreach (var key in new[] { "unit.flora.thorn-guard.idle", "unit.human.militia.idle",
                      "unit.human.banner-knight.idle", "unit.human.inquisitor.idle" })
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", key + ".png");
-            var revised = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", key + ".v2.png");
-            if (File.Exists(revised)) path = revised;
+            var path = AnimationPath(key);
             if (!File.Exists(path)) continue;
             try
             {
@@ -200,6 +219,10 @@ internal sealed class AssetCatalog : IDisposable
                 System.Diagnostics.Trace.TraceWarning("Cannot load idle art '{0}': {1}", path, exception.Message);
             }
         }
+    }
+
+    private void LoadActionSprites(GraphicsDevice device)
+    {
         foreach (var key in new[] { "unit.flora.sprout.actions", "unit.flora.thorn-guard.actions",
                      "unit.flora.ember-bloom.actions", "unit.flora.pod-slinger.actions",
                      "unit.flora.root-warden.actions", "unit.human.militia.actions", "unit.human.longbow.actions",
@@ -208,9 +231,7 @@ internal sealed class AssetCatalog : IDisposable
                      "unit.undead.silat.actions", "unit.undead.nachzehrer.actions",
                      "unit.undead.vetala.actions", "unit.undead.asura-preta.actions" })
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", key + ".png");
-            var revised = Path.ChangeExtension(path, "v2.png");
-            if (File.Exists(revised)) path = revised;
+            var path = AnimationPath(key);
             if (!File.Exists(path)) continue;
             try
             {
@@ -242,6 +263,10 @@ internal sealed class AssetCatalog : IDisposable
                 System.Diagnostics.Trace.TraceWarning("Cannot load action art '{0}': {1}", path, exception.Message);
             }
         }
+    }
+
+    private void LoadHeroWalks(GraphicsDevice device)
+    {
         foreach (var faction in new[] { "flora", "human", "undead" })
         {
             var heroPath = Path.Combine(AppContext.BaseDirectory, "Content", "art", "animations", $"hero.{faction}.walk.png");

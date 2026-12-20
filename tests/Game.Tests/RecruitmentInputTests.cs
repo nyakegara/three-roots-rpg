@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using CampaignHero = Game.Core.Characters.Hero;
 using Game.Core.Content;
 using Game.Core.Economy;
@@ -63,8 +62,8 @@ public sealed class RecruitmentInputTests
         var site = new RecruitmentSite("grove", [offer]);
         var catalog = UnitCatalog.Load(Path.Combine(AppContext.BaseDirectory, "content", "units", "units.json")).Catalog!;
         // Input does not access the GPU. Supply inert rendering dependencies without creating a window.
-        var canvas = (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas));
-        var assets = (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog));
+        var canvas = ScreenTestResources.CreateCanvas();
+        var assets = ScreenTestResources.CreateAssets();
         return (new RecruitmentScreen(canvas, hero, site, catalog, assets, "Роща", close ?? (() => { }),
             initialMouse: mouse, initialKeyboard: keyboard), hero, offer);
     }

@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Game.Core.Campaigns;
 using Game.Core.Combat;
 using Game.Core.Combat.AI;
@@ -40,15 +39,12 @@ public sealed class CampaignScreenFlowTests
             Assert.StartsWith("undead.", unit.UnitTypeId, StringComparison.Ordinal));
 
         var battleScreen = new BattleScreen(
-            (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
-            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)), units, session,
+            ScreenTestResources.CreateCanvas(),
+            ScreenTestResources.CreateAssets(), units, session,
             () => campaign.ResolveEncounter(session), () => { }, default, default);
-        var hud = typeof(BattleScreen).GetField("_hud", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(battleScreen)!;
-        Assert.Equal("edric", hud.GetType().GetProperty("HeroId")!.GetValue(hud));
-        var factionProperty = hud.GetType().GetProperty("HeroFactionId");
-        Assert.NotNull(factionProperty);
-        Assert.Equal("undead", factionProperty!.GetValue(hud));
+        var hud = Field<Game.MonoGame.Rendering.BattleHud>(battleScreen, "_hud");
+        Assert.Equal("edric", hud.HeroId);
+        Assert.Equal("undead", hud.HeroFactionId);
     }
 
     [Fact]
@@ -58,8 +54,8 @@ public sealed class CampaignScreenFlowTests
         var units = UnitCatalog.Load(Path.Combine(root, "units", "units.json")).Catalog!;
         var definition = new CampaignLoader(units).Load(Path.Combine(root, "campaigns", "human-01.json")).Definition!;
         var screen = new ExplorationScreen(
-            (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
-            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)), definition, units);
+            ScreenTestResources.CreateCanvas(),
+            ScreenTestResources.CreateAssets(), definition, units);
         var campaign = Field<Campaign>(screen, "_campaign");
         Assert.True(campaign.ApplyChoice("citadel-briefing", "begin").Success);
         Assert.True(campaign.TryRestoreProgress(new CampaignProgressSnapshot(["silent-ford"], false)));
@@ -116,8 +112,8 @@ public sealed class CampaignScreenFlowTests
         var units = UnitCatalog.Load(Path.Combine(root, "units", "units.json")).Catalog!;
         var definition = new CampaignLoader(units).Load(Path.Combine(root, "campaigns", "flora-01.json")).Definition!;
         var screen = new ExplorationScreen(
-            (PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
-            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)), definition, units);
+            ScreenTestResources.CreateCanvas(),
+            ScreenTestResources.CreateAssets(), definition, units);
         var campaign = Field<Campaign>(screen, "_campaign");
         var map = Field<WorldMap>(screen, "_map");
         var travel = Field<AdventureTravel>(screen, "_travel");
@@ -193,11 +189,7 @@ public sealed class CampaignScreenFlowTests
     {
         var questScreen = Field<QuestChoiceScreen?>(screen, "_questScreen");
         Assert.NotNull(questScreen);
-        var playback = typeof(QuestChoiceScreen).GetField("_playback", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(questScreen)!;
-        var dialogue = (Game.Core.Campaigns.QuestDialogue)playback.GetType()
-            .GetProperty("Dialogue")!.GetValue(playback)!;
-        for (var line = 0; line < dialogue.Lines.Count; line++) Press(screen, Keys.Enter);
+        for (var line = 0; line < questScreen.DialogueLineCount; line++) Press(screen, Keys.Enter);
     }
 
     // Keep the pointer off the battlefield: these tests exercise keyboard/modal flow,

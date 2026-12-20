@@ -26,7 +26,7 @@ public static class MountainOutpostBattlefield
         }
 
         return new GeneratedBattlefield(seed, new BattleMap(tiles), props,
-            At(3, 3), At(9, 2), isMountainOutpost: true);
+            At(3, 3), At(9, 2), BattlefieldTerrain.Mountain);
     }
 
     private static HexCoord At(int column, int row) => new(column - row / 2, row);

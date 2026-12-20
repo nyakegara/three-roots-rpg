@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Numerics;
 using Game.Core.Campaigns;
 using Game.Core.Content;
@@ -32,7 +31,7 @@ public sealed class ExplorationFlowTests
         var clicked = new MouseState((int)marker.X, (int)marker.Y, 0, ButtonState.Pressed,
             ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
         screen.Update(clicked, default, 0.016f);
-        Assert.Equal(point.Id, Field<Game.Core.World.WorldPointOfInterest>(screen, "_travelPoint")?.Id);
+        Assert.Equal(point.Id, screen.DestinationId);
         screen.Update(Pointer(clicked.X, clicked.Y), default, 0.016f);
         screen.Update(clicked, default, 0.016f);
         for (var step = 0; step < 1000 && travel.IsMoving; step++) screen.Update(Pointer(), default, 0.1f);
@@ -138,11 +137,7 @@ public sealed class ExplorationFlowTests
     {
         var questScreen = Field<QuestChoiceScreen>(screen, "_questScreen");
         if (questScreen is null) return;
-        var playback = typeof(QuestChoiceScreen).GetField("_playback", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(questScreen)!;
-        var dialogue = (Game.Core.Campaigns.QuestDialogue)playback.GetType()
-            .GetProperty("Dialogue")!.GetValue(playback)!;
-        var lineCount = dialogue.Lines.Count;
+        var lineCount = questScreen.DialogueLineCount;
         for (var line = alreadyRead; line < lineCount; line++)
         {
             screen.Update(Pointer(), default, 0.016f);
@@ -163,7 +158,7 @@ public sealed class ExplorationFlowTests
         var units = UnitCatalog.Load(Path.Combine(root, "units", "units.json")).Catalog!;
         var definition = new CampaignLoader(units).Load(Path.Combine(root, "campaigns", "flora-01.json")).Definition!;
         // Input and state transitions do not draw: avoid creating a GPU/window in these tests.
-        return new((PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
-            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)), definition, units);
+        return new(ScreenTestResources.CreateCanvas(),
+            ScreenTestResources.CreateAssets(), definition, units);
     }
 }

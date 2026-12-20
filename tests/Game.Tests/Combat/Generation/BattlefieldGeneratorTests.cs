@@ -84,9 +84,10 @@ public sealed class BattlefieldGeneratorTests
     [Fact]
     public void Generate_ManySeeds_AllPassableCellsAreReachable()
     {
+        foreach (var terrain in Enum.GetValues<BattlefieldTerrain>())
         foreach (var seed in Seeds())
         {
-            var field = _generator.Generate(seed);
+            var field = _generator.Generate(seed, terrain);
             var visited = new HashSet<HexCoord> { field.PlayerStart };
             var queue = new Queue<HexCoord>();
             queue.Enqueue(field.PlayerStart);
@@ -96,6 +97,36 @@ public sealed class BattlefieldGeneratorTests
                         queue.Enqueue(neighbor);
             Assert.Equal(field.Map.Tiles.Count(t => t.IsPassable), visited.Count);
             Assert.Contains(field.EnemyStart, visited);
+        }
+    }
+
+    [Fact]
+    public void ThemedFields_RespectTerrainAndSight()
+    {
+        foreach (var terrain in Enum.GetValues<BattlefieldTerrain>())
+        foreach (var seed in Enumerable.Range(1, 24))
+        {
+            var field = _generator.Generate(seed, terrain);
+            Assert.Equal(terrain, field.Terrain);
+            if (field.IsMountainOutpost) continue; // Authored pass with its own starting positions.
+            foreach (var t in field.Map.Tiles)
+            {
+                var column = t.Coordinate.Q + t.Coordinate.R / 2;
+                if (column <= 2 || column >= 9)
+                    Assert.True(t.IsPassable && t.Height == 0 && !t.HasCover);
+                if (terrain is BattlefieldTerrain.Crypt or BattlefieldTerrain.Flood)
+                    Assert.Equal(0, t.Height);
+                if (terrain is BattlefieldTerrain.Crypt or BattlefieldTerrain.Flood or BattlefieldTerrain.Citadel
+                    or BattlefieldTerrain.Cemetery or BattlefieldTerrain.Grove && t.Coordinate.R is 3 or 4)
+                    Assert.True(t.IsPassable && t.Height == 0);
+                var kind = field.Props.SingleOrDefault(p => p.Coordinate == t.Coordinate)?.Kind;
+                Assert.Equal(kind is BattlefieldPropKind.Shrub or BattlefieldPropKind.Reeds, t.HasCover);
+                Assert.Equal(kind is null || t.HasCover, t.IsPassable);
+                Assert.Equal(kind is BattlefieldPropKind.Pillar or BattlefieldPropKind.Rock or BattlefieldPropKind.Headstone,
+                    t.BlocksLineOfSight);
+                if (terrain == BattlefieldTerrain.Crypt)
+                    Assert.True(kind is null or BattlefieldPropKind.Pillar or BattlefieldPropKind.Rubble);
+            }
         }
     }
 

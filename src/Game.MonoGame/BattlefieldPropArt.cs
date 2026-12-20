@@ -20,6 +20,11 @@ internal static class BattlefieldPropArt
 
     public static void Draw(PixelCanvas canvas, AssetCatalog assets, BattlefieldPropKind kind, int x, int y)
     {
+        if (kind is not (BattlefieldPropKind.Rock or BattlefieldPropKind.FallenLog or BattlefieldPropKind.Shrub))
+        {
+            DrawLandmark(canvas, kind, x, y);
+            return;
+        }
         var (key, width, height, radius) = kind switch
         {
             BattlefieldPropKind.Rock => ("battle.prop.rock", 52, 34, 21),
@@ -100,4 +105,62 @@ internal static class BattlefieldPropArt
         canvas.Rect(x + 4, y - 2, 4, 3, new Color(124, 145, 58));
         canvas.Rect(x - 2, y + 3, 4, 3, new Color(53, 91, 37));
     }
+
+    private static void DrawLandmark(PixelCanvas canvas, BattlefieldPropKind kind, int x, int y)
+    {
+        var ink = new Color(34, 28, 37);
+        var stone = new Color(121, 115, 122);
+        var edge = new Color(194, 179, 152);
+        void Block(int left, int top, int w, int h, Color fill, Color light)
+        {
+            canvas.Rect(x + left, y + top, w, h, ink);
+            canvas.Rect(x + left + 2, y + top + 2, w - 4, h - 4, fill);
+            canvas.Rect(x + left + 2, y + top + 2, w - 5, 2, light);
+            canvas.Rect(x + left + w - 7, y + top + 4, 5, h - 6, ink * .42f);
+        }
+        Shadow(canvas, x + 3, y + 10, 23, 6, .48f);
+        switch (kind)
+        {
+            case BattlefieldPropKind.Pillar:
+                Block(-20, 1, 40, 12, stone, edge);
+                Block(-14, -33, 28, 38, stone, edge);
+                for (int i = -10; i < 7; i += 6)
+                    canvas.Rect(x + i, y - 28, 2, 29, edge * .45f);
+                Block(-18, -38, 36, 11, stone, edge);
+                Block(-21, -44, 42, 10, stone, edge);
+                break;
+            case BattlefieldPropKind.Headstone:
+                Block(-17, 3, 34, 11, stone, edge);
+                Block(-13, -25, 26, 33, stone, edge);
+                Block(-9, -30, 18, 9, stone, edge);
+                canvas.Rect(x - 6, y - 16, 11, 3, ink);
+                canvas.Rect(x - 2, y - 20, 3, 15, ink);
+                canvas.Rect(x - 16, y + 8, 11, 4, new Color(91, 109, 54));
+                break;
+            case BattlefieldPropKind.Crate:
+                Block(-19, -19, 38, 32, new Color(134, 78, 42), new Color(233, 172, 92));
+                for (int i = -12; i <= 12; i += 6) canvas.Rect(x + i, y - 15, 2, 25, ink * .4f);
+                for (int i = -1; i <= 1; i += 2)
+                    canvas.Line(new(x - 15, y - 3 + i * 12), new(x + 15, y - 3 - i * 12), new Color(201, 140, 70), 4);
+                canvas.Frame(x - 17, y - 17, 34, 28, new Color(179, 119, 62), 2);
+                break;
+            case BattlefieldPropKind.Rubble:
+                Block(-22, -9, 24, 16, stone, edge);
+                Block(-8, -15, 21, 14, stone, edge);
+                Block(4, -4, 19, 15, stone, edge);
+                Block(-12, 0, 15, 13, stone, edge);
+                break;
+            case BattlefieldPropKind.Reeds:
+                for (var i = -6; i <= 6; i++)
+                {
+                    var top = y - 10 - (i + 6) * 13 % 19;
+                    canvas.Line(new(x + i * 3, y + 9), new(x + i * 4, top), ink, 4);
+                    canvas.Line(new(x + i * 3, y + 8), new(x + i * 4, top),
+                        i % 2 == 0 ? new Color(195, 164, 73) : new Color(130, 146, 57), 2);
+                    if (i % 3 == 0) canvas.Rect(x + i * 4 - 2, top - 4, 4, 9, new Color(111, 58, 31));
+                }
+                break;
+        }
+    }
+
 }

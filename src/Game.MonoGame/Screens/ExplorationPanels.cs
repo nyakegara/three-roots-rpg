@@ -13,6 +13,44 @@ internal enum ExplorationPanelKind { None, Map, Journal }
 /// <summary>Read-only campaign reference panels; movement and quest choices stay in ExplorationScreen.</summary>
 internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
 {
+    public ExplorationPanelKind ActivePanel { get; set; }
+
+    public bool HandleInput(Campaign? campaign, MouseState mouse, bool clicked,
+        KeyboardState keyboard, KeyboardState previous)
+    {
+        bool Pressed(Keys key) => keyboard.IsKeyDown(key) && !previous.IsKeyDown(key);
+
+        if (ActivePanel != ExplorationPanelKind.None)
+        {
+            var escapePressed = Pressed(Keys.Escape) ||
+                                Pressed(Keys.Back);
+            if (ActivePanel == ExplorationPanelKind.Journal && HasQuestDetails && escapePressed)
+            {
+                CloseQuestDetails();
+            }
+            else if (escapePressed ||
+                clicked && ExplorationPanels.CloseButton.Contains(mouse.Position) ||
+                ActivePanel == ExplorationPanelKind.Map && Pressed(Keys.M) ||
+                ActivePanel == ExplorationPanelKind.Journal && Pressed(Keys.J))
+                ActivePanel = ExplorationPanelKind.None;
+            else if (ActivePanel == ExplorationPanelKind.Map &&
+                     Pressed(Keys.Tab)) MapSidebar = !MapSidebar;
+            else if (Pressed(Keys.M)) ActivePanel = ExplorationPanelKind.Map;
+            else if (Pressed(Keys.J)) ActivePanel = ExplorationPanelKind.Journal;
+            if (ActivePanel == ExplorationPanelKind.Journal)
+                UpdateJournalInput(campaign, mouse.Position, mouse.ScrollWheelValue, clicked);
+            return true;
+        }
+
+        if (Pressed(Keys.M) ||
+            clicked && ExplorationHud.MapButton.Contains(mouse.Position))
+            ActivePanel = ExplorationPanelKind.Map;
+        else if (Pressed(Keys.J) ||
+                 clicked && ExplorationHud.JournalButton.Contains(mouse.Position))
+            ActivePanel = ExplorationPanelKind.Journal;
+        return ActivePanel != ExplorationPanelKind.None;
+    }
+
     public static readonly Rectangle CloseButton = new(1086, 67, 66, 38);
     private static readonly Rectangle MapArea = new(110, 123, 1060, 462);
     private static readonly Color Wood = new(42, 31, 23);

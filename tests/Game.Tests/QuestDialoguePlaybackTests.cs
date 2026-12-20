@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Game.Core.Campaigns;
 using Game.MonoGame;
 using Game.MonoGame.Screens;
@@ -151,13 +150,11 @@ public sealed class QuestDialoguePlaybackTests
     [Fact]
     public void ActorSlotsStayInsideTheWindowForNineParticipants()
     {
-        var actorBounds = typeof(QuestChoiceScreen).GetMethod("ActorBounds",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         var window = new Microsoft.Xna.Framework.Rectangle(0, 0, 1280, 720);
 
         for (var index = 0; index < 9; index++)
         {
-            var bounds = (Microsoft.Xna.Framework.Rectangle)actorBounds.Invoke(null, [index, 9])!;
+            var bounds = DialogueStage.ActorBounds(index, 9);
             Assert.True(window.Contains(bounds), $"Participant {index} is outside the window: {bounds}.");
         }
     }
@@ -171,9 +168,7 @@ public sealed class QuestDialoguePlaybackTests
     [InlineData(3, 2, 896)]
     public void ChapterTwoActorSlotsUseOnePixelScaleAndSharedPanelBaseline(int count, int index, int x)
     {
-        var actorBounds = typeof(QuestChoiceScreen).GetMethod("ActorBounds",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        var bounds = (Microsoft.Xna.Framework.Rectangle)actorBounds.Invoke(null, [index, count])!;
+        var bounds = DialogueStage.ActorBounds(index, count);
 
         Assert.Equal(new Microsoft.Xna.Framework.Rectangle(x, 138, 224, 288), bounds);
         Assert.Equal(426, bounds.Bottom);
@@ -192,10 +187,10 @@ public sealed class QuestDialoguePlaybackTests
     [InlineData("gardener")]
     public void FullLengthActorsHideLowerLegsBehindPanel(string actor)
     {
-        Assert.Equal(426, QuestChoiceScreen.StagePlacement(0, 2, "vn.actor.edric").Bounds.Bottom);
+        Assert.Equal(426, DialogueStage.StagePlacement(0, 2, "vn.actor.edric").Bounds.Bottom);
         foreach (var count in new[] { 2, 3 })
         {
-            var (bounds, scale) = QuestChoiceScreen.StagePlacement(count - 1, count, "vn.actor." + actor);
+            var (bounds, scale) = DialogueStage.StagePlacement(count - 1, count, "vn.actor." + actor);
             Assert.Equal(40 * scale, bounds.Bottom - 426);
             Assert.Equal(0, bounds.X % scale);
             Assert.Equal(0, bounds.Y % scale);
@@ -205,8 +200,8 @@ public sealed class QuestDialoguePlaybackTests
     [Fact]
     public void SquashGuideSharesLiarasStageHeightAndHidesRootsBelowThePanel()
     {
-        var guide = QuestChoiceScreen.StagePlacement(1, 2, "unit.flora.thorn-guard").Bounds;
-        var liara = QuestChoiceScreen.StagePlacement(0, 2, "hero.flora").Bounds;
+        var guide = DialogueStage.StagePlacement(1, 2, "unit.flora.thorn-guard").Bounds;
+        var liara = DialogueStage.StagePlacement(0, 2, "hero.flora").Bounds;
         Assert.InRange(guide.Top, liara.Top, liara.Top + 4);
         Assert.Equal(138, guide.Bottom - 426);
         Assert.Equal(liara.Right, guide.Left);
@@ -216,7 +211,7 @@ public sealed class QuestDialoguePlaybackTests
     [Fact]
     public void LiaraKeepsStaffVisibleAndLowerQuarterBehindDialoguePanel()
     {
-        var (bounds, scale) = QuestChoiceScreen.StagePlacement(1, 3, "hero.flora");
+        var (bounds, scale) = DialogueStage.StagePlacement(1, 3, "hero.flora");
 
         Assert.Equal(360, bounds.Width);
         Assert.Equal(480, bounds.Height);
@@ -236,25 +231,25 @@ public sealed class QuestDialoguePlaybackTests
             new DialogueParticipant("morwen", "Морвен", "portrait.undead", actorSpriteKey: "vn.actor.morwen")
         };
 
-        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(0, cast, "edric"));
-        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(1, cast, "edric"));
-        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(2, cast, "edric"));
+        Assert.False(DialogueStage.ShouldFlipStageActor(0, cast, "edric"));
+        Assert.True(DialogueStage.ShouldFlipStageActor(1, cast, "edric"));
+        Assert.True(DialogueStage.ShouldFlipStageActor(2, cast, "edric"));
 
-        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(0, cast, "morwen"));
-        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(1, cast, "morwen"));
-        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(2, cast, "morwen"));
+        Assert.False(DialogueStage.ShouldFlipStageActor(0, cast, "morwen"));
+        Assert.False(DialogueStage.ShouldFlipStageActor(1, cast, "morwen"));
+        Assert.True(DialogueStage.ShouldFlipStageActor(2, cast, "morwen"));
 
-        Assert.False(QuestChoiceScreen.ShouldFlipStageActor(0, cast, "caretaker"));
-        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(1, cast, "caretaker"));
-        Assert.True(QuestChoiceScreen.ShouldFlipStageActor(2, cast, "caretaker"));
-        Assert.True(QuestChoiceScreen.ShouldFlipSpeakerAvatar(1, cast, "caretaker"));
+        Assert.False(DialogueStage.ShouldFlipStageActor(0, cast, "caretaker"));
+        Assert.True(DialogueStage.ShouldFlipStageActor(1, cast, "caretaker"));
+        Assert.True(DialogueStage.ShouldFlipStageActor(2, cast, "caretaker"));
+        Assert.True(DialogueStage.ShouldFlipSpeakerAvatar(1, cast, "caretaker"));
 
         var legacyCast = new[]
         {
             new DialogueParticipant("edric", "Эдрик", "portrait.human"),
             new DialogueParticipant("witness", "Свидетель", "portrait.human.witness")
         };
-        Assert.False(QuestChoiceScreen.ShouldFlipSpeakerAvatar(1, legacyCast, "witness"));
+        Assert.False(DialogueStage.ShouldFlipSpeakerAvatar(1, legacyCast, "witness"));
     }
 
     private static Quest CreateQuest(int choiceCount) => new("quest", "Scene",
@@ -271,8 +266,8 @@ public sealed class QuestDialoguePlaybackTests
         if (dialogue is not null)
             quest = new Quest(quest.Id, quest.Title, quest.Choices, quest.PointOfInterestId,
                 quest.Narrative, quest.IsOptional, dialogue);
-        return new((PixelCanvas)RuntimeHelpers.GetUninitializedObject(typeof(PixelCanvas)),
-            (AssetCatalog)RuntimeHelpers.GetUninitializedObject(typeof(AssetCatalog)),
+        return new(ScreenTestResources.CreateCanvas(),
+            ScreenTestResources.CreateAssets(),
             quest, choose ?? (_ => { }), () => { }, default, default);
     }
 

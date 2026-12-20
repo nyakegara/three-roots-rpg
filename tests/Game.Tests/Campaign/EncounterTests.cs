@@ -1,4 +1,3 @@
-using System.Reflection;
 using Game.Core.Campaigns;
 using HeroModel = Game.Core.Characters.Hero;
 using Game.Core.Combat;
@@ -27,10 +26,8 @@ public sealed class EncounterTests
         .TryRecruit(hero, new RecruitmentSite("site", [new RecruitmentOffer(type, 1, count)]), type, count).Success);
     private static CampaignBattle Start(Campaign campaign) => Assert.IsType<CampaignBattle>(
         campaign.TryStartEncounter(Point, Point.Coordinate, Catalog()).Session);
-    private static void Damage(BattleUnit unit, long amount) => typeof(BattleUnit)
-        .GetMethod("ApplyDamage", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(unit, [amount]);
-    private static void Convert(BattleUnit unit, BattleSide side) => typeof(BattleUnit)
-        .GetMethod("ConvertTo", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(unit, [side]);
+    private static void Damage(BattleUnit unit, long amount) => unit.ApplyDamage(amount);
+    private static void Convert(BattleUnit unit, BattleSide side) => unit.ConvertTo(side);
     private static void Win(CampaignBattle session)
     {
         foreach (var enemy in session.Battle.Units.Where(u => u.OriginalSide == BattleSide.Enemy))
@@ -260,4 +257,3 @@ public sealed class EncounterTests
             .TryStartEncounter(Point, Point.Coordinate, Catalog()).Success);
     }
 }
-

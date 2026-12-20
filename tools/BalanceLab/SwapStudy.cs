@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Game.Core.Combat;
-using Game.Core.Combat.AI;
 using Game.Core.Combat.Generation;
 using Game.Core.Content;
 using Game.Core.Geometry;
@@ -111,23 +110,7 @@ internal static class SwapStudy
             units.Add(Stack(right[i], $"R{i}", BattleSide.Enemy, new HexCoord(9 - row / 2, row)));
         }
         var battle = new Battle(map, units, new Random(seed * 23 + 1729));
-        var ai = new BattleAi();
-        var actions = 0;
-        while (!battle.IsFinished && battle.Round < RoundLimit && actions++ < 2000)
-        {
-            if (battle.ActiveUnit is null) { battle.StartRound(); continue; }
-            var actor = battle.ActiveUnit;
-            var action = ai.ChooseAction(battle, actor.Id);
-            var applied = action.Type switch
-            {
-                BattleActionType.Attack => battle.Attack(actor.Id, action.TargetId!),
-                BattleActionType.Heal => battle.TryHeal(actor.Id, action.TargetId!),
-                BattleActionType.Move => battle.Move(actor.Id, action.Destination!.Value),
-                BattleActionType.SetAttackMode => battle.TrySetAttackMode(actor.Id, action.Mode!.Value),
-                _ => false
-            };
-            if (!applied) battle.EndActivation();
-        }
+        BattleSimulation.Run(battle, RoundLimit, 2000);
         if (battle.Winner is null) return 0.5;
         var humansArePlayer = swap == 0;
         return (battle.Winner == BattleSide.Player) == humansArePlayer ? 1 : 0;

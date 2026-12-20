@@ -4,11 +4,11 @@ using Microsoft.Xna.Framework;
 
 namespace Game.MonoGame;
 
-/// <summary>Pointy axial projection. Hit testing uses the exact rendered top polygon.</summary>
+/// <summary>Pointy axial projection shared by drawing and mouse picking.</summary>
 internal sealed class HexLayout
 {
     public const float Radius = 50;
-    public float ElevationStep { get; init; } = 2;
+    public const float ElevationStep = 13;
     private const float VerticalCompression = 0.60f;
     // Keep enlarged undead silhouettes inside the field and the complete bottom row
     // above the battle HUD, including stack badges and hover targets.
@@ -30,25 +30,21 @@ internal sealed class HexLayout
 
     public HexCoord? HitTest(Point point, IReadOnlyList<BattleTile> drawOrder)
     {
-        // Frontmost polygons win where raised tiles overlap a neighboring top.
+        // Front rows cover the hidden part of the slope behind them.
+        var halfWidth = MathF.Sqrt(3) * Radius / 2;
         for (var index = drawOrder.Count - 1; index >= 0; index--)
         {
-            var corners = Corners(drawOrder[index]);
-            var inside = true;
-            for (var i = 0; i < corners.Length; i++)
-            {
-                var a = corners[i];
-                var b = corners[(i + 1) % corners.Length];
-                if ((b.X - a.X) * (point.Y - a.Y) - (b.Y - a.Y) * (point.X - a.X) < 0)
-                {
-                    inside = false;
-                    break;
-                }
-            }
-            if (inside)
-                return drawOrder[index].Coordinate;
-        }
+            var tile = drawOrder[index];
+            var center = Center(tile);
+            var dx = Math.Abs(point.X - center.X);
+            if (dx > halfWidth) continue;
 
+            // At the left and right corners the hex is half as tall as at its center.
+            var halfHeight = Radius * VerticalCompression * (1 - dx / (2 * halfWidth));
+            var dy = point.Y - center.Y;
+            if (dy >= -halfHeight && dy <= halfHeight + tile.Height * ElevationStep)
+                return tile.Coordinate;
+        }
         return null;
     }
 }

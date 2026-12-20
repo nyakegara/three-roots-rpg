@@ -111,21 +111,14 @@ public sealed class BattleInteraction
 
     public BattleAction? StepOpponent()
     {
-        if (Battle.IsFinished || Battle.ActiveUnit is not { Side: BattleSide.Enemy } unit)
+        if (Battle.IsFinished || Battle.ActiveUnit is not { Side: BattleSide.Enemy })
             return null;
 
-        var action = _opponent.ChooseAction(Battle, unit.Id);
-        var applied = action.Type switch
+        var action = _opponent.Step(Battle);
+        if (action.Type == BattleActionType.EndActivation)
         {
-            BattleActionType.Move when action.Destination is { } destination => Battle.Move(unit.Id, destination),
-            BattleActionType.Attack when action.TargetId is { } target => Battle.Attack(unit.Id, target),
-            BattleActionType.Heal when action.TargetId is { } ally => Battle.TryHeal(unit.Id, ally),
-            _ => false
-        };
-        if (!applied)
-        {
-            EndActivation();
-            return BattleAction.End();
+            ClearSelection();
+            BeginNextRoundIfNeeded();
         }
         return action;
     }

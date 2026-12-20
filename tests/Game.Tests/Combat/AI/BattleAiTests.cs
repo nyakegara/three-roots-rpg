@@ -7,6 +7,31 @@ namespace Game.Tests.Combat.AI;
 
 public sealed class BattleAiTests
 {
+    [Theory]
+    [InlineData(BattleSide.Player)]
+    [InlineData(BattleSide.Enemy)]
+    public void Step_AttacksThenHandsControlToTheOtherStack(BattleSide first)
+    {
+        var second = first == BattleSide.Player ? BattleSide.Enemy : BattleSide.Player;
+        var actor = new BattleUnit("actor", first, new(0, 0), 2, 20, 2,
+            speed: 8, movement: 1, range: 1, isRanged: false);
+        var target = new BattleUnit("target", second, new(1, 0), 2, 20, 2,
+            speed: 2, movement: 1, range: 1, isRanged: false);
+        var map = new BattleMap([new BattleTile(actor.Position), new BattleTile(target.Position)]);
+        var battle = new Battle(map, [actor, target], new Random(17));
+        var ai = new BattleAi();
+        battle.StartRound();
+
+        var attack = ai.Step(battle);
+        Assert.Equal(BattleActionType.Attack, attack.Type);
+        Assert.Equal(target.Id, attack.TargetId);
+        Assert.True(target.RemainingHitPoints < target.MaximumHitPointsAtBattleStart);
+        Assert.Same(actor, battle.ActiveUnit);
+        Assert.Equal(BattleActionType.EndActivation, ai.Step(battle).Type);
+        Assert.Same(target, battle.ActiveUnit);
+        Assert.Equal(1, battle.Round);
+    }
+
     [Fact]
     public void ChooseAction_HunterAttacksRangedTargetBeforeWeakerMeleeStack()
     {

@@ -1,3 +1,4 @@
+using Game.Core.Campaigns;
 using Game.Core.Combat;
 using Game.Core.Content;
 using Game.Core.Geometry;
@@ -32,138 +33,190 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
         return $"УРОН ДАЛЬН. {ranged} / МОЛОТ {melee}";
     }
 
-    public static readonly Rectangle EndTurnButton = new(1040, 635, 100, 34);
-    public static readonly Rectangle HealButton = new(930, 635, 96, 34);
-    public static readonly Rectangle GridButton = new(1154, 635, 108, 34);
-
+    public static readonly Rectangle EndTurnButton = new(1046, 641, 210, 42);
+    public static readonly Rectangle GridButton = new(814, 623, 103, 37);
+    public static readonly Rectangle AbilityButton = new(924, 623, 114, 37);
+    public static readonly Rectangle RaiseButton = new(814, 666, 224, 36);
     private readonly PixelFont _font = new(canvas);
-    private static readonly Color Shadow = new(27, 24, 16);
-    private static readonly Color Wood = new(46, 37, 26);
-    private static readonly Color Bronze = new(133, 107, 63);
-    private static readonly Color Gold = new(201, 172, 102);
-    private static readonly Color Text = new(221, 211, 174);
-    private static readonly Color Muted = new(164, 158, 129);
-    private static readonly Color Ally = new(145, 176, 101);
-    private static readonly Color Enemy = new(190, 114, 83);
+    private static readonly Color Bronze = new(172, 128, 71);
+    private static readonly Color Gold = new(242, 195, 112);
+    private static readonly Color Text = new(252, 239, 205);
+    private static readonly Color Shadow = new(26, 22, 20);
+    private static readonly Color Ally = new(142, 187, 94);
+    private static readonly Color Enemy = new(221, 107, 81);
+    private Color Background => HeroId switch
+    {
+        "morven" or "undead" => new(39, 26, 47),
+        "edric" or "human" => new(26, 34, 52),
+        _ => new(30, 44, 31)
+    };
+    private Color Accent => HeroId switch
+    {
+        "morven" or "undead" => new(210, 172, 236),
+        "edric" or "human" => new(159, 200, 238),
+        _ => new(182, 217, 129)
+    };
 
     public void Draw(Battle battle, string message, BattleUnit? hoveredUnit, bool healMode, bool showGrid,
-        bool actionInProgress = false)
+        CampaignBattle? session, bool targeting, bool actionInProgress, HexCoord? hoveredCell)
     {
-        DrawRail();
         var active = battle.ActiveUnit;
-        var inspected = hoveredUnit ?? active;
-        var playerTurn = CanIssueCommands(battle, actionInProgress);
-        var canHeal = playerTurn && active is { Ability: UnitAbility.HealAlly } &&
-                      !battle.HasAttacked(active.Id);
-
-        if (inspected is not null)
-        {
-            var name = units.Get(inspected.UnitTypeId)?.Name ?? inspected.UnitTypeId;
-            var prefix = hoveredUnit is null ? "ХОД: " : "ЦЕЛЬ: ";
-            _font.Draw(Shorten(prefix + name, 42), 110, 622, Text, 2);
-            var range = inspected.Ability == UnitAbility.RadiantModes
-                ? BattleRules.HolyFireRange : inspected.Range;
-            var ranged = inspected.IsRanged || inspected.Ability == UnitAbility.RadiantModes;
-            _font.Draw(Shorten($"БОЙЦЫ {inspected.Count} ОЗ {inspected.RemainingHitPoints}/" +
-                inspected.MaximumHitPointsAtBattleStart, 25), 110, 643, Text, 2);
-            var damageScale = inspected.Ability == UnitAbility.RadiantModes ? 1 : 2;
-            _font.Draw(Shorten(AttackDamageLabel(inspected), damageScale == 1 ? 31 : 15),
-                430, 643, Text, damageScale);
-            _font.Draw(inspected.Ability switch
-            {
-                UnitAbility.SacrificePulse => "РАДИУС 4 / -10% ОЗ / A: ВОЛНА",
-                UnitAbility.KnightWard => "ДАЛЬН. УРОН -20%",
-                UnitAbility.Hunter => "УКЛОНЕНИЕ 10%",
-                UnitAbility.HealAlly => $"ЛЕЧЕНИЕ {BattleRules.GetHealingAmount(inspected)} ОЗ",
-                UnitAbility.RadiantModes => $"ОГОНЬ ДО {BattleRules.HolyFireRange} / МОЛОТ РЯДОМ",
-                _ => ranged ? $"ДАЛЬН.{range} (+2 НИЖЕ)" : "БЛИЖНИЙ БОЙ"
-            }, 620, 643, Gold, 2);
-        }
-        else
-            _font.Draw(battle.IsFinished ? "БОЙ ЗАВЕРШЁН" : "НАЧАЛО РАУНДА", 110, 624, Text, 2);
-
-        var sideText = battle.IsFinished ? "ИТОГ" : active?.Side == BattleSide.Player ? "ВАШ ХОД" : "ХОД ВРАГА";
-        _font.Draw(Shorten($"РАУНД {battle.Round}  {sideText}", 21), 660, 622, Gold, 2);
-        _font.Draw(Shorten(message, 65), 110, 660, healMode && canHeal ? Gold : Text, 2);
-
-        DrawInitiative(battle, active);
-        var activation = playerTurn && active is not null
-            ? $"ХОД {active.Movement}: {(battle.HasMoved(active.Id) ? "ИСП." : "ЕСТЬ")}  " +
-              $"АТАКА: {(battle.HasAttacked(active.Id) ? "ИСП." : "ЕСТЬ")}" : "";
-        _font.Draw(activation, 450, 684, Text, 2);
-        _font.Draw(active is { Ability: UnitAbility.SacrificePulse } pulseUnit && playerTurn &&
-                !battle.HasAttacked(pulseUnit.Id)
-                ? "ЛКМ: ПУТЬ   A: УДАРНАЯ ВОЛНА   ESC: ВЫХОД"
-                : "ЛКМ: ПУТЬ / ЦЕЛЬ    ESC: ВЫХОД    N: ДЕНЬ / НОЧЬ",
-            450, 703, Muted, 1);
-
-        DrawButton(HealButton, active?.Ability == UnitAbility.RadiantModes ? "АВТОАТАКА" : "H: ЛЕЧИТЬ",
-            canHeal, canHeal && healMode);
-        DrawButton(EndTurnButton, "ENTER: ХОД", playerTurn, false);
-        DrawButton(GridButton, "G: СЕТКА", true, showGrid);
-        if (healMode && canHeal) _font.Draw("ЛЕЧЕНИЕ: ВЫБЕРИТЕ СОЮЗНИКА", 930, 684, Muted, 1);
-        else if (playerTurn && active?.Ability == UnitAbility.RadiantModes)
-            _font.Draw("АВТО: ОГОНЬ ВДАЛИ / МОЛОТ РЯДОМ", 930, 684, Muted, 1);
-        _font.Draw(actionInProgress ? "ОТРЯД ДЕЙСТВУЕТ" : "ENTER: ЗАВЕРШИТЬ ХОД", 930, 701, Muted, 1);
-    }
-
-    private void DrawRail()
-    {
-        canvas.Rect(0, 610, 1280, 110, Wood);
-        for (var y = 640; y < 712; y += 34)
-            canvas.Rect(0, y, 1280, 1, new Color(35, 30, 22));
-        canvas.Rect(0, 610, 1280, 2, Bronze);
-        canvas.Rect(0, 613, 1280, 1, Gold * 0.6f);
-        canvas.Rect(0, 714, 1280, 3, Bronze);
-        canvas.Rect(0, 718, 1280, 2, Shadow);
-        canvas.Rect(14, 610, 78, 94, Shadow);
-        canvas.Frame(14, 610, 78, 94, Bronze, 2);
-        var portrait = new Rectangle(18, 612, 70, 86);
+        var turn = battle.IsFinished ? "ИТОГ" : active?.Side == BattleSide.Player ? "ВАШ ХОД" : "ХОД ВРАГА";
+        Panel(14, 14, 297, 100);
+        var portrait = new Rectangle(25, 25, 78, 78);
         if (!assets.TryDraw(canvas, AssetCatalog.PortraitKey(HeroId), portrait))
             FantasyArt.DrawPortrait(canvas, portrait, true);
-        _font.Draw(FactionLabel(HeroFactionId), 29, 706, Gold, 1);
+        var hero = HeroId switch { "edric" or "human" => "ЭДРИК", "morven" or "undead" => "МОРВЕН", _ => "ЛИАРА" };
+        _font.Draw(hero, 118, 30, Accent);
+        _font.Draw($"РАУНД {battle.Round}", 118, 56, Text);
+        _font.Draw(turn, 118, 82, Gold);
+        DrawInitiative(battle);
+        DrawRoots(battle);
+
+        canvas.Rect(0, 610, 1280, 110, Shadow);
+        Panel(8, 610, 362, 103);
+        Panel(377, 610, 414, 103);
+        Panel(798, 610, 474, 103);
+        if ((hoveredUnit ?? active) is { } unit)
+        {
+            var destination = hoveredUnit is null && hoveredCell is { } cell && !actionInProgress
+                ? battle.Map.GetTile(cell)?.Height : null;
+            DrawUnit(unit, destination);
+        }
+        DrawMessage(message);
+        var ready = CanIssueCommands(battle, actionInProgress);
+        Button(GridButton, "G СЕТКА", true, showGrid);
+        if (active is { Ability: UnitAbility.HealAlly or UnitAbility.SacrificePulse })
+            Button(AbilityButton, active.Ability == UnitAbility.HealAlly ? "H ЛЕЧИТЬ" : "A ВОЛНА",
+                ready && !targeting && !battle.HasAttacked(active.Id), healMode);
+        if (session is { HasMorwenAbility: true })
+        {
+            var available = ready && !session.MorwenAbilityUsed && session.GetMorwenRaiseOptions().Count > 0;
+            Button(RaiseButton, targeting ? "ESC ОТМЕНА" : session.MorwenAbilityUsed ? "ИСПОЛЬЗОВАНО" : "M ПОДНЯТЬ ПАВШИХ",
+                available || targeting, targeting);
+        }
+        else if (active is not null && ready)
+            _font.Draw($"ХОД {(battle.HasMoved(active.Id) ? "-" : "+")}  АТАКА {(battle.HasAttacked(active.Id) ? "-" : "+")}", 822, 678, Accent);
+        Button(EndTurnButton, active?.Side == BattleSide.Enemy ? "ХОД ВРАГА" : "ЗАВЕРШИТЬ ХОД",
+            ready && !targeting, ready && !targeting);
     }
 
-    private void DrawInitiative(Battle battle, BattleUnit? active)
+    private void DrawUnit(BattleUnit unit, int? destination)
     {
-        _font.Draw("ОЧЕРЕДЬ ХОДА", 110, 675, Muted, 1);
-        var living = battle.RemainingInitiative.Take(8).ToArray();
-        for (var index = 0; index < living.Length; index++)
+        Icon(unit, new Rectangle(20, 621, 76, 80));
+        var name = units.Get(unit.UnitTypeId)?.Name ?? unit.UnitTypeId;
+        Fit(name, 108, 628, 244, unit.Side == BattleSide.Player ? Accent : Enemy);
+        var max = unit.MaximumHitPointsAtBattleStart;
+        Fit($"ОЗ {unit.RemainingHitPoints}/{max}  БОЙЦОВ {unit.Count}", 108, 654, 244, Text);
+        canvas.Rect(108, 679, 240, 8, Shadow);
+        canvas.Rect(109, 680, (int)(238L * unit.RemainingHitPoints / Math.Max(1, max)), 6,
+            unit.Side == BattleSide.Player ? Ally : Enemy);
+        Fit(AttackDamageLabel(unit), 391, 626, 128, Text);
+        _font.Draw($"ХОД {unit.Movement}", 528, 626, Text);
+        var elevation = $"ВЫСОТА {unit.Height}";
+        if (destination is { } height && height != unit.Height) elevation += $" > {height}";
+        Fit(elevation, 624, 626, 154, Text);
+        var ability = unit.Ability switch
         {
-            var unit = living[index];
-            var x = 120 + index * 39;
-            var isActive = active?.Id == unit.Id;
-            var color = unit.Side == BattleSide.Player ? Ally : Enemy;
-            canvas.Rect(x, 685, 34, 28, Shadow);
-            canvas.Frame(x, 685, 34, 28, isActive ? Gold : Bronze, isActive ? 2 : 1);
-            canvas.Rect(x + 3, 688, 2, 21, color);
-            var icon = new Rectangle(x + 7, 687, 22, 19);
-            var definition = units.Get(unit.UnitTypeId);
-            var key = unit.IsHero ? AssetCatalog.HeroKey(HeroId) : definition?.ArtKey ?? AssetCatalog.HumanGuard;
-            if (!assets.TryDrawCropped(canvas, key, icon) &&
-                !assets.TryDrawCropped(canvas, AssetCatalog.HumanGuard, icon))
-            {
-                canvas.Rect(x + 14, 690, 7, 6, Gold);
-                canvas.Rect(x + 11, 696, 13, 8, color);
-            }
+            UnitAbility.SacrificePulse => "УДАРНАЯ ВОЛНА / РАДИУС 4 / -10% ОЗ",
+            UnitAbility.KnightWard => "ДАЛЬНИЙ УРОН -20%",
+            UnitAbility.Hunter => "УКЛОНЕНИЕ 10%",
+            UnitAbility.HealAlly => $"ЛЕЧЕНИЕ +{BattleRules.GetHealingAmount(unit)} ОЗ",
+            UnitAbility.RadiantModes => $"ОГОНЬ ДО {BattleRules.HolyFireRange} / МОЛОТ РЯДОМ",
+            _ => unit.IsRanged ? $"ДАЛЬНОСТЬ {unit.Range} / +2 С ВЫСОТЫ" : "БЛИЖНИЙ БОЙ"
+        };
+        Fit(ability, 391, 647, 384, Accent);
+        canvas.Rect(391, 665, 385, 1, Bronze);
+    }
+
+    private void DrawMessage(string message)
+    {
+        if (message.Length <= 32) { _font.Draw(message, 391, 680, Gold); return; }
+        var y = 673;
+        while (message.Length > 64)
+        {
+            var split = message.LastIndexOf(' ', 64);
+            if (split <= 0) split = 64;
+            _font.Draw(message[..split], 391, y, Text, 1);
+            message = message[split..].TrimStart();
+            y += 12;
+        }
+        _font.Draw(message, 391, y, Text, 1);
+    }
+
+    private void DrawInitiative(Battle battle)
+    {
+        var order = battle.RemainingInitiative.Take(8).ToArray();
+        if (order.Length == 0) return;
+        var width = order.Length * 58 + 19;
+        Panel(1266 - width, 14, width, 82);
+        var x = 1278 - width;
+        foreach (var unit in order)
+        {
+            var active = unit.Id == battle.ActiveUnit?.Id;
+            canvas.Rect(x, 25, 53, 60, Shadow);
+            canvas.Frame(x, 25, 53, 60, active ? Gold : Bronze, active ? 3 : 1);
+            Icon(unit, new Rectangle(x + 4, 28, 45, 52));
+            canvas.Rect(x + 3, 80, 47, 3, unit.Side == BattleSide.Player ? Ally : Enemy);
             var count = unit.Count.ToString();
-            canvas.Rect(x + 7, 705, 25, 7, Shadow);
-            _font.Draw(Shorten(count, 4), x + 7, 705, isActive ? Gold : Text, 1);
+            var scale = count.Length <= 2 ? 2 : 1;
+            var size = count.Length * 6 * scale + 4;
+            canvas.Rect(x + 50 - size, 62, size, 18, Shadow);
+            _font.Draw(count, x + 52 - size, 64, Text, scale);
+            x += 58;
         }
     }
 
-    private void DrawButton(Rectangle bounds, string label, bool enabled, bool selected)
+    private void Icon(BattleUnit unit, Rectangle bounds)
     {
-        canvas.Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height,
-            enabled ? new Color(52, 45, 31) : new Color(38, 33, 26));
-        canvas.Frame(bounds.X, bounds.Y, bounds.Width, bounds.Height,
-            selected ? Gold : enabled ? Bronze : new Color(79, 65, 44), selected ? 2 : 1);
-        if (selected)
-            canvas.Rect(bounds.X + 4, bounds.Bottom - 5, bounds.Width - 8, 1, Gold);
-        var x = bounds.X + (bounds.Width - label.Length * 6 + 1) / 2;
-        _font.Draw(label, x, bounds.Y + 13, enabled ? selected ? Gold : Text : new Color(112, 104, 83), 1);
+        var key = unit.IsHero ? AssetCatalog.HeroKey(HeroId) : units.Get(unit.UnitTypeId)?.ArtKey;
+        if (key is null || !assets.TryDrawCropped(canvas, key, bounds))
+            assets.TryDrawCropped(canvas, AssetCatalog.HumanGuard, bounds);
     }
 
-    private static string Shorten(string text, int maximumLength) =>
-        text.Length <= maximumLength ? text : text[..(maximumLength - 2)] + "..";
+    internal static readonly Color RootActive = new(184, 126, 223);
+    internal static readonly Color RootPending = new(255, 220, 142);
+
+    private void DrawRoots(Battle battle)
+    {
+        var active = battle.ActiveDamageReductionCells.Count > 0;
+        var pending = battle.PendingDamageReductionCells.Count > 0;
+        if (!active && !pending) return;
+        Panel(330, 14, 448, 96);
+        _font.Draw("КОРНИ ЛИАРЫ", 350, 29, Gold);
+        _font.Draw("УРОН ФЛОРЕ -30%", 577, 29, Text);
+        canvas.Rect(349, 51, 410, 1, Bronze);
+        if (active)
+        {
+            canvas.Rect(351, 69, 14, 14, RootActive);
+            _font.Draw("СЕЙЧАС", 375, 69, Text);
+        }
+        if (pending)
+        {
+            var x = active ? 499 : 351;
+            canvas.Frame(x, 69, 14, 14, RootPending, 2);
+            _font.Draw("В СЛЕДУЮЩЕМ РАУНДЕ", x + 24, 69, Text);
+        }
+    }
+
+    private void Fit(string text, int x, int y, int width, Color color) =>
+        _font.Draw(text, x, y, color, text.Length * 12 <= width ? 2 : 1);
+
+    private void Panel(int x, int y, int w, int h)
+    {
+        canvas.Rect(x, y, w, h, Background);
+        canvas.Frame(x, y, w, h, Bronze, 2);
+        foreach (var dx in new[] { x, x + w - 5 })
+            foreach (var dy in new[] { y, y + h - 5 })
+                canvas.Rect(dx, dy, 5, 5, Gold);
+    }
+
+    private void Button(Rectangle bounds, string text, bool enabled, bool selected)
+    {
+        var fill = enabled && selected;
+        canvas.Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height, fill ? Gold : Background);
+        canvas.Frame(bounds.X, bounds.Y, bounds.Width, bounds.Height, enabled ? Gold : Bronze, 2);
+        _font.Draw(text, bounds.Center.X - text.Length * 6, bounds.Center.Y - 7,
+            fill ? Background : enabled ? Text : Bronze);
+    }
 }

@@ -8,6 +8,23 @@ namespace Game.Tests.Content;
 
 public sealed class UndeadCampaignProgressionTests
 {
+    [Fact]
+    public void ArchiveRepliesFollowTheirSpeakersWhenDialogueGrows()
+    {
+        var (definition, _) = LoadUndead();
+        var original = definition.Quests.Single(q => q.Quest.Id == "final-resolution").Quest.Dialogue!;
+        var extra = new DialogueLine(original.Lines[0].SpeakerId, "Ещё одна реплика.");
+        var edited = new QuestDialogue(original.BackgroundKey, original.Participants,
+            [extra, .. original.Lines], original.StageBackgroundKey);
+
+        var archive = edited.WithArchiveText();
+        Assert.Same(extra, archive.Lines[0]);
+        Assert.Contains(archive.Lines, line => line.SpeakerId == "edric" && line.Text.StartsWith("Я помог тебе"));
+        Assert.Contains(archive.Lines, line => line.SpeakerId == "morwen" && line.Text.StartsWith("Скажи. Моего"));
+        Assert.Contains(edited.Lines, line => line.Text.StartsWith("Я вывел часть людей"));
+        Assert.Same(archive, archive.WithArchiveText());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -57,10 +74,8 @@ public sealed class UndeadCampaignProgressionTests
         var savedCampaign = definition.CreateGameState("raise-watch");
         var save = savedCampaign.CreateSave(definition.Id, definition.Map.Id, definition.Map.StartPosition!.Value);
         var screen = new Game.MonoGame.Screens.ExplorationScreen(
-            (Game.MonoGame.PixelCanvas)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
-                typeof(Game.MonoGame.PixelCanvas)),
-            (Game.MonoGame.AssetCatalog)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
-                typeof(Game.MonoGame.AssetCatalog)), definition, units, restoreSave: save,
+            ScreenTestResources.CreateCanvas(),
+            ScreenTestResources.CreateAssets(), definition, units, restoreSave: save,
             inheritedEdricEnding: "stand-with-living");
         var campaign = (Game.Core.Campaigns.Campaign)typeof(Game.MonoGame.Screens.ExplorationScreen)
             .GetField("_campaign", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
