@@ -51,9 +51,9 @@ dotnet run --project src/Game.MonoGame/Game.MonoGame.csproj -- --combat
 
 Расстановка девяти боёв перенесена с твоего скриншота с учётом рамки окна карты. Южные растения сдвинуты на 12 пикселей исходной карты выше метки, чтобы не стоять внутри дерева. Скрытые сюжетные бои появляются по мере доступа.
 
-![Обзор после выбора помощи крестьянам](screenshots/map-encounters-current.png)
+![Обзор после выбора помощи крестьянам](screenshots/map-current-overview.png)
 
-![Вступительный диалог новой кампании](screenshots/guide-introduction-current.png)
+![Вступительный диалог новой кампании](screenshots/island-guide.png)
 
 ## Что прислать при ошибке
 
