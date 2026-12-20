@@ -99,6 +99,8 @@ internal sealed class ExplorationScreen : IGameScreen
     public bool IsCampaignVictory => _campaign?.IsVictory == true;
     internal bool CanPause => _battleScreen?.CanPause ?? !HasOpenModal;
     internal string CampaignId => _map.Id;
+    internal CampaignSlot CurrentSlot(string path) => new(_map.Id, path, DateTime.UtcNow, _hero.Level,
+        _campaign?.CompletedEncounterIds.Count ?? 0, _campaign?.CompletedQuestIds.Count ?? 0, true);
     public bool HasOpenModal => _recruitmentScreen is not null || _encounterScreen is not null ||
                                 _battleScreen is not null || _questScreen is not null ||
                                 _cryptScreen is not null ||

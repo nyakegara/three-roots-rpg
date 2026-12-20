@@ -20,12 +20,21 @@ internal sealed class CampaignSelectScreen : IGameScreen
     private static readonly Color Gold = new(228, 185, 113), Paper = new(255, 239, 205),
         Brass = new(154, 118, 71), Ink = new(20, 19, 25), Muted = new(177, 166, 149);
     private static readonly Rectangle Back = new(536, 621, 208, 44);
-    private enum Page { Home, Cards, Ranking, Achievements, Settings }
+    private enum Page { Home, Cards, Ranking, Achievements, Settings, Saves, ConfirmNew }
     private readonly PixelCanvas _canvas;
     private readonly AssetCatalog _assets;
     private readonly PixelFont _font;
     private readonly CampaignProfileLoadResult _profile;
-    private readonly string? _resume;
+    private readonly IReadOnlyList<CampaignSlot> _slots;
+    private int _saveIndex = -1, _saveOffset;
+    private bool _accept;
+    internal Action<CampaignSlot>? ContinueRun { get; init; }
+    internal bool LoadError { get; set; }
+    private static readonly Rectangle Latest = new(303, 150, 674, 46);
+    private static readonly Rectangle NewGame = new(375, 370, 530, 50);
+    private static readonly Rectangle Cancel = new(375, 438, 530, 50);
+    private static Rectangle SaveRow(int i) => new(268, 213 + 87 * i, 744, 78);
+    private const int VisibleSaves = 4;
     private readonly LeaderboardStore? _scores;
     private readonly Action<string> _start;
     private readonly Action _exit, _toggle;
@@ -42,19 +51,19 @@ internal sealed class CampaignSelectScreen : IGameScreen
     private int Theme => _profile.OpenChapter - 1;
 
     public CampaignSelectScreen(PixelCanvas canvas, AssetCatalog assets, CampaignProfileLoadResult profile,
-        string? resume, LeaderboardStore? scores, Action<string> start, Action exit, Action toggle, Func<bool> fullscreen)
+        IReadOnlyList<CampaignSlot>? slots, LeaderboardStore? scores, Action<string> start, Action exit, Action toggle, Func<bool> fullscreen)
     {
         _canvas = canvas;
         _assets = assets;
         _font = new PixelFont(canvas);
         _profile = profile;
-        _resume = resume;
+        _slots = slots ?? [];
         _scores = scores;
         _start = start;
         _exit = exit;
         _toggle = toggle;
         _fullscreen = fullscreen;
-        _item = resume is null ? 1 : 0;
+        _item = _slots.Count == 0 ? 1 : 0;
         _chapter = Theme;
     }
 
@@ -62,8 +71,14 @@ internal sealed class CampaignSelectScreen : IGameScreen
     {
         var mode = Environment.GetEnvironmentVariable("THREEROOTS_MENU") ?? "cards3";
         var profile = new CampaignProfileLoadResult(true, mode.EndsWith('3'), null, null, [], [], mode.EndsWith('2'));
-        var screen = new CampaignSelectScreen(canvas, assets, profile, null, null, _ => { }, () => { }, () => { }, () => true);
-        screen._page = mode.StartsWith("cards") ? Page.Cards : mode.StartsWith("rank") ? Page.Ranking : Page.Home;
+        CampaignSlot[] samples = [
+            new("undead-01", "", DateTime.UtcNow, 4, 5, 6, true),
+            new("human-01", "", DateTime.UtcNow.AddHours(-2), 3, 3, 5),
+            new("flora-01", "", DateTime.UtcNow.AddDays(-1), 2, 2, 3),
+            new("undead-01", "", DateTime.UtcNow.AddDays(-2), 1, 0, 1)
+        ];
+        var screen = new CampaignSelectScreen(canvas, assets, profile, mode.StartsWith("saves") ? samples : null, null, _ => { }, () => { }, () => { }, () => true);
+        screen._page = mode.StartsWith("saves") ? Page.Saves : mode.StartsWith("cards") ? Page.Cards : mode.StartsWith("rank") ? Page.Ranking : Page.Home;
         return screen;
     }
 
@@ -84,7 +99,14 @@ internal sealed class CampaignSelectScreen : IGameScreen
 
     private void Launch(int i)
     {
-        if (i <= Theme) _start(Chapters[i]);
+        if (i > Theme) return;
+        _chapter = i;
+        if (_slots.Any(slot => slot.Id == Chapters[i] || slot.Suspended))
+        {
+            _accept = false;
+            _page = Page.ConfirmNew;
+        }
+        else _start(Chapters[i]);
     }
 
     public void Update(MouseState mouse, KeyboardState keyboard, float elapsedSeconds)
@@ -97,7 +119,35 @@ internal sealed class CampaignSelectScreen : IGameScreen
         var delta = Key(Keys.Up) || Key(Keys.Left) ? -1 : Key(Keys.Down) || Key(Keys.Right) ? 1 : 0;
         if (Key(Keys.Escape) || _page != Page.Home && (Key(Keys.Back) || click && Back.Contains(mouse.Position)))
         {
-            if (_page != Page.Home) _page = Page.Home;
+            if (_page != Page.Home) _page = _page == Page.ConfirmNew ? Page.Cards : Page.Home;
+        }
+        else if (_page == Page.Saves)
+        {
+            var wheel = Math.Sign(_mouse.ScrollWheelValue - mouse.ScrollWheelValue);
+            if (Key(Keys.Home)) _saveIndex = -1;
+            _saveIndex = Math.Clamp(_saveIndex + delta + wheel, -1, _slots.Count - 1);
+            if (click)
+            {
+                if (Latest.Contains(mouse.Position)) _saveIndex = -1;
+                else
+                {
+                    for (int i = 0; i < VisibleSaves && i + _saveOffset < _slots.Count; i++)
+                        if (SaveRow(i).Contains(mouse.Position))
+                        {
+                            _saveIndex = i + _saveOffset;
+                            confirm = true;
+                        }
+                }
+            }
+            _saveOffset = Math.Clamp(_saveOffset, Math.Max(0, _saveIndex - VisibleSaves + 1), Math.Max(0, _saveIndex));
+            if (confirm || click && Latest.Contains(mouse.Position))
+                ContinueRun?.Invoke(_slots[Math.Max(0, _saveIndex)]);
+        }
+        else if (_page == Page.ConfirmNew)
+        {
+            if (delta != 0) _accept = delta < 0;
+            if (click && NewGame.Contains(mouse.Position) || confirm && _accept) _start(Chapters[_chapter]);
+            else if (click && Cancel.Contains(mouse.Position) || confirm) _page = Page.Cards;
         }
         else if (Key(Keys.A)) _page = _page == Page.Achievements ? Page.Home : Page.Achievements;
         else if (_page is Page.Home or Page.Cards && (Key(Keys.D1) || Key(Keys.NumPad1))) Launch(0);
@@ -105,13 +155,18 @@ internal sealed class CampaignSelectScreen : IGameScreen
         else if (_page is Page.Home or Page.Cards && (Key(Keys.D3) || Key(Keys.NumPad3))) Launch(2);
         else if (_page == Page.Home)
         {
-            int first = _resume is null ? 1 : 0;
+            int first = _slots.Count == 0 ? 1 : 0;
             _item = Math.Clamp(_item + delta, first, Items.Length - 1);
             for (var i = first; moved && i < Items.Length; i++)
                 if (Button(i).Contains(mouse.Position)) _item = i;
             if (confirm || click && Button(_item).Contains(mouse.Position))
             {
-                if (_item == 0 && _resume is not null) _start(_resume);
+                if (_item == 0 && _slots.Count > 0)
+                {
+                    _saveIndex = -1;
+                    _saveOffset = 0;
+                    _page = Page.Saves;
+                }
                 else if (_item == 5) _exit();
                 else
                 {
@@ -184,6 +239,32 @@ internal sealed class CampaignSelectScreen : IGameScreen
         Label(label, r.Center.X, r.Center.Y - 7, !enabled ? new Color(125, 119, 111) : active ? Paper : Muted);
     }
 
+    private void DrawSaves()
+    {
+        Panel(new Rectangle(214, 58, 852, 548), true);
+        Label("СОХРАНЕНИЯ", 640, 97, Gold, 3);
+        var latest = _slots[0];
+        Row(Latest, "ПРОДОЛЖИТЬ  /  " + Names[Array.IndexOf(Chapters, latest.Id)], _saveIndex == -1);
+        for (int i = 0; i < VisibleSaves && i + _saveOffset < _slots.Count; i++)
+        {
+            var index = i + _saveOffset;
+            var slot = _slots[index];
+            var r = SaveRow(i);
+            var chapter = Array.IndexOf(Chapters, slot.Id);
+            var focus = _saveIndex == index || r.Contains(_mouse.Position);
+            _canvas.Rect(r.X, r.Y, r.Width, r.Height, focus ? new Color(82, 58, 36) : new Color(41, 33, 30));
+            _canvas.Frame(r.X, r.Y, r.Width, r.Height, focus ? Gold : Brass, focus ? 2 : 1);
+            _assets.TryDrawCropped(_canvas, Actors[chapter], new Rectangle(r.X + 13, r.Y + 6, 62, 66));
+            _font.Draw(Names[chapter] + "  /  " + Titles[chapter], r.X + 87, r.Y + 14, Gold);
+            _font.Draw($"УР. {slot.Level}   БОЁВ {slot.Battles}   ЗАДАНИЙ {slot.Quests}", r.X + 87, r.Y + 46, Paper);
+            var date = slot.WrittenUtc.ToLocalTime();
+            Label(slot.Suspended ? "НА ПАУЗЕ" : date.ToString("dd.MM.yyyy"), r.Right - 92, r.Y + 15, Paper);
+            Label(slot.Suspended ? "В ИГРЕ" : date.ToString("HH:mm:ss"), r.Right - 92, r.Y + 46, Gold);
+        }
+        Label($"СТРЕЛКИ ИЛИ КОЛЕСО — ВЫБОР    ENTER — ЗАГРУЗИТЬ    {Math.Max(0, _saveIndex) + 1} / {_slots.Count}",
+            640, 573, Paper, 1);
+    }
+
     public void Draw()
     {
         DrawLandscape();
@@ -191,16 +272,28 @@ internal sealed class CampaignSelectScreen : IGameScreen
         {
             Panel(new Rectangle(424, 84, 432, 550), true);
             DrawTitle();
-            for (var i = 0; i < Items.Length; i++) Row(Button(i), Items[i], _item == i, i != 0 || _resume != null);
-            Label(_profile.Message ?? (_resume is null ? "ВЫБЕРИТЕ КАМПАНИЮ" : "ПРОДОЛЖИТЬ  /  " + Titles[Array.IndexOf(Chapters, _resume)]), 640, 601, Gold, 1);
+            for (var i = 0; i < Items.Length; i++) Row(Button(i), Items[i], _item == i, i != 0 || _slots.Count > 0);
+            Label(LoadError ? "СОХРАНЕНИЕ НЕ УДАЛОСЬ ОТКРЫТЬ" : _profile.Message ?? (_slots.Count == 0 ? "ВЫБЕРИТЕ КАМПАНИЮ" : "ПРОДОЛЖИТЬ  /  " + Titles[Array.IndexOf(Chapters, _slots[0].Id)]), 640, 601, Gold, 1);
             return;
         }
 
         _canvas.Rect(0, 0, 1280, 720, Color.Black * .52f);
         if (_page == Page.Cards)
         {
-            Label("ВЫБОР КАМПАНИИ", 640, 42, Paper, 3);
+            Label("НОВАЯ КАМПАНИЯ", 640, 42, Paper, 3);
             for (int i = 0; i < 3; i++) DrawCard(i);
+        }
+        else if (_page == Page.Saves) DrawSaves();
+        else if (_page == Page.ConfirmNew)
+        {
+            Panel(new Rectangle(285, 158, 710, 390), true);
+            Label("НОВАЯ ИГРА", 640, 200, Gold, 3);
+            Label(Titles[_chapter], 640, 253, Paper);
+            Label("ПРЕЖНИЕ СОХРАНЕНИЯ ОСТАНУТСЯ В СПИСКЕ.", 640, 305, Paper);
+            if (_slots.Any(s => s.Suspended))
+                Label("ТЕКУЩАЯ ИГРА ЗАКРОЕТСЯ. ОСТАНЕТСЯ АВТОСОХРАНЕНИЕ.", 640, 337, Gold, 1);
+            Row(NewGame, "НАЧАТЬ СНАЧАЛА", _accept || NewGame.Contains(_mouse.Position));
+            Row(Cancel, "ОТМЕНА", !_accept && !NewGame.Contains(_mouse.Position));
         }
         else
         {
