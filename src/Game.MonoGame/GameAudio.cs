@@ -9,7 +9,7 @@ internal sealed class GameAudio : IDisposable
     private SoundEffectInstance? _current, _previous;
     private string? _track;
     private bool _disabled;
-    private const float Volume = .39f;
+    private float _fade;
 
     private SoundEffect Load(string key)
     {
@@ -18,34 +18,37 @@ internal sealed class GameAudio : IDisposable
         return _sounds[key] = SoundEffect.FromStream(file);
     }
 
-    public void Update(string track, string? effect, float elapsed)
+    public void Update(string track, string? effect, float elapsed, AudioSettings settings)
     {
         if (_disabled) return;
         try
         {
+            SoundEffect.MasterVolume = settings.Gain;
+            var volume = settings.Music / 100f;
             if (_track != track || _current?.State == SoundState.Stopped)
             {
                 var next = Load(track).CreateInstance();
                 next.IsLooped = true;
-                next.Volume = _current is null ? Volume : .04f;
+                _fade = _current is null ? 1f : .08f;
+                next.Volume = volume * _fade;
                 next.Play();
                 _previous?.Dispose();
                 _previous = _current;
                 _current = next;
                 _track = track;
             }
-            if (_current is not null)
-                _current.Volume = Math.Min(Volume, _current.Volume + elapsed * .42f);
+            _fade = Math.Min(1f, _fade + elapsed);
+            if (_current is not null) _current.Volume = volume * _fade;
             if (_previous is not null)
             {
-                _previous.Volume = Math.Max(0, _previous.Volume - elapsed * .38f);
+                _previous.Volume = volume * (1f - _fade);
                 if (_previous.Volume == 0)
                 {
                     _previous.Dispose();
                     _previous = null;
                 }
             }
-            if (effect is not null) Load(effect).Play(.58f, 0, 0);
+            if (effect is not null) Load(effect).Play(settings.Effects / 100f, 0, 0);
         }
         catch (Exception ex) when (ex is NoAudioHardwareException or IOException or InvalidOperationException)
         {

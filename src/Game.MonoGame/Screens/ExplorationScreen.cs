@@ -97,6 +97,8 @@ internal sealed class ExplorationScreen : IGameScreen
     public bool HasOpenRecruitmentScreen => _recruitmentScreen is not null;
     public bool IsCampaignDefeated => _campaign?.IsDefeated == true;
     public bool IsCampaignVictory => _campaign?.IsVictory == true;
+    internal bool CanPause => _battleScreen?.CanPause ?? !HasOpenModal;
+    internal string CampaignId => _map.Id;
     public bool HasOpenModal => _recruitmentScreen is not null || _encounterScreen is not null ||
                                 _battleScreen is not null || _questScreen is not null ||
                                 _cryptScreen is not null ||

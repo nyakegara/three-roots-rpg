@@ -47,6 +47,7 @@ internal sealed class BattleScreen : IGameScreen
     private string _message = MovementHint;
     private string? _effect;
     private bool _playedResult;
+    internal bool CanPause => !_morwenTargeting && !Battle.IsFinished;
     internal bool IsSiege => _campaignBattle?.Encounter.Id == "last-grove";
 
     internal string? TakeSound()
@@ -180,8 +181,7 @@ internal sealed class BattleScreen : IGameScreen
         else if (Battle.IsFinished) HandleResult(input);
         else if (!HandleMorwen(input))
         {
-            if (input.Pressed(Keys.Escape)) _exit();
-            else if (_interaction.IsPlayerTurn) HandlePlayerTurn(input);
+            if (_interaction.IsPlayerTurn) HandlePlayerTurn(input);
             else UpdateOpponent(elapsedSeconds);
         }
         _previousMouse = mouse;

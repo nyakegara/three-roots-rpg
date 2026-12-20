@@ -13,7 +13,10 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     private readonly GraphicsDeviceManager _graphics;
     private readonly GameLaunchOptions _options;
     private readonly GameAudio _audio = new();
-    private bool _mouseDown;
+    private bool _mouseDown, _waitForRelease;
+    private ExplorationScreen? _suspended;
+    private readonly PausePanel _panel = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "audio.json"));
     private KeyboardState _previousKeyboard;
     private SpriteBatch _spriteBatch = null!;
     private PixelCanvas _canvas = null!;
@@ -61,7 +64,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         if (_options.PlayableCombat)
         {
             var units = LoadUnitCatalog();
-            _screen = new BattleScreen(_canvas, _assets, units, _options.BattleSeed, _options.Night, Exit, _options.CombatCapture);
+            _screen = new BattleScreen(_canvas, _assets, units, _options.BattleSeed, _options.Night, OpenMenu, _options.CombatCapture);
         }
         else if (_options.BattlePreview)
         {
@@ -70,6 +73,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         else if (_options.CampaignCapture == CampaignCaptureStage.CampaignSelect)
         {
             _screen = CampaignSelectScreen.Preview(_canvas, _assets);
+            if (Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "sound") _panel.Open(false);
         }
         else if (_options.ShowCampaignSelector || _options.UseCampaignSave &&
                  !_options.PreviewHumanCampaign && !CanStart(_options.CampaignId))
@@ -81,6 +85,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
             var campaignId = _options.PreviewHumanCampaign ? "human-01" : _options.CampaignId;
             StartCampaign(campaignId);
         }
+        if (_options.ScreenshotPath is not null && Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "pause")
+            _panel.Open(true);
         if (_options.ScreenshotPath is not null)
             _frame = new RenderTarget2D(GraphicsDevice, _graphics.PreferredBackBufferWidth,
                 _graphics.PreferredBackBufferHeight, false, SurfaceFormat.Color, DepthFormat.None);
@@ -165,11 +171,11 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     private void OpenMenu()
     {
         var profile = ReadProgress();
-        var resume = CampaignSelectScreen.Chapters.Take(profile.OpenChapter)
+        var resume = _suspended?.CampaignId ?? CampaignSelectScreen.Chapters.Take(profile.OpenChapter)
             .OrderByDescending(id => File.GetLastWriteTimeUtc(CampaignSavePath(id)))
             .FirstOrDefault(id => ReadSavedCampaign(id, profile.HumanEndingId) is { IsVictory: false, IsDefeated: false });
         _screen = new CampaignSelectScreen(_canvas, _assets, profile, resume, new LeaderboardStore(LeaderboardPath()),
-            StartCampaign, Exit, ToggleDisplay, () => _graphics.IsFullScreen);
+            StartCampaign, Exit, ToggleDisplay, () => _graphics.IsFullScreen) { OpenSound = () => _panel.Open(false) };
     }
 
     private void ToggleDisplay()
@@ -198,7 +204,15 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
 
     private void StartCampaign(string campaignId)
     {
+        if (_suspended?.CampaignId == campaignId)
+        {
+            _screen = _suspended;
+            _suspended = null;
+            _waitForRelease = true;
+            return;
+        }
         if (_options.UseCampaignSave && !CanStart(campaignId)) return;
+        _suspended = null;
         _campaignInheritedEnding = null;
         if (campaignId == "undead-01" && _options.UseCampaignSave)
             _campaignInheritedEnding = new CampaignProfileStore(CampaignProfilePath()).Load().HumanEndingId;
@@ -235,7 +249,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         _progressWriter = _options.UseCampaignSave && canWriteSave
             ? NewProgressWriter(campaign, restoreSave?.RunId) : null;
         _screen = new ExplorationScreen(_canvas, _assets, campaign, units,
-            _options.PreviewQuestHover, _options.PreviewRecruitmentSiteId, Exit, _options.CampaignCapture,
+            _options.PreviewQuestHover, _options.PreviewRecruitmentSiteId, OpenMenu, _options.CampaignCapture,
             _options.PreviewNorthTrail, _options.PreviewIdleMap,
             _options.PreviewMapPanel, _options.PreviewJournalPanel, restoreSave,
             _progressWriter is not null ? SaveCampaignProgress : null,
@@ -309,40 +323,62 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         {
             ToggleDisplay();
         }
-        if (_screen is ExplorationScreen exploration &&
-            (exploration.IsCampaignDefeated || exploration.IsCampaignVictory) &&
-            keyboard.IsKeyDown(Keys.R) && !_previousKeyboard.IsKeyDown(Keys.R) &&
-            _campaignDefinition is not null && _campaignUnits is not null)
+        if (_options.ScreenshotPath is null)
         {
-            if (_progressWriter is not null) _progressWriter = NewProgressWriter(_campaignDefinition);
-            _screen = new ExplorationScreen(_canvas, _assets, _campaignDefinition, _campaignUnits,
-                exit: Exit, saveProgress: _progressWriter is not null ? SaveCampaignProgress : null,
-                inheritedEdricEnding: _campaignInheritedEnding);
-        }
-        if (keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape) &&
-            _screen is not CampaignSelectScreen && _screen is not ExplorationScreen { HasOpenModal: true })
-            Exit();
+            var mouse = _canvas.ToUi(Mouse.GetState());
+            var down = mouse.LeftButton == ButtonState.Pressed;
+            var clicked = down && !_mouseDown;
+            var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+            var preview = false;
+            if (_waitForRelease)
+                _waitForRelease = down || keyboard.GetPressedKeyCount() > 0;
+            else if (_panel.Visible)
+            {
+                var action = _panel.Update(mouse, clicked, keyboard, _previousKeyboard);
+                preview = _panel.PreviewEffect;
+                if (action != PanelAction.None) _waitForRelease = true;
+                if (action == PanelAction.MainMenu)
+                {
+                    _suspended = _screen as ExplorationScreen;
+                    OpenMenu();
+                }
+            }
+            else if (keyboard.IsKeyDown(Keys.F10) && _previousKeyboard.IsKeyUp(Keys.F10))
+                _panel.Open(false);
+            else if (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape) &&
+                     _screen is ExplorationScreen { CanPause: true } or BattleScreen { CanPause: true } or BattlePreviewScreen)
+                _panel.Open(true);
+            else
+                UpdateScreen(mouse, keyboard, elapsed);
 
-        if (_options.ScreenshotPath is null)
-        {
-            if (_screen is ExplorationScreen current) current.ResizeMap(_canvas.UiScale);
-            _screen.Update(_canvas.ToUi(Mouse.GetState()), keyboard, (float)gameTime.ElapsedGameTime.TotalSeconds);
-        }
-        if (_options.ScreenshotPath is null)
-        {
             var adventure = _screen as ExplorationScreen;
             var battle = _screen as BattleScreen;
             var music = adventure?.Music ?? (battle is null ? "title" : "island-war");
-            var mouseDown = Mouse.GetState().LeftButton == ButtonState.Pressed;
-            var confirm = mouseDown && !_mouseDown || keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
-            _mouseDown = mouseDown;
-            var cue = adventure?.TakeSound() ?? battle?.TakeSound();
+            var confirm = clicked || keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
+            _mouseDown = down;
+            var cue = preview ? "blade" : adventure?.TakeSound() ?? battle?.TakeSound();
             if (cue is null && confirm) cue = music == "parley" ? "page" : "click";
-            _audio.Update(music, cue, (float)gameTime.ElapsedGameTime.TotalSeconds);
+            _audio.Update(music, cue, elapsed, _panel.Settings);
         }
         _previousKeyboard = keyboard;
 
         base.Update(gameTime);
+    }
+
+    private void UpdateScreen(MouseState mouse, KeyboardState keyboard, float elapsed)
+    {
+        if (_screen is ExplorationScreen exploration &&
+            (exploration.IsCampaignDefeated || exploration.IsCampaignVictory) &&
+            keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R) &&
+            _campaignDefinition is not null && _campaignUnits is not null)
+        {
+            if (_progressWriter is not null) _progressWriter = NewProgressWriter(_campaignDefinition);
+            _screen = new ExplorationScreen(_canvas, _assets, _campaignDefinition, _campaignUnits,
+                exit: OpenMenu, saveProgress: _progressWriter is not null ? SaveCampaignProgress : null,
+                inheritedEdricEnding: _campaignInheritedEnding);
+        }
+        if (_screen is ExplorationScreen current) current.ResizeMap(_canvas.UiScale);
+        _screen.Update(mouse, keyboard, elapsed);
     }
 
     protected override void Draw(GameTime gameTime)
@@ -351,6 +387,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(Color.Black);
         _canvas.BeginLayer(_canvas.UiScale);
         _screen.Draw();
+        if (_panel.Visible) _panel.Draw(_canvas);
         _spriteBatch.End();
         if (_frame is not null) GraphicsDevice.SetRenderTarget(null);
         base.Draw(gameTime);
@@ -366,6 +403,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
 
     protected override void UnloadContent()
     {
+        if (_options.ScreenshotPath is null) _panel.Save();
         _audio.Dispose();
         _frame?.Dispose();
         _assets.Dispose();

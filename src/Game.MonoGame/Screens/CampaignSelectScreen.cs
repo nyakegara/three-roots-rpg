@@ -29,6 +29,8 @@ internal sealed class CampaignSelectScreen : IGameScreen
     private readonly LeaderboardStore? _scores;
     private readonly Action<string> _start;
     private readonly Action _exit, _toggle;
+    internal Action? OpenSound { get; init; }
+    private int _setting;
     private readonly Func<bool> _fullscreen;
     private Page _page;
     private int _item, _chapter;
@@ -95,8 +97,7 @@ internal sealed class CampaignSelectScreen : IGameScreen
         var delta = Key(Keys.Up) || Key(Keys.Left) ? -1 : Key(Keys.Down) || Key(Keys.Right) ? 1 : 0;
         if (Key(Keys.Escape) || _page != Page.Home && (Key(Keys.Back) || click && Back.Contains(mouse.Position)))
         {
-            if (_page == Page.Home) _exit();
-            else _page = Page.Home;
+            if (_page != Page.Home) _page = Page.Home;
         }
         else if (Key(Keys.A)) _page = _page == Page.Achievements ? Page.Home : Page.Achievements;
         else if (_page is Page.Home or Page.Cards && (Key(Keys.D1) || Key(Keys.NumPad1))) Launch(0);
@@ -134,7 +135,17 @@ internal sealed class CampaignSelectScreen : IGameScreen
                 if (Tab(i).Contains(mouse.Position)) next = i;
             if (next != _chapter) { _chapter = next; ReadRanking(); }
         }
-        else if (_page == Page.Settings && (confirm || click && Button(2).Contains(mouse.Position))) _toggle();
+        else if (_page == Page.Settings)
+        {
+            _setting = Math.Clamp(_setting + delta, 0, 1);
+            for (int i = 0; moved && i < 2; i++)
+                if (Button(i).Contains(mouse.Position)) _setting = i;
+            if (confirm || click && Button(_setting).Contains(mouse.Position))
+            {
+                if (_setting == 0) OpenSound?.Invoke();
+                else _toggle();
+            }
+        }
         _mouse = mouse;
         _keys = keyboard;
     }
@@ -198,7 +209,9 @@ internal sealed class CampaignSelectScreen : IGameScreen
             if (_page == Page.Ranking) DrawRanking();
             else if (_page == Page.Settings)
             {
-                Row(Button(2), _fullscreen() ? "ПОЛНЫЙ ЭКРАН" : "ОКНО 1280 / 720", true);
+                Row(Button(0), "ЗВУК", _setting == 0);
+                Row(Button(1), _fullscreen() ? "ПОЛНЫЙ ЭКРАН" : "ОКНО 1280 / 720", _setting == 1);
+                Label("F10 — ЗВУК В ИГРЕ", 640, 405, Paper);
                 Label("F11 — СМЕНИТЬ РЕЖИМ ЭКРАНА", 640, 443, Paper);
             }
             else
