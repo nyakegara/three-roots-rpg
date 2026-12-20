@@ -167,7 +167,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
             canvas.Line(new(p.X + MathF.Cos(a) * 18, p.Y + MathF.Sin(a) * 6),
                 new(p.X + MathF.Cos(b) * 18, p.Y + MathF.Sin(b) * 6), new Color(230, 192, 107), 1);
         }
-        if (!assets.TryDrawHeroWalk(canvas, _heroId, new((int)p.X - 32, (int)p.Y - 72, 64, 80),
+        if (!assets.TryDrawHeroWalk(canvas, _heroId, _heroId == "morven" ? new((int)p.X - 40, (int)p.Y - 90, 80, 100) : new((int)p.X - 32, (int)p.Y - 72, 64, 80),
                 travel.IsMoving, travel.Direction, travel.AnimationSeconds))
             assets.TryDraw(canvas, AssetCatalog.HeroKey(_heroId), new((int)p.X - 22, (int)p.Y - 56, 44, 56));
     }
@@ -332,8 +332,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         }
         if (_activeQuestPoints?.Contains(point.Id) == true)
         {
-            canvas.Rect((int)p.X - 2, visibleTop - 22, 4, 10, new Color(245, 210, 124));
-            canvas.Rect((int)p.X - 2, visibleTop - 9, 4, 3, new Color(245, 210, 124));
+            QuestPin.Draw(canvas, (int)p.X, visibleTop - 1);
         }
     }
 
@@ -368,10 +367,7 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
                 if (assets.TryDraw(canvas, locationArt, bounds)) return;
             }
             ContactShadow.Draw(canvas, new Rectangle((int)p.X - 12, (int)p.Y + 2, 24, 4));
-            canvas.Rect((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(211, 168, 73));
-            canvas.Frame((int)p.X - 7, (int)p.Y - 12, 14, 15, new Color(81, 56, 32), 2);
-            canvas.Rect((int)p.X - 1, (int)p.Y - 8, 3, 7, new Color(79, 55, 31));
-            canvas.Rect((int)p.X - 1, (int)p.Y + 0, 3, 2, new Color(79, 55, 31));
+            QuestPin.Draw(canvas, (int)p.X, (int)p.Y);
         }
         else if (point.Type.Equals("treasure", StringComparison.OrdinalIgnoreCase))
         {

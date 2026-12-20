@@ -12,6 +12,12 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
 {
     private readonly GraphicsDeviceManager _graphics;
     private readonly GameLaunchOptions _options;
+    private readonly GameAudio _audio = new();
+    private bool _mouseDown, _waitForRelease;
+    private ExplorationScreen? _suspended;
+    private string? _activeSavePath;
+    private readonly PausePanel _panel = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "audio.json"));
     private KeyboardState _previousKeyboard;
     private SpriteBatch _spriteBatch = null!;
     private PixelCanvas _canvas = null!;
@@ -59,7 +65,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         if (_options.PlayableCombat)
         {
             var units = LoadUnitCatalog();
-            _screen = new BattleScreen(_canvas, _assets, units, _options.BattleSeed, _options.Night, Exit, _options.CombatCapture);
+            _screen = new BattleScreen(_canvas, _assets, units, _options.BattleSeed, _options.Night, OpenMenu, _options.CombatCapture);
         }
         else if (_options.BattlePreview)
         {
@@ -68,6 +74,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         else if (_options.CampaignCapture == CampaignCaptureStage.CampaignSelect)
         {
             _screen = CampaignSelectScreen.Preview(_canvas, _assets);
+            if (Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "sound") _panel.Open(false);
         }
         else if (_options.ShowCampaignSelector || _options.UseCampaignSave &&
                  !_options.PreviewHumanCampaign && !CanStart(_options.CampaignId))
@@ -79,6 +86,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
             var campaignId = _options.PreviewHumanCampaign ? "human-01" : _options.CampaignId;
             StartCampaign(campaignId);
         }
+        if (_options.ScreenshotPath is not null && Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "pause")
+            _panel.Open(true);
         if (_options.ScreenshotPath is not null)
             _frame = new RenderTarget2D(GraphicsDevice, _graphics.PreferredBackBufferWidth,
                 _graphics.PreferredBackBufferHeight, false, SurfaceFormat.Color, DepthFormat.None);
@@ -139,7 +148,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         var profile = store.Load();
         if (!profile.Success || profile.MorwenUnlocked) return profile;
         if (IsMorwenUnlocked()) return store.Load();
-        if (!profile.FloraWon && ReadSavedCampaign("flora-01", null)?.IsVictory == true)
+        if (!profile.FloraWon && FindVictory("flora-01") is not null)
         {
             if (!store.RecordFloraVictory(out var error))
                 return profile with { FloraWon = true, Message = error };
@@ -148,13 +157,40 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         return profile;
     }
 
-    private static Game.Core.Campaigns.Campaign? ReadSavedCampaign(string id, string? ending)
+    private static Game.Core.Campaigns.Campaign? FindVictory(string id)
     {
-        var path = CampaignSavePath(id);
-        if (!File.Exists(path) || CampaignSerializer.Load(path).Save is not { } save) return null;
         var (definition, units) = LoadCampaign(id);
-        var state = definition.CreateGameState(id == "undead-01" ? ending : null);
-        return state.TryRestoreSave(save, id, definition.PlayerFactionId, definition.Map, units, out _) ? state : null;
+        foreach (var path in CampaignSavePaths.Existing(CampaignSavePath(id)).OrderByDescending(File.GetLastWriteTimeUtc))
+        {
+            if (CampaignSerializer.Load(path).Save is not { } save) continue;
+            var state = definition.CreateGameState();
+            if (state.TryRestoreSave(save, id, definition.PlayerFactionId, definition.Map, units, out _) &&
+                state.IsVictory) return state;
+        }
+        return null;
+    }
+
+    private CampaignSlot[] ResumeSlots(CampaignProfileLoadResult profile)
+    {
+        var slots = new List<CampaignSlot>();
+        if (_suspended is { IsCampaignDefeated: false, IsCampaignVictory: false })
+            slots.Add(_suspended.CurrentSlot(_activeSavePath ?? ""));
+        foreach (var id in CampaignSelectScreen.Chapters.Take(profile.OpenChapter))
+        {
+            var (definition, units) = LoadCampaign(id);
+            foreach (var path in CampaignSavePaths.Existing(CampaignSavePath(id)))
+            {
+                if (_suspended is not null && path == _activeSavePath) continue;
+                if (CampaignSerializer.Load(path).Save is not { } save) continue;
+                var state = definition.CreateGameState(id == "undead-01"
+                    ? save.InheritedEdricEnding ?? profile.HumanEndingId : null);
+                if (!state.TryRestoreSave(save, id, definition.PlayerFactionId, definition.Map, units, out _) ||
+                    state.IsVictory || state.IsDefeated) continue;
+                slots.Add(new(id, path, File.GetLastWriteTimeUtc(path), save.Level,
+                    save.CompletedEncounterIds.Count, save.CompletedQuestIds.Count));
+            }
+        }
+        return slots.OrderByDescending(s => s.Suspended).ThenByDescending(s => s.WrittenUtc).ToArray();
     }
 
     private bool CanStart(string id) => id == "flora-01" ||
@@ -163,11 +199,13 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     private void OpenMenu()
     {
         var profile = ReadProgress();
-        var resume = CampaignSelectScreen.Chapters.Take(profile.OpenChapter)
-            .OrderByDescending(id => File.GetLastWriteTimeUtc(CampaignSavePath(id)))
-            .FirstOrDefault(id => ReadSavedCampaign(id, profile.HumanEndingId) is { IsVictory: false, IsDefeated: false });
-        _screen = new CampaignSelectScreen(_canvas, _assets, profile, resume, new LeaderboardStore(LeaderboardPath()),
-            StartCampaign, Exit, ToggleDisplay, () => _graphics.IsFullScreen);
+        var slots = ResumeSlots(profile);
+        _screen = new CampaignSelectScreen(_canvas, _assets, profile, slots, new LeaderboardStore(LeaderboardPath()),
+            id => StartCampaign(id, fresh: true), Exit, ToggleDisplay, () => _graphics.IsFullScreen)
+        {
+            OpenSound = () => _panel.Open(false),
+            ContinueRun = slot => StartCampaign(slot.Id, slot)
+        };
     }
 
     private void ToggleDisplay()
@@ -182,62 +220,67 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         var store = new CampaignProfileStore(CampaignProfilePath());
         var profile = store.Load();
         if (!profile.Success || profile.MorwenUnlocked) return profile.MorwenUnlocked;
-        var savePath = CampaignSavePath("human-01");
-        if (!File.Exists(savePath)) return false;
-        var saved = CampaignSerializer.Load(savePath);
-        if (!saved.Success || saved.Save is null) return false;
-        var (human, units) = LoadCampaign("human-01");
-        var campaign = human.CreateGameState();
-        if (!campaign.TryRestoreSave(saved.Save, human.Id, human.PlayerFactionId, human.Map, units, out _) ||
-            !campaign.IsVictory || !campaign.SelectedChoiceIds.TryGetValue("old-customs", out var ending))
-            return false;
+        var campaign = FindVictory("human-01");
+        if (campaign is null || !campaign.SelectedChoiceIds.TryGetValue("old-customs", out var ending)) return false;
         return store.RecordHumanEnding(ending, out _);
     }
 
-    private void StartCampaign(string campaignId)
+    private void StartCampaign(string campaignId, CampaignSlot? slot = null, bool fresh = false)
     {
-        if (_options.UseCampaignSave && !CanStart(campaignId)) return;
-        _campaignInheritedEnding = null;
-        if (campaignId == "undead-01" && _options.UseCampaignSave)
-            _campaignInheritedEnding = new CampaignProfileStore(CampaignProfilePath()).Load().HumanEndingId;
-        var (campaign, units) = LoadCampaign(campaignId);
-        _campaignDefinition = campaign;
-        _campaignUnits = units;
-        CampaignSave? restoreSave = null;
-        string? saveWarning = null;
-        var canWriteSave = true;
-        var savePath = CampaignSavePath(campaign.Id);
-        if (_options.UseCampaignSave && File.Exists(savePath))
+        if (slot?.Suspended == true && _suspended?.CampaignId == campaignId)
         {
-            var load = CampaignSerializer.Load(savePath);
-            if (load.Success) restoreSave = load.Save;
+            _screen = _suspended;
+            _suspended = null;
+            _waitForRelease = true;
+            return;
+        }
+        if (_options.UseCampaignSave && !CanStart(campaignId)) return;
+        var (campaign, units) = LoadCampaign(campaignId);
+        var primary = CampaignSavePath(campaignId);
+        var savePath = slot?.Path ?? primary;
+        var ending = campaignId == "undead-01" && _options.UseCampaignSave
+            ? new CampaignProfileStore(CampaignProfilePath()).Load().HumanEndingId : null;
+        CampaignSave? restoreSave = null;
+        if (_options.UseCampaignSave)
+        {
+            if (fresh) savePath = CampaignSavePaths.ForNewRun(primary);
             else
             {
-                System.Diagnostics.Trace.TraceWarning("Campaign save was not loaded: {0}", load.Message);
-                canWriteSave = PreserveInvalidSave(savePath);
-                saveWarning = canWriteSave
-                    ? "СТАРОЕ СОХРАНЕНИЕ НЕ ПРОЧИТАНО. НАЧИНАЕТСЯ НОВАЯ КАМПАНИЯ."
-                    : "СОХРАНЕНИЕ ПОВРЕЖДЕНО. ФАЙЛ СОХРАНЁН БЕЗ ИЗМЕНЕНИЙ, НОВЫЙ ПРОГРЕСС НЕ АВТОСОХРАНЯЕТСЯ.";
+                var files = slot is null
+                    ? CampaignSavePaths.Existing(primary).OrderByDescending(File.GetLastWriteTimeUtc).ToArray()
+                    : new[] { slot.Path };
+                foreach (var path in files)
+                {
+                    if (CampaignSerializer.Load(path).Save is not { } save || save.CampaignId != campaignId) continue;
+                    var state = campaign.CreateGameState(save.InheritedEdricEnding ?? ending);
+                    if (!state.TryRestoreSave(save, campaignId, campaign.PlayerFactionId, campaign.Map, units, out _) ||
+                        slot is not null && (state.IsVictory || state.IsDefeated)) continue;
+                    restoreSave = save;
+                    savePath = path;
+                    break;
+                }
+                if (restoreSave is null && slot is not null)
+                {
+                    OpenMenu();
+                    if (_screen is CampaignSelectScreen menu) menu.LoadError = true;
+                    return;
+                }
+                if (restoreSave is null) savePath = CampaignSavePaths.ForNewRun(primary);
             }
         }
-        if (restoreSave is not null && !campaign.CreateGameState(_campaignInheritedEnding).TryRestoreSave(restoreSave,
-                campaign.Id, campaign.PlayerFactionId, campaign.Map, units, out var restoreError))
-        {
-            System.Diagnostics.Trace.TraceWarning("Campaign save was rejected: {0}", restoreError);
-            restoreSave = null;
-            canWriteSave = PreserveInvalidSave(savePath);
-            saveWarning = canWriteSave
-                ? "СОХРАНЕНИЕ НЕ СОВПАДАЕТ С ЭТОЙ ВЕРСИЕЙ КАМПАНИИ. НАЧИНАЕТСЯ НОВАЯ ИГРА."
-                : "СОХРАНЕНИЕ НЕ СОВПАДАЕТ С ВЕРСИЕЙ ИГРЫ И НЕ ИЗМЕНЕНО. НОВЫЙ ПРОГРЕСС НЕ АВТОСОХРАНЯЕТСЯ.";
-        }
-        _progressWriter = _options.UseCampaignSave && canWriteSave
-            ? NewProgressWriter(campaign, restoreSave?.RunId) : null;
+        _suspended = null;
+        _waitForRelease = _screen is CampaignSelectScreen;
+        _activeSavePath = savePath;
+        _campaignInheritedEnding = restoreSave?.InheritedEdricEnding ?? ending;
+        _campaignDefinition = campaign;
+        _campaignUnits = units;
+        _progressWriter = _options.UseCampaignSave ? NewProgressWriter(campaign, restoreSave?.RunId) : null;
         _screen = new ExplorationScreen(_canvas, _assets, campaign, units,
-            _options.PreviewQuestHover, _options.PreviewRecruitmentSiteId, Exit, _options.CampaignCapture,
+            _options.PreviewQuestHover, _options.PreviewRecruitmentSiteId, OpenMenu, _options.CampaignCapture,
             _options.PreviewNorthTrail, _options.PreviewIdleMap,
             _options.PreviewMapPanel, _options.PreviewJournalPanel, restoreSave,
             _progressWriter is not null ? SaveCampaignProgress : null,
-            saveWarning, _campaignInheritedEnding) { ShowNavigation = _options.PreviewNavigation };
+            null, _campaignInheritedEnding) { ShowNavigation = _options.PreviewNavigation };
         if (_options.ScreenshotPath is not null && _options.PreviewMapSiteId is { } sitePreview)
             ((ExplorationScreen)_screen).PrepareSitePlacementPreview(sitePreview);
         if (_options.ScreenshotPath is not null && campaignId == "flora-01" &&
@@ -251,24 +294,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         if (_options.PreviewFreeTravel) ((ExplorationScreen)_screen).PrepareTravelPreview();
     }
 
-    private static CampaignProgressWriter NewProgressWriter(CampaignDefinition campaign, string? runId = null) =>
-        new(CampaignSavePath(campaign.Id), LeaderboardPath(), campaign.Id, campaign.Map.Id, runId);
-
-    private static bool PreserveInvalidSave(string savePath)
-    {
-        try
-        {
-            var backupPath = savePath + ".invalid-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff") + ".bak";
-            File.Copy(savePath, backupPath, overwrite: false);
-            return true;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                           ArgumentException or NotSupportedException)
-        {
-            System.Diagnostics.Trace.TraceWarning("Could not preserve the invalid save: {0}", exception.Message);
-            return false;
-        }
-    }
+    private CampaignProgressWriter NewProgressWriter(CampaignDefinition campaign, string? runId = null) =>
+        new(_activeSavePath!, LeaderboardPath(), campaign.Id, campaign.Map.Id, runId);
 
     private void SaveCampaignProgress(Game.Core.Campaigns.Campaign campaign, HexCoord position,
         Game.Core.Navigation.MapPosition? adventurePosition)
@@ -307,28 +334,60 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         {
             ToggleDisplay();
         }
-        if (_screen is ExplorationScreen exploration &&
-            (exploration.IsCampaignDefeated || exploration.IsCampaignVictory) &&
-            keyboard.IsKeyDown(Keys.R) && !_previousKeyboard.IsKeyDown(Keys.R) &&
-            _campaignDefinition is not null && _campaignUnits is not null)
-        {
-            if (_progressWriter is not null) _progressWriter = NewProgressWriter(_campaignDefinition);
-            _screen = new ExplorationScreen(_canvas, _assets, _campaignDefinition, _campaignUnits,
-                exit: Exit, saveProgress: _progressWriter is not null ? SaveCampaignProgress : null,
-                inheritedEdricEnding: _campaignInheritedEnding);
-        }
-        if (keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape) &&
-            _screen is not CampaignSelectScreen && _screen is not ExplorationScreen { HasOpenModal: true })
-            Exit();
-
         if (_options.ScreenshotPath is null)
         {
-            if (_screen is ExplorationScreen current) current.ResizeMap(_canvas.UiScale);
-            _screen.Update(_canvas.ToUi(Mouse.GetState()), keyboard, (float)gameTime.ElapsedGameTime.TotalSeconds);
+            var mouse = _canvas.ToUi(Mouse.GetState());
+            var down = mouse.LeftButton == ButtonState.Pressed;
+            var clicked = down && !_mouseDown;
+            var elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+            var preview = false;
+            if (_waitForRelease)
+                _waitForRelease = down || keyboard.GetPressedKeyCount() > 0;
+            else if (_panel.Visible)
+            {
+                var action = _panel.Update(mouse, clicked, keyboard, _previousKeyboard);
+                preview = _panel.PreviewEffect;
+                if (action != PanelAction.None) _waitForRelease = true;
+                if (action == PanelAction.MainMenu)
+                {
+                    _suspended = _screen as ExplorationScreen;
+                    OpenMenu();
+                }
+            }
+            else if (keyboard.IsKeyDown(Keys.F10) && _previousKeyboard.IsKeyUp(Keys.F10))
+                _panel.Open(false);
+            else if (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape) &&
+                     _screen is ExplorationScreen { CanPause: true } or BattleScreen { CanPause: true } or BattlePreviewScreen)
+                _panel.Open(true);
+            else
+                UpdateScreen(mouse, keyboard, elapsed);
+
+            var adventure = _screen as ExplorationScreen;
+            var battle = _screen as BattleScreen;
+            var music = adventure?.Music ?? (battle is null ? "title" : "island-war");
+            var confirm = clicked || keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
+            _mouseDown = down;
+            var cue = preview ? "blade" : adventure?.TakeSound() ?? battle?.TakeSound();
+            if (cue is null && confirm) cue = music == "parley" ? "page" : "click";
+            _audio.Update(music, cue, elapsed, _panel.Settings);
         }
         _previousKeyboard = keyboard;
 
         base.Update(gameTime);
+    }
+
+    private void UpdateScreen(MouseState mouse, KeyboardState keyboard, float elapsed)
+    {
+        if (_screen is ExplorationScreen exploration &&
+            (exploration.IsCampaignDefeated || exploration.IsCampaignVictory) &&
+            keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R) &&
+            _campaignDefinition is not null && _campaignUnits is not null)
+        {
+            StartCampaign(_campaignDefinition.Id, fresh: true);
+            return;
+        }
+        if (_screen is ExplorationScreen current) current.ResizeMap(_canvas.UiScale);
+        _screen.Update(mouse, keyboard, elapsed);
     }
 
     protected override void Draw(GameTime gameTime)
@@ -337,6 +396,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(Color.Black);
         _canvas.BeginLayer(_canvas.UiScale);
         _screen.Draw();
+        if (_panel.Visible) _panel.Draw(_canvas);
         _spriteBatch.End();
         if (_frame is not null) GraphicsDevice.SetRenderTarget(null);
         base.Draw(gameTime);
@@ -352,6 +412,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
 
     protected override void UnloadContent()
     {
+        if (_options.ScreenshotPath is null) _panel.Save();
+        _audio.Dispose();
         _frame?.Dispose();
         _assets.Dispose();
         _canvas.Dispose();

@@ -42,7 +42,7 @@ internal sealed class BattleResultPanel(PixelCanvas canvas, PixelFont font, Unit
         {
             font.Draw("ПРОБНЫЙ БОЙ: АРМИЯ КАМПАНИИ НЕ ИЗМЕНЯЕТСЯ.", 402, 444, Gold, 1);
             ResultButton(RestartButton, "R: ПОВТОРИТЬ");
-            ResultButton(ExitButton, "ESC: ВЫХОД");
+            ResultButton(ExitButton, "ESC: В МЕНЮ");
         }
     }
 

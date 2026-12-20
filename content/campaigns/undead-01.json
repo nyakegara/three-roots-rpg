@@ -255,7 +255,7 @@
         ]
       },
       "choices": [
-        { "id": "release-ferryman", "description": "Отпустить его домой и открыть короткий проход.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "release-ferryman", "description": "Отпустить домой. Лодка между пристанью и воротами (T).", "goldChange": 0, "reputationChange": 1 },
         { "id": "keep-ferryman", "description": "Оставить его при пристани. Получить 4 утбурда и 2 силата.", "goldChange": 0, "reputationChange": 0,
           "grantedArmy": [ { "unitId": "undead.utburd", "count": 4 }, { "unitId": "undead.silat", "count": 2 } ] }
       ]
@@ -320,7 +320,7 @@
         ]
       },
       "choices": [
-        { "id": "let-seeds-pass", "description": "Пропустить телегу и открыть короткую дорогу к найму.", "goldChange": 0, "reputationChange": 1 },
+        { "id": "let-seeds-pass", "description": "Пропустить воз. Тропа от полей ко двору найма (T).", "goldChange": 0, "reputationChange": 1 },
         { "id": "take-supplies", "description": "Продать воз с припасами. +110 золота.", "goldChange": 110, "reputationChange": 0 }
       ]
     },

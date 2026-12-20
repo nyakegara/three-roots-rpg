@@ -65,7 +65,8 @@ internal sealed class AdventureMapPoints(WorldMap map, Campaign? campaign, UnitC
                 if (hitSprites) anchor = new(anchor.X, anchor.Y - 15);
                 var distance = MapPosition.Distance(position, anchor);
                 return (Point: point, Anchor: anchor, Distance: distance,
-                    Hit: actorHit || buildingHit || locationHit || distance <= radius);
+                    Hit: (hitSprites && activeQuests?.Contains(point.Id) == true &&
+                        new Rectangle(ground.X - 15, ground.Y - 38, 30, 40).Contains(pointer)) || actorHit || buildingHit || locationHit || distance <= radius);
             })
             .Where(item => item.Hit && (hitSprites || travel.CanInteractWith(item.Anchor, radius)))
             .OrderBy(item => item.Distance)

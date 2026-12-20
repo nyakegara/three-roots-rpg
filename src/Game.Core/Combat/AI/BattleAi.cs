@@ -95,7 +95,29 @@ public sealed class BattleAi
             .ThenBy(candidate => candidate.Path.Coordinates[^1].R)
             .FirstOrDefault();
         if (approach.Path is { Cost: > 0 })
-            return BattleAction.MoveTo(approach.Path.Coordinates[Math.Min(unit.Movement, approach.Path.Cost)]);
+        {
+            var steps = Math.Min(unit.Movement, approach.Path.Cost);
+            if (unit.IsRanged)
+            {
+                int Distance(HexCoord p) => enemies.Min(e => e.Position.DistanceTo(p));
+                var front = battle.Units.Where(a => a.IsAlive && a.Side == unit.Side && !a.IsRanged && a.Movement > 0)
+                    .Select(a => Distance(a.Position)).DefaultIfEmpty(0).Min();
+                if (front > 0 && Distance(approach.Path.Coordinates[steps]) <= front)
+                {
+                    if (battle.HasAttacked(unit.Id)) return BattleAction.End();
+                    for (int i = 1; i <= steps; i++)
+                    {
+                        var cell = approach.Path.Coordinates[i];
+                        if (Distance(cell) < front && Distance(unit.Position) >= front)
+                            return i == 1 ? BattleAction.End() : BattleAction.MoveTo(approach.Path.Coordinates[i - 1]);
+                        var preview = unit.PreviewAt(battle.Map.Tiles.First(t => t.Coordinate == cell));
+                        if (enemies.Any(e => BattleRules.CanAttack(preview, e, battle.Map)))
+                            return BattleAction.MoveTo(cell);
+                    }
+                }
+            }
+            return BattleAction.MoveTo(approach.Path.Coordinates[steps]);
+        }
         if (approach.Path is not null || !(unit.IsRanged || unit.Ability == UnitAbility.RadiantModes))
             return BattleAction.End();
 

@@ -7,6 +7,22 @@ namespace Game.Tests.Combat.AI;
 
 public sealed class BattleAiTests
 {
+    [Fact]
+    public void ArcherStopsBehindGuardAtFirstClearShot()
+    {
+        var archer = new BattleUnit("archer", BattleSide.Enemy, new(7, 0), 2, 20, 2, 8, 6, 5, true);
+        var guard = new BattleUnit("guard", BattleSide.Enemy, new(3, 1), 2, 20, 2, 4, 3, 1, false);
+        var enemy = new BattleUnit("enemy", BattleSide.Player, new(0, 0), 2, 20, 2, 1, 3, 1, false);
+        var map = new BattleMap(from q in Enumerable.Range(0, 8) from r in Enumerable.Range(0, 2)
+            select new BattleTile(new HexCoord(q, r)));
+        var battle = new Battle(map, [archer, guard, enemy], new Random(17));
+        battle.StartRound();
+        var ai = new BattleAi();
+        Assert.Equal(BattleActionType.Move, ai.Step(battle).Type);
+        Assert.True(archer.Position.Q > guard.Position.Q);
+        Assert.Equal(BattleActionType.Attack, ai.Step(battle).Type);
+    }
+
     [Theory]
     [InlineData(BattleSide.Player)]
     [InlineData(BattleSide.Enemy)]

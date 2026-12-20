@@ -45,6 +45,23 @@ internal sealed class BattleScreen : IGameScreen
     private BattleAttackEffect? _attackEffect;
     private const string MovementHint = "ЛКМ: ПОКАЗАТЬ ПУТЬ. ПОВТОРНАЯ ЛКМ: ПЕРЕМЕСТИТЬ ОТРЯД.";
     private string _message = MovementHint;
+    private string? _effect;
+    private bool _playedResult;
+    internal bool CanPause => !_morwenTargeting && !Battle.IsFinished;
+    internal bool IsSiege => _campaignBattle?.Encounter.Id == "last-grove";
+
+    internal string? TakeSound()
+    {
+        if (Battle.IsFinished && !_playedResult && _actionSeconds <= 0)
+        {
+            _playedResult = true;
+            return Battle.Winner == BattleSide.Player ? "victory" : "defeat";
+        }
+        var effect = _effect;
+        _effect = null;
+        return effect;
+    }
+
     private Battle Battle => _interaction.Battle;
     private bool CanIssueCommands => BattleHud.CanIssueCommands(Battle, _actionSeconds > 0f);
     private static readonly Color Gold = new(218, 190, 113);
@@ -164,8 +181,7 @@ internal sealed class BattleScreen : IGameScreen
         else if (Battle.IsFinished) HandleResult(input);
         else if (!HandleMorwen(input))
         {
-            if (input.Pressed(Keys.Escape)) _exit();
-            else if (_interaction.IsPlayerTurn) HandlePlayerTurn(input);
+            if (_interaction.IsPlayerTurn) HandlePlayerTurn(input);
             else UpdateOpponent(elapsedSeconds);
         }
         _previousMouse = mouse;
@@ -212,7 +228,7 @@ internal sealed class BattleScreen : IGameScreen
                     _message = result.Success
                         ? $"Морвен подняла {result.RaisedCount} {countWord}. Они принимают урон первыми и уйдут после боя."
                         : result.Message;
-                    if (result.Success) _morwenFlashSeconds = 0.8f;
+                    if (result.Success) { _morwenFlashSeconds = 0.8f; _effect = "raise"; }
                 }
                 _morwenTargeting = false;
             }
@@ -342,6 +358,9 @@ internal sealed class BattleScreen : IGameScreen
     private void BeginAttackAnimation(BattleUnit actor, BattleUnit target, bool healing = false,
         bool conversion = false)
     {
+        _effect = healing ? "heal" : conversion ? "spell" :
+            BattleRules.IsRangedAttack(actor, target.Position)
+                ? (actor.UnitTypeId == "human.longbow" ? "arrow" : "spell") : "blade";
         _actionUnitId = actor.Id;
         _actionTargetId = target.Id;
         _actionSecondary = BattleAnimationSelector.UsesSecondaryClip(actor, target, healing, conversion);
@@ -355,6 +374,7 @@ internal sealed class BattleScreen : IGameScreen
     {
         _actionUnitId = actor.Id;
         _actionTargetId = null;
+        _effect = "spell";
         _actionSecondary = false;
         _actionSeconds = AttackAnimationTiming.Duration;
         _attackEffect = new BattleAttackEffect(actor,

@@ -16,7 +16,7 @@ public static class RecruitmentPointArt
         var humanBarracks = recruitmentSiteId is not null &&
             (recruitmentSiteId.Equals("order-barracks", StringComparison.OrdinalIgnoreCase) ||
              recruitmentSiteId.Equals("human-order-recruitment", StringComparison.OrdinalIgnoreCase));
-        var undeadYard = recruitmentSiteId?.Equals("undead-nachzehrer-recruitment", StringComparison.OrdinalIgnoreCase) == true;
+        var undeadYard = GetAssetKey(recruitmentSiteId) == UndeadBurialYard;
         humanBarracks |= GetAssetKey(recruitmentSiteId) is "poi.human.camp" or "poi.human.cathedral" or "poi.undead.hut" or "poi.undead.crypt";
         var width = humanBarracks || undeadYard ? compact ? 68 : 82 : compact ? 112 : 144;
         var height = humanBarracks || undeadYard ? compact ? 72 : 88 : compact ? 120 : 144;
@@ -27,13 +27,13 @@ public static class RecruitmentPointArt
     {
         "citadel-recruitment" => "poi.human.camp",
         "western-inquisitor-recruitment" => "poi.human.cathedral",
-        "west-bank-recruitment" or "dam-recruitment" => "poi.undead.hut",
-        "dam-asura-recruitment" => "poi.undead.crypt",
+        "undead-gate-t1" or "west-bank-recruitment" or "dam-recruitment" => "poi.undead.hut",
+        "undead-bell-t3" or "dam-asura-recruitment" => "poi.undead.crypt",
         "root-greenhouse" or "starting-clearing" => RootGreenhouse,
         "sunny-clearing" or "flora-tier-two" => SunnyClearing,
         "spore-circle" or "flora-tier-three" => SporeCircle,
         "order-barracks" or "human-order-recruitment" => HumanOrderBarracks,
-        "undead-nachzehrer-recruitment" => UndeadBurialYard,
+        "undead-burial-yard-t2" or "undead-nachzehrer-recruitment" => UndeadBurialYard,
         _ => null
     };
 }
