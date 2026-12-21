@@ -58,6 +58,9 @@ internal sealed class DialogueStage(PixelCanvas canvas, AssetCatalog assets,
 
     private void DrawParticipant(DialogueParticipant participant, Rectangle bounds, int scale, bool flipHorizontally)
     {
+        if (participant.ActorSpriteKey == "vn.actor.pilot" &&
+            assets.TryDrawCropped(canvas, "vn.avatar.pilot",
+                new Rectangle(bounds.Center.X - 167, PanelY - 307, 334, 344), flipHorizontally)) return;
         if (DrawStageActor(participant.ActorSpriteKey, bounds, scale, flipHorizontally)) return;
         if (!assets.HasAsset(participant.ActorSpriteKey) && !string.IsNullOrWhiteSpace(participant.PortraitKey))
             assets.TryDrawCropped(canvas, participant.PortraitKey, bounds, flipHorizontally);
@@ -71,7 +74,7 @@ internal sealed class DialogueStage(PixelCanvas canvas, AssetCatalog assets,
         if (key == "unit.flora.thorn-guard")
             return (new Rectangle(slot.Center.X - 236, PanelY - 358, 472, 496), 1);
         if (key == "unit.human.militia")
-            return (new Rectangle(slot.Center.X - 161, PanelY - 324, 322, 324), 1);
+            return (new Rectangle(slot.Center.X - 253, PanelY - 320, 506, 512), 1);
         if (key == AssetCatalog.FloraHero)
         {
             // Keep the staff visible and hide the lower quarter behind the panel.

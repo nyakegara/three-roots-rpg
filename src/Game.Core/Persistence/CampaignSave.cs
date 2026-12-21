@@ -34,11 +34,16 @@ public sealed record CampaignSave(
     public IReadOnlyList<string> CompletedEncounterIds { get; init; } = [];
     public bool IsDefeated { get; init; }
     public string? InheritedEdricEnding { get; init; }
+    public FerryTrip? Ferry { get; init; }
+    public IReadOnlyList<string> VisitedRecruitmentSites { get; init; } = [];
+    public bool CryptMemoryRead { get; init; }
     public bool UsedEmergencySupply { get; init; }
     public int? CompletedBattleCount { get; init; }
     public string RunId { get; init; } = string.Empty;
     public Game.Core.Navigation.MapPosition? AdventurePosition { get; init; }
 }
+
+public sealed record FerryTrip(string UnitId, int Count, int DepartedAfter, bool Collected = false);
 
 public sealed record SavedTroopStack(string UnitId, int Count);
 

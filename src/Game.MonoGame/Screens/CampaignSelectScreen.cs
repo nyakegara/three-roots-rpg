@@ -70,7 +70,7 @@ internal sealed class CampaignSelectScreen : IGameScreen
     internal static CampaignSelectScreen Preview(PixelCanvas canvas, AssetCatalog assets)
     {
         var mode = Environment.GetEnvironmentVariable("THREEROOTS_MENU") ?? "cards3";
-        var profile = new CampaignProfileLoadResult(true, mode.EndsWith('3'), null, null, [], [], mode.EndsWith('2'));
+        var profile = new CampaignProfileLoadResult(true, mode.EndsWith('3'), null, null, [], mode == "achievements" ? ["flora-victory", "edric-archive", "morwen-seeds"] : [], mode.EndsWith('2'));
         CampaignSlot[] samples = [
             new("undead-01", "", DateTime.UtcNow, 4, 5, 6, true),
             new("human-01", "", DateTime.UtcNow.AddHours(-2), 3, 3, 5),
@@ -78,7 +78,7 @@ internal sealed class CampaignSelectScreen : IGameScreen
             new("undead-01", "", DateTime.UtcNow.AddDays(-2), 1, 0, 1)
         ];
         var screen = new CampaignSelectScreen(canvas, assets, profile, mode.StartsWith("saves") ? samples : null, null, _ => { }, () => { }, () => { }, () => true);
-        screen._page = mode.StartsWith("saves") ? Page.Saves : mode.StartsWith("cards") ? Page.Cards : mode.StartsWith("rank") ? Page.Ranking : Page.Home;
+        screen._page = mode == "achievements" ? Page.Achievements : mode.StartsWith("saves") ? Page.Saves : mode.StartsWith("cards") ? Page.Cards : mode.StartsWith("rank") ? Page.Ranking : Page.Home;
         return screen;
     }
 
@@ -309,19 +309,41 @@ internal sealed class CampaignSelectScreen : IGameScreen
             }
             else
             {
-                int y = 185;
-                foreach (var a in CampaignProfileStore.Achievements)
-                {
-                    bool earned = _profile.AchievementIds.Contains(a.Id);
-                    Diamond(327, y + 7, 7, earned ? Gold : Brass);
-                    if (!earned) Diamond(327, y + 7, 5, Ink);
-                    _font.Draw(a.Title, 369, y, earned ? Paper : Muted, 2);
-                    y += 63;
-                }
+                DrawAchievements();
             }
         }
         Panel(Back, Back.Contains(_mouse.Position));
         Label("ESC  НАЗАД", 640, 636, Paper);
+    }
+
+    private void DrawAchievements()
+    {
+        var list = CampaignProfileStore.Achievements;
+        var count = list.Count(a => _profile.AchievementIds.Contains(a.Id));
+        Label($"ОТКРЫТО  {count} / {list.Count}", 640, 134, Paper, 1);
+        for (int i = 0; i < list.Count; i++)
+        {
+            var a = list[i];
+            bool earned = _profile.AchievementIds.Contains(a.Id);
+            int x = 238 + i % 2 * 408, y = 158 + i / 2 * 70;
+            _canvas.Rect(x, y, 396, 64, earned ? new Color(65, 47, 33) : new Color(32, 29, 37));
+            _canvas.Frame(x, y, 396, 64, earned ? Gold : new Color(83, 69, 60), 1);
+            if (!earned && a.IsSecret)
+            {
+                Diamond(x + 33, y + 32, 21, Brass);
+                Diamond(x + 33, y + 32, 19, Ink);
+                _font.Draw("?", x + 27, y + 24, Gold, 2);
+                _font.Draw("СКРЫТОЕ ДОСТИЖЕНИЕ", x + 68, y + 24, Muted, 2);
+                continue;
+            }
+            _assets.TryDrawCropped(_canvas, a.Icon, new Rectangle(x + 6, y + 5, 54, 54));
+            if (!earned) _canvas.Rect(x + 5, y + 4, 56, 56, Ink * .53f);
+            _font.Draw(a.Title, x + 68, y + 11, earned ? Gold : Paper, 2);
+            _font.Draw(a.Description, x + 68, y + 36, earned ? Paper : Muted, 2);
+            Diamond(x + 379, y + 17, 6, earned ? Gold : Brass);
+            if (!earned) Diamond(x + 379, y + 17, 4, Ink);
+        }
+        Label("НАГРАДЫ МОРВЕН ЗАПИСЫВАЮТСЯ ПОСЛЕ ПОБЕДЫ В ГЛАВЕ", 640, 584, Muted, 1);
     }
 
     private void DrawRanking()

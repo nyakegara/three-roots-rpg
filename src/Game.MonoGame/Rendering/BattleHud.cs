@@ -120,7 +120,8 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
         {
             UnitAbility.SacrificePulse => "УДАРНАЯ ВОЛНА / РАДИУС 4 / -10% ОЗ",
             UnitAbility.KnightWard => "ДАЛЬНИЙ УРОН -20%",
-            UnitAbility.Hunter => "УКЛОНЕНИЕ 10%",
+            UnitAbility.Hunter => "+50% ПО СТРЕЛКАМ / УКЛОНЕНИЕ 10%",
+            UnitAbility.ConvertOnHit => "ПОДЧИНЕНИЕ НА 3 РАУНДА / 1 ИЗ 8",
             UnitAbility.HealAlly => $"ЛЕЧЕНИЕ +{BattleRules.GetHealingAmount(unit)} ОЗ",
             UnitAbility.RadiantModes => $"ОГОНЬ ДО {BattleRules.HolyFireRange} / МОЛОТ РЯДОМ",
             _ => unit.IsRanged ? $"ДАЛЬНОСТЬ {unit.Range} / +2 С ВЫСОТЫ" : "БЛИЖНИЙ БОЙ"

@@ -60,8 +60,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _canvas = new PixelCanvas(GraphicsDevice, _spriteBatch);
-        _assets = new AssetCatalog(GraphicsDevice, _options.MapPixelSize, _options.MapDetailStyle,
-            _options.PreviewHumanCampaign || _options.CampaignId == "human-01");
+        _assets = new AssetCatalog(GraphicsDevice, _options.MapPixelSize, _options.MapDetailStyle);
         if (_options.PlayableCombat)
         {
             var units = LoadUnitCatalog();
@@ -86,6 +85,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
             var campaignId = _options.PreviewHumanCampaign ? "human-01" : _options.CampaignId;
             StartCampaign(campaignId);
         }
+        if (_options.ScreenshotPath is not null && Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "guide")
+            _panel.OpenGuide();
         if (_options.ScreenshotPath is not null && Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "pause")
             _panel.Open(true);
         if (_options.ScreenshotPath is not null)
@@ -275,6 +276,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         _campaignDefinition = campaign;
         _campaignUnits = units;
         _progressWriter = _options.UseCampaignSave ? NewProgressWriter(campaign, restoreSave?.RunId) : null;
+        _assets.EnsureCampaignGround(GraphicsDevice, campaignId);
         _screen = new ExplorationScreen(_canvas, _assets, campaign, units,
             _options.PreviewQuestHover, _options.PreviewRecruitmentSiteId, OpenMenu, _options.CampaignCapture,
             _options.PreviewNorthTrail, _options.PreviewIdleMap,
@@ -314,6 +316,9 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         {
             var choices = campaign.SelectedChoiceIds;
             var achievements = new List<string>();
+            if (campaign.Ferry?.Collected == true) achievements.Add("morwen-ferry");
+            if (choices.GetValueOrDefault("last-refrain") == "lay-to-rest") achievements.Add("morwen-rest");
+            if (choices.GetValueOrDefault("seed-cart") == "let-seeds-pass") achievements.Add("morwen-seeds");
             var finalChoice = choices.GetValueOrDefault("final-resolution");
             if (finalChoice == "execute") achievements.Add("morwen-execute");
             else if (finalChoice == "deal")
@@ -354,6 +359,9 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
                     OpenMenu();
                 }
             }
+            else if (keyboard.IsKeyDown(Keys.F1) && _previousKeyboard.IsKeyUp(Keys.F1) &&
+                     _screen is ExplorationScreen or BattleScreen or BattlePreviewScreen)
+                _panel.OpenGuide();
             else if (keyboard.IsKeyDown(Keys.F10) && _previousKeyboard.IsKeyUp(Keys.F10))
                 _panel.Open(false);
             else if (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape) &&

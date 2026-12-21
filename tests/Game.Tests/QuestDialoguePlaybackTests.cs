@@ -9,6 +9,14 @@ namespace Game.Tests;
 public sealed class QuestDialoguePlaybackTests
 {
     [Fact]
+    public void PastureMilitiaLegsStayBehindDialoguePanel()
+    {
+        var (bounds, _) = DialogueStage.StagePlacement(1, 2, "unit.human.militia");
+        Assert.InRange(bounds.Top, 65, 110);
+        Assert.True(bounds.Bottom >= 540);
+    }
+
+    [Fact]
     public void ChoicesStayHiddenUntilTheLastLineAndCanOnlyBeSelectedOnce()
     {
         var choices = new[]

@@ -84,10 +84,21 @@ public sealed class BattleUnit
         Height = tile.Height;
     }
 
-    internal void ConvertTo(BattleSide side)
+    private int? _returnRound;
+
+    internal void RestoreAllegiance(int round)
+    {
+        if (_returnRound is not int due || round < due) return;
+        Side = OriginalSide;
+        ConvertedAwayCount = 0;
+        _returnRound = null;
+    }
+
+    internal void ConvertTo(BattleSide side, int? returnRound = null)
     {
         if (side == Side) return;
-        if (ConvertedAwayCount == 0) ConvertedAwayCount = Count;
+        ConvertedAwayCount = side == OriginalSide ? 0 : Count;
+        _returnRound = side == OriginalSide ? null : returnRound;
         Side = side;
     }
 

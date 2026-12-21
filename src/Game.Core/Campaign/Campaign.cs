@@ -31,6 +31,52 @@ public sealed class Campaign
     private CampaignBattle? _activeEncounter;
 
     public int CompletedBattleCount { get; private set; }
+    public FerryTrip? Ferry { get; private set; }
+    public bool CanVisitFerry => _selectedChoiceIds.GetValueOrDefault("ferryman") == "release-ferryman"
+        && Ferry?.Collected != true && !IsDefeated && !IsVictory && !IsFinalePending;
+    public int FerryBattlesLeft => Ferry is null ? 0 : Math.Max(0, Ferry.DepartedAfter + 2 - CompletedBattleCount);
+    public bool HasTimeForFerry => _encounters.Count(e => !_completedEncounterIds.Contains(e.Id)
+        && !_progression.VictoryEncounterIds.Contains(e.Id)) >= 2;
+
+    public bool SendWithFerryman(int slot, int count)
+    {
+        var stacks = Hero.Army.Stacks;
+        if (!CanVisitFerry || Ferry is not null || _activeEncounter is not null || !HasTimeForFerry ||
+            slot < 0 || slot >= stacks.Count || count < 1 || count > int.MaxValue / 2 ||
+            count > stacks[slot].Count || stacks.Count == 1 && count == stacks[slot].Count) return false;
+        var trip = new FerryTrip(stacks[slot].UnitTypeId, count, CompletedBattleCount);
+        var remaining = stacks.Select((s, i) => new TroopStack(s.UnitTypeId, s.Count - (i == slot ? count : 0)))
+            .Where(s => s.Count > 0);
+        if (!Hero.Army.TryReplace(remaining)) return false;
+        Ferry = trip;
+        return true;
+    }
+
+    public bool CollectFerry()
+    {
+        if (!CanVisitFerry || _activeEncounter is not null || Ferry is not { Collected: false } trip ||
+            FerryBattlesLeft != 0 || !Hero.Army.TryAdd(trip.UnitId, trip.Count * 2)) return false;
+        Ferry = trip with { Collected = true };
+        return true;
+    }
+
+    private readonly HashSet<string> _visitedSites = new(StringComparer.Ordinal);
+
+    public bool HasDelivery => _selectedChoiceIds.GetValueOrDefault("seed-cart") == "let-seeds-pass"
+        && _activeEncounter is null && !IsDefeated && !IsVictory && !IsFinalePending;
+
+    public bool VisitRecruitmentSite(WorldPointOfInterest point, HexCoord position) =>
+        TryGetRecruitmentSiteAt(point, position, out var site) && site is not null && _visitedSites.Add(site.Id);
+
+    public bool CanDeliverFrom(string siteId) =>
+        HasDelivery && _visitedSites.Contains(siteId) && CanAccessRecruitmentSite(siteId);
+
+    public bool CryptMemoryRead { get; private set; }
+    public void FinishCryptMemory()
+    {
+        if (_completedEncounterIds.Contains("crypt-breach")) CryptMemoryRead = true;
+    }
+
     public bool UsedEmergencySupply { get; private set; }
     public bool IsNight => CompletedBattleCount / 2 % 2 == 1;
 
@@ -230,7 +276,8 @@ public sealed class Campaign
             resultArmy, Array.AsReadOnly(addedTroops));
     }
 
-    public EncounterStartResult TryStartEncounter(WorldPointOfInterest point, HexCoord heroPosition, UnitCatalog catalog)
+    public EncounterStartResult TryStartEncounter(WorldPointOfInterest point, HexCoord heroPosition, UnitCatalog catalog,
+        BattleFormation? formation = null)
     {
         ArgumentNullException.ThrowIfNull(point);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -250,6 +297,8 @@ public sealed class Campaign
             return new(false, "Recruit an army before starting this encounter.");
 
         var startingArmy = Array.AsReadOnly(Hero.Army.Stacks.Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray());
+        if (formation is not null && !formation.Matches(startingArmy))
+            return new(false, "Deployment no longer matches the army.");
         var allTroops = startingArmy.Concat(encounter.EnemyArmy);
         foreach (var troop in allTroops)
         {
@@ -263,7 +312,7 @@ public sealed class Campaign
         if (BattlefieldTerrains.Parse(encounter.BattlefieldId) is not { } terrain)
             return new(false, $"Unknown battlefield '{encounter.BattlefieldId}'.");
         var field = new BattlefieldGenerator().Generate(encounter.Seed, terrain);
-        var units = Deploy(startingArmy, BattleSide.Player).Concat(Deploy(encounter.EnemyArmy, BattleSide.Enemy));
+        var units = Deploy(formation?.Slots ?? startingArmy, BattleSide.Player).Concat(Deploy(encounter.EnemyArmy, BattleSide.Enemy));
         var battle = new Battle(field.Map, units, new Random(encounter.Seed));
         var enemyCosts = encounter.EnemyArmy.Select(stack => stack.UnitTypeId).Distinct(StringComparer.Ordinal)
             .ToDictionary(unitId => unitId, unitId => catalog.Get(unitId)!.RecruitmentCost, StringComparer.Ordinal);
@@ -491,6 +540,9 @@ public sealed class Campaign
             IsDefeated = IsDefeated,
             CompletedBattleCount = CompletedBattleCount,
             InheritedEdricEnding = InheritedEdricEnding,
+            Ferry = Ferry,
+            VisitedRecruitmentSites = _visitedSites.Order(StringComparer.Ordinal).ToArray(),
+            CryptMemoryRead = CryptMemoryRead,
             UsedEmergencySupply = UsedEmergencySupply
         };
     }
@@ -583,6 +635,12 @@ public sealed class Campaign
              !new Game.Core.Navigation.AdventurePathfinder(new(navigation, IsUnlockedInSave))
                  .FindPath(navigation.Start, adventurePosition).IsReachable))
             return Fail(out error, "Saved adventure position is outside walkable areas or behind a locked route.");
+        if (save.Ferry is { } trip && (campaignId != "undead-01" ||
+            selectedChoices.GetValueOrDefault("ferryman") != "release-ferryman" ||
+            string.IsNullOrWhiteSpace(trip.UnitId) || units.Get(trip.UnitId)?.FactionId != resultingFactionId ||
+            trip.Count < 1 || trip.Count > int.MaxValue / 2 || trip.DepartedAfter < 1 ||
+            (long)trip.DepartedAfter + (trip.Collected ? 2 : 0) > (save.CompletedBattleCount ?? completedEncounters.Count)))
+            return Fail(out error, "Invalid ferryman expedition.");
         if (!Hero.TryRestoreCampaignState(save.Gold, save.Reputation, save.Experience, save.Level,
                 save.SkillPoints, save.Army, resultingFactionId))
             return Fail(out error, "Saved hero resources or army are invalid.");
@@ -592,6 +650,11 @@ public sealed class Campaign
             return Fail(out error, "Campaign progress could not be restored.");
 
         InheritedEdricEnding = save.InheritedEdricEnding ?? InheritedEdricEnding;
+        Ferry = save.Ferry;
+        _visitedSites.Clear();
+        foreach (var id in save.VisitedRecruitmentSites ?? [])
+            if (!string.IsNullOrEmpty(id) && _recruitmentSites.ContainsKey(id)) _visitedSites.Add(id);
+        CryptMemoryRead = save.CryptMemoryRead && completedEncounters.Contains("crypt-breach");
         UsedEmergencySupply = save.UsedEmergencySupply;
         CompletedBattleCount = save.CompletedBattleCount ?? save.CompletedEncounterIds.Count;
         _progressionContentVersion = savedProgressionVersion;

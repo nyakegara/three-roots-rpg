@@ -44,6 +44,8 @@ public sealed class BattleAi
             if (action is not null) return action;
         }
 
+        // A successful shot already proves the firing position is usable.
+        if (unit.IsRanged && battle.HasAttacked(unitId)) return BattleAction.End();
         if (battle.HasMoved(unitId) || unit.Movement == 0) return BattleAction.End();
         return ChooseMovement(battle, unit);
     }

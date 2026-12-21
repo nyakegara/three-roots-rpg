@@ -2,9 +2,33 @@ using Microsoft.Xna.Framework;
 
 namespace Game.MonoGame.Rendering;
 
-/// <summary>Load-time preview effects on map art only; all pixels remain premultiplied.</summary>
+/// <summary>Load-time filters on map art only; all pixels remain premultiplied.</summary>
 internal static class MapDetailFilter
 {
+    // Each map is supplied at twice its world resolution. Average before sharpening.
+    public static Color[] PrepareGround(Color[] pixels, int width, int height)
+    {
+        if (width < 2 || height < 2 || width % 2 != 0 || height % 2 != 0 || pixels.Length != width * height)
+            throw new ArgumentException("Expected a complete double-resolution map.");
+        var result = new Color[width / 2 * (height / 2)];
+        Parallel.For(0, height / 2, y =>
+        {
+            for (var x = 0; x < width / 2; x++)
+            {
+                var i = 2 * (y * width + x);
+                var a = pixels[i];
+                var b = pixels[i + 1];
+                var c = pixels[i + width];
+                var d = pixels[i + width + 1];
+                result[y * (width / 2) + x] = new Color(
+                    (a.R + b.R + c.R + d.R + 2) / 4, (a.G + b.G + c.G + d.G + 2) / 4,
+                    (a.B + b.B + c.B + d.B + 2) / 4, (a.A + b.A + c.A + d.A + 2) / 4);
+            }
+        });
+        Apply(result, width / 2, height / 2, "sharpen");
+        return result;
+    }
+
     public static void ApplyTiles(Color[][] tiles, int tileWidth, int tileHeight, string style)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tileWidth);

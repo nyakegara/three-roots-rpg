@@ -26,10 +26,24 @@ internal sealed class CryptExplorationScreen : IGameScreen
     private KeyboardState _previousKeyboard;
     private int _selected;
     private bool _resolved;
+    private bool _sealed;
+    private bool _memoryRead;
+    private readonly Action _finishMemory;
+    internal string ActionLabel => _selected switch
+    {
+        0 or 4 => "НА ПОВЕРХНОСТЬ",
+        2 when _memoryRead => "В ЗАЛ КОРНЕЙ",
+        2 => "ОСМОТРЕТЬ ПЛИТУ",
+        _ when _resolved && _memoryRead => "К ЛЕСТНИЦЕ",
+        _ when _resolved => "К УСЫПАЛЬНИЦЕ",
+        _ => "К РАЗГОВОРУ"
+    };
 
-    public void Resume(bool resolved, MouseState mouse, KeyboardState keyboard)
+    public void Resume(bool resolved, MouseState mouse, KeyboardState keyboard, bool sealedPath = false)
     {
         _resolved = resolved;
+        _sealed = sealedPath;
+        if (resolved) _selected = 1;
         Remember(mouse, keyboard);
     }
     private bool _showingPlaqueMemory;
@@ -46,13 +60,16 @@ internal sealed class CryptExplorationScreen : IGameScreen
     }
 
     public CryptExplorationScreen(PixelCanvas canvas, AssetCatalog assets, Action continueStory,
-        Action cancel, MouseState initialMouse, KeyboardState initialKeyboard)
+        Action cancel, MouseState initialMouse, KeyboardState initialKeyboard,
+        bool memoryRead, Action finishMemory)
     {
         _canvas = canvas;
         _font = new PixelFont(canvas);
         _assets = assets;
         _continue = continueStory;
         _cancel = cancel;
+        _memoryRead = memoryRead;
+        _finishMemory = finishMemory;
         _previousMouse = initialMouse;
         _previousKeyboard = initialKeyboard;
     }
@@ -77,7 +94,12 @@ internal sealed class CryptExplorationScreen : IGameScreen
             else if (Pressed(keyboard, Keys.Enter) || Pressed(keyboard, Keys.Space) ||
                      Pressed(keyboard, Keys.Right) || Clicked(mouse))
             {
-                if (++_memoryPage >= 3) _showingPlaqueMemory = false;
+                if (++_memoryPage >= 3)
+                {
+                    _showingPlaqueMemory = false;
+                    _memoryRead = true;
+                    _finishMemory();
+                }
                 _fade = 1;
             }
             Remember(mouse, keyboard);
@@ -91,8 +113,12 @@ internal sealed class CryptExplorationScreen : IGameScreen
         if (Pressed(keyboard, Keys.Enter) || Pressed(keyboard, Keys.Space)) Interact();
         if (Clicked(mouse))
         {
-            if (FindNearestNode(mouse.Position) is { } nearest) _selected = nearest;
-            else if (ContinueBounds.Contains(mouse.Position)) Continue();
+            if (FindNearestNode(mouse.Position) is { } nearest)
+            {
+                if (_selected == nearest) Interact();
+                else _selected = nearest;
+            }
+            else if (ContinueBounds.Contains(mouse.Position)) Interact();
             else if (BackBounds.Contains(mouse.Position)) _cancel();
         }
         Remember(mouse, keyboard);
@@ -114,9 +140,9 @@ internal sealed class CryptExplorationScreen : IGameScreen
         _canvas.Rect(55, 550, 1170, 103, new Color(34, 28, 23) * .94f);
         _canvas.Frame(55, 550, 1170, 103, new Color(148, 111, 57), 2);
         _font.Draw(Names[_selected], 80, 570, new Color(226, 196, 125), 2);
-        _font.Draw(_resolved && _selected is 1 or 3 ? "Дело сделано. Можно осмотреть усыпальницу или вернуться наверх." : Notes[_selected], 80, 602, new Color(217, 203, 161), 1);
-        DrawButton(ContinueBounds, _resolved ? "НА ПОВЕРХНОСТЬ" : "К РАЗГОВОРУ", true);
-        DrawButton(BackBounds, "НАЗАД", false);
+        _font.Draw(_selected == 2 && _memoryRead ? "Морвен вернула плиту на место." : _resolved && _selected is 1 or 3 ? (_sealed ? "Нижний ход заложен камнем. К усыпальнице можно пройти через зал." : "Корни ушли в поля. По нижнему ходу теперь можно провести носилки.") : Notes[_selected], 80, 602, new Color(217, 203, 161), 1);
+        DrawButton(ContinueBounds, ActionLabel, true);
+        DrawButton(BackBounds, "ВЫЙТИ ИЗ СКЛЕПА", false);
         _font.Draw("СТРЕЛКИ — ХОДИТЬ     ENTER — ОСМОТРЕТЬ     ESC — НАЗАД", 333, 675,
             new Color(217, 203, 161), 1);
     }
@@ -147,7 +173,8 @@ internal sealed class CryptExplorationScreen : IGameScreen
         _canvas.Rect(node.X - radius, node.Y - radius, radius * 2, radius * 2, fill);
         _canvas.Frame(node.X - radius, node.Y - radius, radius * 2, radius * 2,
             selected ? new Color(246, 220, 152) : new Color(54, 43, 31), selected ? 3 : 2);
-        var label = Names[index];
+        var done = index == 2 ? _memoryRead : _resolved && index is 1 or 3;
+        var label = Names[index] + (done ? " (ОСМОТРЕНО)" : "");
         _canvas.Rect(node.X - label.Length * 3 - 4, node.Y + 16, label.Length * 6 + 8, 15, new Color(25, 20, 17));
         _font.Draw(label, node.X - label.Length * 3, node.Y + 20, new Color(237, 224, 192), 1);
     }
@@ -168,15 +195,10 @@ internal sealed class CryptExplorationScreen : IGameScreen
         if (_fade > 0) _canvas.Rect(0, 0, 1280, 720, Color.Black * _fade);
     }
 
-    private void Continue()
-    {
-        if (_resolved) _cancel();
-        else _continue();
-    }
-
     private void Interact()
     {
-        if (_selected == 2)
+        if (_selected == 2 && _memoryRead) _selected = 1;
+        else if (_selected == 2)
         {
             _memoryPage = 0;
             _fade = 1;
@@ -184,6 +206,7 @@ internal sealed class CryptExplorationScreen : IGameScreen
         }
         else if (_selected is 0 or 4) _cancel();
         else if (!_resolved) _continue();
+        else _selected = _memoryRead ? 0 : 2;
     }
 
     private void Move(int dx, int dy)

@@ -7,12 +7,18 @@ public sealed class CampaignProfileStore(string path)
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     public static IReadOnlyList<CampaignAchievement> Achievements { get; } = Array.AsReadOnly(new[]
     {
-        new CampaignAchievement("morwen-deal-accepted", "ДОЛГ ЗА ЖИЗНЬ"),
-        new CampaignAchievement("morwen-deal-refused", "КАРАУЛ УШЁЛ"),
-        new CampaignAchievement("morwen-execute", "БЕЗ СВИДЕТЕЛЕЙ"),
-        new CampaignAchievement("morwen-all-side-stories", "ЧЕТЫРЕ ИСТОРИИ"),
-        new CampaignAchievement("morwen-no-emergency-supply", "СВОИМИ СИЛАМИ"),
-        new CampaignAchievement("both-edric-pasts", "ОБЕ ПРЕДЫСТОРИИ")
+        new CampaignAchievement("flora-victory", "ХРАНИТЕЛЬНИЦА", "Защитить остров Лиары.", "portrait.flora"),
+        new CampaignAchievement("edric-evacuation", "ДВА ВЗМАХА ФАКЕЛОМ", "Вывести людей из таможни.", "vn.avatar.pilot"),
+        new CampaignAchievement("edric-archive", "ИМЕНА ИЗ АРХИВА", "Спасти опись в таможне.", "vn.avatar.scribe"),
+        new CampaignAchievement("both-edric-pasts", "ОБЕ ПРЕДЫСТОРИИ", "Оба финала Эдрика.", "vn.avatar.edric"),
+        new CampaignAchievement("morwen-ferry", "ОБРАТНЫЙ РЕЙС", "Забрать отряд у кормчего.", "vn.avatar.ferryman"),
+        new CampaignAchievement("morwen-rest", "СЛУЖБА ОКОНЧЕНА", "Упокоить смену у затвора.", "vn.avatar.mother"),
+        new CampaignAchievement("morwen-seeds", "БУДУЩАЯ РОЩА", "Пропустить воз садовника.", "vn.avatar.gardener"),
+        new CampaignAchievement("morwen-all-side-stories", "ЧЕТЫРЕ ИСТОРИИ", "Все 4 дела за одну игру.", "vn.avatar.keeper"),
+        new CampaignAchievement("morwen-no-emergency-supply", "СВОИМИ СИЛАМИ", "Победить без подмоги.", "vn.avatar.choir"),
+        new CampaignAchievement("morwen-deal-accepted", "ДОЛГ ЗА ЖИЗНЬ", "Добиться выдачи караула.", "vn.avatar.caretaker"),
+        new CampaignAchievement("morwen-deal-refused", "КАРАУЛ УШЁЛ", "Получить отказ Лиары.", "vn.avatar.watchman"),
+        new CampaignAchievement("morwen-execute", "БЕЗ СВИДЕТЕЛЕЙ", "Казнить Лиару.", "vn.avatar.morwen")
     });
     private static readonly HashSet<string> KnownAchievementIds = Achievements
         .Select(achievement => achievement.Id).ToHashSet(StringComparer.Ordinal);
@@ -38,9 +44,15 @@ public sealed class CampaignProfileStore(string path)
             var endings = profile.CompletedCampaigns.Where(entry => entry.CampaignId == "human-01")
                 .Select(entry => entry.EndingId).Distinct(StringComparer.Ordinal).ToArray();
             var achievementIds = profile.AchievementIds.Where(KnownAchievementIds.Contains)
-                .Distinct(StringComparer.Ordinal).ToArray();
+                .ToHashSet(StringComparer.Ordinal);
+            // Old profiles already contain the evidence for the first two chapters.
+            if (profile.CompletedCampaigns.Any(e => e.CampaignId == "flora-01" && e.EndingId == "victory"))
+                achievementIds.Add("flora-victory");
+            if (endings.Contains("stand-with-living")) achievementIds.Add("edric-evacuation");
+            if (endings.Contains("raise-watch")) achievementIds.Add("edric-archive");
+            if (endings.Length == 2) achievementIds.Add("both-edric-pasts");
             return new(true, endings.Length > 0, null,
-                profile.LastHumanEndingId ?? endings.LastOrDefault(), endings, achievementIds,
+                profile.LastHumanEndingId ?? endings.LastOrDefault(), endings, achievementIds.ToArray(),
                 profile.CompletedCampaigns.Any(e => e.CampaignId == "flora-01" && e.EndingId == "victory"));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -161,7 +173,10 @@ public sealed class CampaignProfileStore(string path)
     }
 }
 
-public sealed record CampaignAchievement(string Id, string Title);
+public sealed record CampaignAchievement(string Id, string Title, string Description, string Icon)
+{
+    public bool IsSecret => Id is not ("morwen-all-side-stories" or "morwen-no-emergency-supply");
+}
 
 public sealed record CampaignProfileLoadResult(bool Success, bool MorwenUnlocked, string? Message,
     string? HumanEndingId, IReadOnlyList<string> HumanEndingIds, IReadOnlyList<string> AchievementIds,

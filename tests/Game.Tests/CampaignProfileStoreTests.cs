@@ -6,6 +6,46 @@ namespace Game.Tests;
 public sealed class CampaignProfileStoreTests
 {
     [Fact]
+    public void LegacyProfileRestoresCampaignMedalsWithoutWritingToDisk()
+    {
+        var folder = Directory.CreateTempSubdirectory("three-roots-achievements-");
+        try
+        {
+            var store = new CampaignProfileStore(Path.Combine(folder.FullName, "profile.json"));
+            var old = new CampaignProfile
+            {
+                CompletedCampaigns = [
+                    new("flora-01", "victory"),
+                    new("human-01", "stand-with-living"),
+                    new("human-01", "raise-watch")
+                ],
+                AchievementIds = ["morwen-execute"]
+            };
+            var json = System.Text.Json.JsonSerializer.Serialize(old);
+            File.WriteAllText(store.Path, json);
+            var profile = store.Load();
+            Assert.True(profile.Success);
+            Assert.Equal(5, profile.AchievementIds.Count);
+            foreach (var id in new[] { "flora-victory", "edric-evacuation", "edric-archive", "both-edric-pasts", "morwen-execute" })
+                Assert.Contains(id, profile.AchievementIds);
+            Assert.Equal(json, File.ReadAllText(store.Path));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void AchievementCardsHaveDistinctIconsAndFitTheirColumn()
+    {
+        var cards = CampaignProfileStore.Achievements;
+        Assert.Equal(12, cards.Count);
+        Assert.Equal(new[] { "morwen-all-side-stories", "morwen-no-emergency-supply" },
+            cards.Where(card => !card.IsSecret).Select(card => card.Id));
+        Assert.Equal(cards.Count, cards.Select(card => card.Id).Distinct().Count());
+        Assert.Equal(cards.Count, cards.Select(card => card.Icon).Distinct().Count());
+        Assert.All(cards, card => Assert.InRange(card.Description.Length, 1, 26));
+    }
+
+    [Fact]
     public void FreshMenuRejectsLockedHotkeysAndClicks()
     {
         var launches = new List<string>();

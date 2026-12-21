@@ -12,6 +12,100 @@ namespace Game.Tests;
 public sealed class MorwenCampaignScreenFlowTests
 {
     [Fact]
+    public void DeliveryUsesVisitedStockAndKeepsMorwenInPlaceAcrossPurchases()
+    {
+        var (definition, units) = LoadMorwenCampaign();
+        var screen = CreateScreen(definition, units, CampaignCaptureStage.MorwenRootsMap);
+        var game = Field<Game.Core.Campaigns.Campaign>(screen, "_campaign");
+        var gate = definition.Map.PointsOfInterest.Single(p => p.Id == "undead-gate-t1");
+        var yard = definition.Map.PointsOfInterest.Single(p => p.Id == "undead-burial-yard-t2");
+        var bell = definition.Map.PointsOfInterest.Single(p => p.Id == "undead-bell-t3");
+        var start = Field<AdventureTravel>(screen, "_travel").Position;
+        Assert.False(game.VisitRecruitmentSite(gate, yard.Coordinate));
+        Assert.False(game.VisitRecruitmentSite(bell, bell.Coordinate));
+        Assert.True(game.VisitRecruitmentSite(gate, gate.Coordinate));
+        Press(screen, Keys.N);
+        Assert.False(screen.HasOpenRecruitmentScreen);
+        Assert.True(game.ApplyChoice("seed-cart", "let-seeds-pass").Success);
+        Assert.True(game.CanDeliverFrom(gate.Id));
+        Assert.False(game.CanDeliverFrom(yard.Id));
+        Assert.False(game.CanDeliverFrom(bell.Id));
+        var site = game.RecruitmentSites.Single(s => s.Id == gate.Id);
+        var stock = site.Offers[0].RemainingStock;
+        var gold = game.Hero.Gold;
+        Press(screen, Keys.N);
+        Assert.True(screen.HasOpenRecruitmentScreen);
+        Press(screen, Keys.Enter);
+        Assert.Equal(stock - 1, site.Offers[0].RemainingStock);
+        Assert.True(game.Hero.Gold < gold);
+        Press(screen, Keys.Escape);
+        Assert.Equal(start, Field<AdventureTravel>(screen, "_travel").Position);
+        Assert.True(game.VisitRecruitmentSite(yard, yard.Coordinate));
+        Press(screen, Keys.N);
+        Press(screen, Keys.Tab);
+        var shop = Field<RecruitmentScreen>(screen, "_recruitmentScreen");
+        Assert.Equal(yard.Id, Field<Game.Core.Economy.RecruitmentSite>(shop, "_site").Id);
+        Press(screen, Keys.Escape);
+        var save = game.CreateSave("undead-01", definition.Map.Id, definition.Map.StartPosition!.Value);
+        var restored = definition.CreateGameState();
+        Assert.True(restored.TryRestoreSave(save, "undead-01", "undead", definition.Map, units, out var error), error);
+        Assert.True(restored.CanDeliverFrom(gate.Id));
+        Assert.True(restored.CanDeliverFrom(yard.Id));
+        Assert.False(restored.CanDeliverFrom(bell.Id));
+        Assert.Equal(stock - 1, restored.RecruitmentSites.Single(s => s.Id == gate.Id).Offers[0].RemainingStock);
+    }
+
+    [Theory]
+    [InlineData("take-supplies", true)]
+    [InlineData("let-seeds-pass", false)]
+    public void DeliveryRequiresBothPassageAndVisit(string choice, bool visited)
+    {
+        var (definition, units) = LoadMorwenCampaign();
+        var screen = CreateScreen(definition, units, CampaignCaptureStage.MorwenRootsMap);
+        var game = Field<Game.Core.Campaigns.Campaign>(screen, "_campaign");
+        var gate = definition.Map.PointsOfInterest.Single(p => p.Id == "undead-gate-t1");
+        if (visited) Assert.True(game.VisitRecruitmentSite(gate, gate.Coordinate));
+        Assert.True(game.ApplyChoice("seed-cart", choice).Success);
+        Press(screen, Keys.N);
+        Assert.False(screen.HasOpenRecruitmentScreen);
+    }
+
+    [Fact]
+    public void FerryRequiresTwoBattlesAndOneCollectionEvenAfterReload()
+    {
+        var (definition, units) = LoadMorwenCampaign();
+        var game = definition.CreateGameState();
+        CampaignCaptureSetup.PrepareMorwenRootsMap(game);
+        Assert.False(game.SendWithFerryman(0, 2));
+        Assert.True(game.ApplyChoice("ferryman", "release-ferryman").Success);
+        var original = game.Hero.Army.Stacks[0].Count;
+        Assert.False(game.SendWithFerryman(0, original + 1));
+        Assert.True(game.SendWithFerryman(0, 2));
+        Assert.False(game.SendWithFerryman(0, 1));
+        Assert.Equal(original - 2, game.Hero.Army.Stacks[0].Count);
+        Assert.False(game.CollectFerry());
+        Assert.True(game.TryRestoreProgress(new([..game.CompletedEncounterIds, "west-stairs"], false)));
+        Assert.Equal(1, game.FerryBattlesLeft);
+        Reload();
+        Assert.False(game.CollectFerry());
+        Assert.True(game.TryRestoreProgress(new([..game.CompletedEncounterIds, "dock-raiders"], false)));
+        Assert.Equal(0, game.FerryBattlesLeft);
+        Assert.Equal(original - 2, game.Hero.Army.Stacks[0].Count);
+        Assert.True(game.CollectFerry());
+        Assert.Equal(original + 2, game.Hero.Army.Stacks[0].Count);
+        Reload();
+        Assert.False(game.CollectFerry());
+        Assert.False(game.SendWithFerryman(0, 1));
+
+        void Reload()
+        {
+            var save = game.CreateSave("undead-01", definition.Map.Id, definition.Map.StartPosition!.Value);
+            game = definition.CreateGameState();
+            Assert.True(game.TryRestoreSave(save, "undead-01", "undead", definition.Map, units, out var error), error);
+        }
+    }
+
+    [Fact]
     public void BellCloseUpHoldsForTheReplyAndTheMothersReactionOnly()
     {
         var (definition, _) = LoadMorwenCampaign();
@@ -50,6 +144,15 @@ public sealed class MorwenCampaignScreenFlowTests
         Assert.Equal(2, crypt.MemoryPage);
         Press(screen, Keys.Enter);
         Assert.Null(crypt.MemoryPage);
+        var campaign = Field<Game.Core.Campaigns.Campaign>(screen, "_campaign");
+        Assert.True(campaign.CryptMemoryRead);
+        Press(screen, Keys.Enter);
+        Assert.Null(crypt.MemoryPage);
+        Assert.Equal("К РАЗГОВОРУ", crypt.ActionLabel);
+        var saved = campaign.CreateSave("undead-01", definition.Map.Id, definition.Map.StartPosition!.Value);
+        var restored = definition.CreateGameState();
+        Assert.True(restored.TryRestoreSave(saved, "undead-01", "undead", definition.Map, units, out var error), error);
+        Assert.True(restored.CryptMemoryRead);
         Press(screen, Keys.Enter);
         Press(screen, Keys.Escape);
         Assert.Null(crypt.MemoryPage);
@@ -186,6 +289,16 @@ public sealed class MorwenCampaignScreenFlowTests
             Press(screen, Keys.Enter);
         Assert.Same(crypt, Field<CryptExplorationScreen?>(screen, "_cryptScreen"));
         Assert.Contains("root-vault", Field<Game.Core.Campaigns.Campaign>(screen, "_campaign").CompletedQuestIds);
+        Assert.Equal("К УСЫПАЛЬНИЦЕ", crypt.ActionLabel);
+        Press(screen, Keys.Escape);
+        var entrance = definition.Map.PointsOfInterest.Single(p => p.Id == "root-vault");
+        Assert.Contains(entrance.Id, Field<AdventureMapPoints>(screen, "_points").ActiveQuestPoints()!);
+        typeof(ExplorationScreen).GetMethod("VisitPoint", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(screen, [entrance]);
+        crypt = Field<CryptExplorationScreen>(screen, "_cryptScreen");
+        Assert.Equal("К УСЫПАЛЬНИЦЕ", crypt.ActionLabel);
+        Press(screen, Keys.Enter);
+        Assert.Null(Field<QuestChoiceScreen?>(screen, "_questScreen"));
         Press(screen, Keys.Up);
         Press(screen, Keys.Enter);
         Assert.Equal(0, crypt.MemoryPage);

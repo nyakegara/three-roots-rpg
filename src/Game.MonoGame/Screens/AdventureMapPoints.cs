@@ -81,8 +81,8 @@ internal sealed class AdventureMapPoints(WorldMap map, Campaign? campaign, UnitC
     {
         if (campaign is null) return null;
         var completed = campaign.CompletedQuestIds;
-        return campaign.Quests.Where(quest => !completed.Contains(quest.Id))
-            .Where(quest => campaign.CanAccessQuest(quest.Id))
+        return campaign.Quests.Where(quest => completed.Contains(quest.Id)
+                ? quest.Id == "root-vault" || quest.Id == "ferryman" && campaign.CanVisitFerry : campaign.CanAccessQuest(quest.Id))
             .Select(quest => quest.PointOfInterestId).OfType<string>().ToHashSet(StringComparer.Ordinal);
     }
 

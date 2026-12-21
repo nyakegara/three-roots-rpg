@@ -69,6 +69,13 @@ internal sealed class PixelCanvas : IDisposable
         return new ClipScope(_device, previous);
     }
 
+    public IDisposable SoftenNight(float amount)
+    {
+        var previous = _tint;
+        _tint = Color.Lerp(previous, Color.White, amount);
+        return new TintScope(this, previous);
+    }
+
     public IDisposable PushTint(Color tint)
     {
         var previous = _tint;

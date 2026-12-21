@@ -284,7 +284,7 @@ internal sealed class QuestChoiceScreen
                 {
                     _canvas.Frame(portraitBounds.X - 2, portraitBounds.Y - 2, 132, 132, Bronze, 2);
                 }
-                if (!drewAvatar && !_assets.HasAsset(speaker.AvatarKey) &&
+                if (!drewAvatar &&
                     !string.IsNullOrWhiteSpace(speaker.PortraitKey))
                     _assets.TryDrawCropped(_canvas, speaker.PortraitKey,
                         new Rectangle(avatar.X + 7, avatar.Y + 7, avatar.Width - 14, avatar.Height - 34),

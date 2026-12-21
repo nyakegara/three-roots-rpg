@@ -8,6 +8,21 @@ namespace Game.Tests.Combat.AI;
 public sealed class BattleAiTests
 {
     [Fact]
+    public void ArcherKeepsHighGroundAfterShooting()
+    {
+        var archer = new BattleUnit("archer", BattleSide.Enemy, new(4, 0), 2, 20, 2, 8, 6, 5, true);
+        var target = new BattleUnit("target", BattleSide.Player, new(0, 0), 2, 20, 2, 1, 3, 1, false);
+        var map = new BattleMap(Enumerable.Range(0, 5).Select(q =>
+            new BattleTile(new HexCoord(q, 0), height: q == 4 ? 1 : 0)));
+        var battle = new Battle(map, [archer, target], new Random(17));
+        battle.StartRound();
+        var ai = new BattleAi();
+        Assert.Equal(BattleActionType.Attack, ai.Step(battle).Type);
+        Assert.Equal(BattleActionType.EndActivation, ai.Step(battle).Type);
+        Assert.Equal(new HexCoord(4, 0), archer.Position);
+    }
+
+    [Fact]
     public void ArcherStopsBehindGuardAtFirstClearShot()
     {
         var archer = new BattleUnit("archer", BattleSide.Enemy, new(7, 0), 2, 20, 2, 8, 6, 5, true);

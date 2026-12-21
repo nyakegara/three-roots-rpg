@@ -12,7 +12,8 @@ internal sealed class EncounterScreen : IGameScreen
     private readonly AssetCatalog _assets;
     private readonly PixelFont _font;
     private readonly UnitCatalog _units;
-    private readonly IReadOnlyList<EncounterTroop> _previewArmy;
+    public BattleFormation Formation { get; }
+    private IReadOnlyList<EncounterTroop> _previewArmy => Formation.Slots;
     private readonly IReadOnlyList<EncounterTroop> _addedTroops;
     private readonly bool _willSupply;
     private readonly CampaignEncounter _encounter;
@@ -36,7 +37,7 @@ internal sealed class EncounterScreen : IGameScreen
         _assets = assets;
         _font = new PixelFont(canvas);
         _units = units;
-        _previewArmy = safetyPreview.Army;
+        Formation = new(safetyPreview.Army);
         _addedTroops = safetyPreview.AddedTroops ?? [];
         _willSupply = safetyPreview.WillSupply;
         _encounter = encounter;
@@ -51,6 +52,19 @@ internal sealed class EncounterScreen : IGameScreen
     public void Update(MouseState mouse, KeyboardState keyboard, float elapsedSeconds)
     {
         var clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
+        var merge = mouse.RightButton == ButtonState.Pressed && _previousMouse.RightButton == ButtonState.Released;
+        if ((clicked || merge) && new Rectangle(260, 204, 370, 270).Contains(mouse.Position))
+        {
+            int index = (mouse.Y - 204) / 54;
+            if (index < _previewArmy.Count)
+            {
+                bool single = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+                bool changed = merge ? Formation.Merge(index)
+                    : Formation.Split(index, single ? 1 : _previewArmy[index].Count / 2);
+                _error = changed ? null : merge ? "НЕТ ВТОРОГО ОТРЯДА ЭТОГО ВИДА."
+                    : _previewArmy.Count >= 5 ? "ВСЕ ПЯТЬ МЕСТ ЗАНЯТЫ." : "В ОТРЯДЕ ОСТАЛСЯ ОДИН БОЕЦ.";
+            }
+        }
         if (keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape) ||
             clicked && CancelButton.Contains(mouse.Position)) _cancel();
         else if (_previewArmy.Count > 0 &&
@@ -72,6 +86,8 @@ internal sealed class EncounterScreen : IGameScreen
             _font.Draw("ВНИМАНИЕ: ПОСЛЕ ОСАДЫ НЕВЫПОЛНЕННЫЕ ПОБОЧНЫЕ ДЕЛА ЗАКРОЮТСЯ",
                 355, 157, Gold, 1);
         _font.Draw("ВАША АРМИЯ", 260, 174, Gold, 2);
+        _font.Draw("ЛКМ ПОПОЛАМ   SHIFT + ЛКМ ОДИН", 400, 173, Text, 1);
+        _font.Draw("ПКМ СОЕДИНИТЬ", 400, 185, Gold, 1);
         _font.Draw("ПРОТИВНИК", 680, 174, Gold, 2);
         _canvas.Line(new Vector2(640, 196), new Vector2(640, 452), Bronze * 0.45f, 1);
         if (_previewArmy.Count == 0)
@@ -96,9 +112,11 @@ internal sealed class EncounterScreen : IGameScreen
             var supply = Clip("АВАРИЙНОЕ СНАБЖЕНИЕ БЕСПЛАТНО: " + additions, 110);
             _font.Draw(supply, 640 - supply.Length * 3, 464, Gold, 1);
         }
-        var reward = _encounter.GoldFromEnemyLosses
-            ? $"ЗА ПОБЕДУ: ПОЛОВИНА СТОИМОСТИ ПОГИБШИХ ВРАГОВ И {_encounter.ExperienceReward} ОПЫТА"
-            : $"ЗА ПОБЕДУ: {_encounter.GoldReward} ЗОЛОТА И {_encounter.ExperienceReward} ОПЫТА";
+        var gold = _encounter.GoldFromEnemyLosses
+            ? "ДО " + (_encounter.EnemyArmy.Sum(stack =>
+                (long)stack.Count * _units.Get(stack.UnitTypeId)!.RecruitmentCost) / 2)
+            : _encounter.GoldReward.ToString();
+        var reward = $"ЗА ПОБЕДУ: {gold} ЗОЛОТА И {_encounter.ExperienceReward} ОПЫТА";
         _font.Draw(reward, 640 - reward.Length * 6, 494, Gold, 2);
         var hint = _error ?? (_previewArmy.Count == 0
             ? "БОЙ НЕДОСТУПЕН БЕЗ АРМИИ. ВЕРНИТЕСЬ К МЕСТУ НАЙМА."

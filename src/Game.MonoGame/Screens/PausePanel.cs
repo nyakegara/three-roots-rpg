@@ -13,7 +13,14 @@ internal sealed class PausePanel
     private readonly string _path;
     private AudioSettings _saved;
     private int _selected, _drag = -1;
-    private bool _pause, _failed;
+    private bool _pause, _failed, _guide, _fromPause;
+    private static readonly Rectangle GuideButton = new(350, 433, 580, 35);
+
+    internal void OpenGuide()
+    {
+        Open(true);
+        _guide = true;
+    }
     internal bool Visible { get; private set; }
     internal AudioSettings Settings { get; private set; }
     internal bool PreviewEffect { get; private set; }
@@ -26,6 +33,7 @@ internal sealed class PausePanel
 
     internal void Open(bool pause)
     {
+        _guide = _fromPause = false;
         _pause = pause;
         _selected = 0;
         _drag = -1;
@@ -66,6 +74,22 @@ internal sealed class PausePanel
     {
         bool Press(Keys k) => keys.IsKeyDown(k) && previous.IsKeyUp(k);
         PreviewEffect = false;
+        if (_guide)
+        {
+            if (Press(Keys.Escape) || Press(Keys.F1) || Press(Keys.Enter) ||
+                clicked && new Rectangle(450, 585, 380, 45).Contains(mouse.Position))
+            {
+                _guide = false;
+                if (!_fromPause) { Visible = false; return PanelAction.Resume; }
+            }
+            return PanelAction.None;
+        }
+        if (_pause && (Press(Keys.F1) || clicked && GuideButton.Contains(mouse.Position)))
+        {
+            _guide = _fromPause = true;
+            _drag = -1;
+            return PanelAction.None;
+        }
         var last = _pause ? 6 : 5;
         if (Press(Keys.Up)) _selected = Math.Max(0, _selected - 1);
         if (Press(Keys.Down)) _selected = Math.Min(last, _selected + 1);
@@ -114,6 +138,32 @@ internal sealed class PausePanel
         canvas.Rect(305, 83, 670, 554, Ink);
         canvas.Frame(305, 83, 670, 554, Gold, 2);
         canvas.Frame(312, 90, 656, 540, Brass, 1);
+        if (_guide)
+        {
+            Center("ПОЛЕВОЙ СПРАВОЧНИК", 114, Gold, 3);
+            int y = 172;
+            void Entry(string title, string line, string tip)
+            {
+                font.Draw(title, 345, y, Gold, 2);
+                font.Draw(line, 345, y + 23, Color.Wheat, 2);
+                font.Draw(tip, 345, y + 43, Color.Wheat, 2);
+                y += 81;
+            }
+            Entry("УКРЫТИЕ", "В КУСТАХ НЕЛЬЗЯ ПОПАСТЬ В ЦЕЛЬ ИЗДАЛЕКА.",
+                "ПОДОЙДИТЕ ВПЛОТНУЮ ИЛИ СМЕНИТЕ ЦЕЛЬ.");
+            Entry("ВЫСОТА", "СТРЕЛЯЯ ВНИЗ, ВЫ БЬЁТЕ НА 2 КЛЕТКИ ДАЛЬШЕ.",
+                "ПРОВЕРЬТЕ, НЕ ЗАКРЫВАЕТ ЛИ КАМЕНЬ ОБЗОР.");
+            Entry("ЛЕЧЕНИЕ И МАГИЯ", "H — ЛЕЧИТЬ СОЮЗНИКА ВМЕСТО АТАКИ.",
+                "ГРИБ МОЖЕТ ПЕРЕМАНИТЬ ОТРЯД НА 3 РАУНДА.");
+            Entry("НАЙМ", "КАЖДОЕ ОЧКО РЕПУТАЦИИ СНИЖАЕТ ЦЕНУ НА 10%.",
+                "ПРИ ОТРИЦАТЕЛЬНОЙ РЕПУТАЦИИ ЦЕНА РАСТЁТ.");
+            Entry("ПЕРЕД БОЕМ", "ЛКМ ПО ОТРЯДУ — РАЗДЕЛИТЬ. SHIFT + ЛКМ — ОДИН.",
+                "ПКМ — СОЕДИНИТЬ. ПОСЛЕ БОЯ ОТРЯДЫ СОБЕРУТСЯ.");
+            canvas.Frame(450, 585, 380, 36, Brass, 1);
+            Center("ESC   НАЗАД", 595, Gold, 2);
+            return;
+        }
+        if (_pause) Center("F1   ПОЛЕВОЙ СПРАВОЧНИК", 444, Gold, 2);
         Center(_pause ? "ПАУЗА" : "НАСТРОЙКИ ЗВУКА", 121, Gold, 3);
         canvas.Rect(350, 169, 580, 2, Brass);
         for (var i = 0; i <= (_pause ? 6 : 5); i++)

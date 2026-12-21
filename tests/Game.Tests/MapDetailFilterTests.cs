@@ -8,6 +8,14 @@ namespace Game.Tests;
 public sealed class MapDetailFilterTests
 {
     [Fact]
+    public void GroundAveragesPremultipliedCoverageBeforeSharpening()
+    {
+        var source = new[] { Color.White, Color.Transparent, Color.Transparent, Color.White };
+        Assert.Equal(new Color(128, 128, 128, 128), Assert.Single(MapDetailFilter.PrepareGround(source, 2, 2)));
+        Assert.Throws<ArgumentException>(() => MapDetailFilter.PrepareGround(source, 1, 4));
+    }
+
+    [Fact]
     public void InternalTileJoinUsesPixelsFromTheNeighbouringTile()
     {
         var dark = new Color(80, 0, 0, 255);

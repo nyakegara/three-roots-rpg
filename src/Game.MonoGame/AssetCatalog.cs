@@ -78,17 +78,20 @@ internal sealed class AssetCatalog : IDisposable
         _ => FloraPortrait
     };
 
-    public AssetCatalog(GraphicsDevice device, int mapPixelSize = 0, string mapDetailStyle = "original",
-        bool loadHumanBorder = false)
+    public AssetCatalog(GraphicsDevice device, int mapPixelSize = 0, string mapDetailStyle = "original")
     {
-        LoadTextures(device, mapPixelSize, loadHumanBorder);
-        if (mapDetailStyle != "original") ApplyIslandDetail(mapDetailStyle);
+        _mapDetailStyle = mapDetailStyle;
+        _mapPixelSize = mapPixelSize;
+        LoadTextures(device);
         LoadIdleSprites(device);
         LoadActionSprites(device);
         LoadHeroWalks(device);
     }
 
-    private void LoadTextures(GraphicsDevice device, int mapPixelSize, bool loadHumanBorder)
+    private readonly string _mapDetailStyle;
+    private readonly int _mapPixelSize;
+
+    private void LoadTextures(GraphicsDevice device)
     {
         foreach (var key in new[] { FloraHero, HumanHero, UndeadHero, HumanGuard, Rock,
                      FloraPortrait, HumanPortrait, UndeadPortrait,
@@ -115,9 +118,6 @@ internal sealed class AssetCatalog : IDisposable
                      "vn.avatar.edric", "vn.avatar.morwen", "vn.avatar.commander", "vn.avatar.caretaker",
                      "vn.avatar.scribe", "vn.avatar.pilot", "vn.avatar.keeper",
                      AncientOak, ForestTree, Treasure, AdventureGround, FloraIslandGround,
-                     HumanBorderGround, HumanBorderDamEdit, Necropolis,
-                     FloraIslandNorthWest, FloraIslandNorthEast,
-                     FloraIslandSouthWest, FloraIslandSouthEast,
                      "unit.flora.sprout", "unit.flora.thorn-guard", "unit.flora.ember-bloom",
                      "unit.flora.pod-slinger", "unit.flora.root-warden",
                      "unit.human.militia", "unit.human.longbow", "unit.human.banner-knight",
@@ -134,35 +134,65 @@ internal sealed class AssetCatalog : IDisposable
                      "battlefield.crypt", "battlefield.flood", "battlefield.grove", "battlefield.cemetery",
                      "battlefield.citadel", "battlefield.coast", "battlefield.ridge", "battlefield.ash", "battlefield.pasture" })
         {
-            if (key is HumanBorderGround or HumanBorderDamEdit && !loadHumanBorder) continue;
-            var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", key + ".png");
-            if (!File.Exists(path))
-                continue;
+            LoadTexture(device, key, 0);
+        }
+    }
 
-            try
+    public void EnsureCampaignGround(GraphicsDevice device, string campaignId)
+    {
+        string[] keys = campaignId switch
+        {
+            "human-01" => [HumanBorderGround, HumanBorderDamEdit],
+            "undead-01" => [Necropolis],
+            "flora-01" => [FloraIslandNorthWest, FloraIslandNorthEast, FloraIslandSouthWest, FloraIslandSouthEast],
+            _ => []
+        };
+        if (keys.All(HasAsset)) return;
+        var diagnostic = campaignId == "flora-01" && (_mapPixelSize > 0 || _mapDetailStyle != "original");
+        foreach (var key in keys)
+            if (!HasAsset(key)) LoadTexture(device, key, _mapPixelSize, prepareGround: !diagnostic);
+        if (campaignId == "flora-01" && _mapDetailStyle != "original") ApplyIslandDetail(_mapDetailStyle);
+    }
+
+    private void LoadTexture(GraphicsDevice device, string key, int mapPixelSize, bool prepareGround = false)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Content", "art", key + ".png");
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+            var texture = LoadPremultiplied(device, stream, out var contentBounds);
+            if (key == HumanBorderDamEdit)
+                HumanBorderArt.ApplyDamEditMask(texture);
+            if (prepareGround)
             {
-                using var stream = File.OpenRead(path);
-                var texture = LoadPremultiplied(device, stream, out var contentBounds);
-                if (key == HumanBorderDamEdit)
-                    HumanBorderArt.ApplyDamEditMask(texture);
-                if (mapPixelSize > 0 && key is FloraIslandNorthWest or FloraIslandNorthEast or
-                    FloraIslandSouthWest or FloraIslandSouthEast)
-                {
-                    var pixels = new Color[texture.Width * texture.Height];
-                    texture.GetData(pixels);
-                    var east = key is FloraIslandNorthEast or FloraIslandSouthEast;
-                    var south = key is FloraIslandSouthWest or FloraIslandSouthEast;
-                    MapPixelFilter.Apply(pixels, texture.Width, texture.Height, mapPixelSize,
-                        east ? texture.Width : 0, south ? texture.Height : 0);
-                    texture.SetData(pixels);
-                }
-                _textures.Add(key, new TextureAsset(texture, contentBounds));
+                using var original = texture;
+                var pixels = new Color[original.Width * original.Height];
+                original.GetData(pixels);
+                var filtered = MapDetailFilter.PrepareGround(pixels, original.Width, original.Height);
+                texture = new Texture2D(device, original.Width / 2, original.Height / 2);
+                texture.SetData(filtered);
+                contentBounds = texture.Bounds;
             }
-            catch (Exception exception) when (exception is IOException or InvalidOperationException)
+            if (mapPixelSize > 0 && key is FloraIslandNorthWest or FloraIslandNorthEast or
+                FloraIslandSouthWest or FloraIslandSouthEast)
             {
-                // An unreadable override should not prevent opening the debug map.
-                System.Diagnostics.Trace.TraceWarning("Cannot load art '{0}': {1}", path, exception.Message);
+                var pixels = new Color[texture.Width * texture.Height];
+                texture.GetData(pixels);
+                var east = key is FloraIslandNorthEast or FloraIslandSouthEast;
+                var south = key is FloraIslandSouthWest or FloraIslandSouthEast;
+                MapPixelFilter.Apply(pixels, texture.Width, texture.Height, mapPixelSize,
+                    east ? texture.Width : 0, south ? texture.Height : 0);
+                texture.SetData(pixels);
             }
+            _textures.Add(key, new TextureAsset(texture, contentBounds));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException)
+        {
+            // An unreadable override should not prevent opening the debug map.
+            System.Diagnostics.Trace.TraceWarning("Cannot load art '{0}': {1}", path, exception.Message);
         }
     }
 
@@ -275,7 +305,11 @@ internal sealed class AssetCatalog : IDisposable
             {
                 using var stream = File.OpenRead(heroPath);
                 var texture = LoadPremultiplied(device, stream, out _);
-                if (texture.Width == 256 && texture.Height == 720) _heroWalkTextures.Add(faction, texture);
+                if (texture.Width == 256 && texture.Height == 720)
+                {
+                    _heroWalkTextures.Add(faction, texture);
+                    _heroWalkTextures.Add(faction + ".outline", HeroOutline(device, texture));
+                }
                 else texture.Dispose();
             }
             catch (Exception exception) when (exception is IOException or InvalidOperationException)
@@ -308,6 +342,25 @@ internal sealed class AssetCatalog : IDisposable
 
     public bool HasAsset(string key) => _textures.ContainsKey(key);
 
+    private static Texture2D HeroOutline(GraphicsDevice device, Texture2D sheet)
+    {
+        var pixels = new Color[sheet.Width * sheet.Height];
+        sheet.GetData(pixels);
+        var outline = new Color[pixels.Length];
+        for (var y = 0; y < sheet.Height; y++)
+        for (var x = 0; x < sheet.Width; x++)
+        {
+            var i = y * sheet.Width + x;
+            if (pixels[i].A > 0) continue;
+            if ((x % 64 > 0 && pixels[i - 1].A > 128) || (x % 64 < 63 && pixels[i + 1].A > 128) ||
+                (y % 80 > 0 && pixels[i - sheet.Width].A > 128) || (y % 80 < 79 && pixels[i + sheet.Width].A > 128))
+                outline[i] = new Color(255, 222, 146) * 0.72f;
+        }
+        var result = new Texture2D(device, sheet.Width, sheet.Height);
+        result.SetData(outline);
+        return result;
+    }
+
     public bool TryDrawHeroWalk(PixelCanvas canvas, string heroId, Rectangle destination,
         bool moving, System.Numerics.Vector2 direction, float seconds)
     {
@@ -317,7 +370,9 @@ internal sealed class AssetCatalog : IDisposable
         var row = moving ? (octant + 2) % 8 : 8;
         var cardinal = row is 0 or 4;
         var frame = moving ? (int)(seconds / (cardinal ? 0.44f : 0.22f)) % (cardinal ? 2 : 4) : 0;
-        canvas.Texture(texture, new Rectangle(frame * 64, row * 80, 64, 80), destination);
+        var source = new Rectangle(frame * 64, row * 80, 64, 80);
+        canvas.Texture(_heroWalkTextures[faction + ".outline"], source, destination);
+        canvas.Texture(texture, source, destination);
         return true;
     }
 

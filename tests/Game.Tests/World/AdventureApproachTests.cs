@@ -6,6 +6,19 @@ namespace Game.Tests.World;
 public sealed class AdventureApproachTests
 {
     [Fact]
+    public void HoverRespectsClosedGatesAndLeavesSelectionAlone()
+    {
+        var travel = new AdventureTravel(new(Map(gates: [new("key", Box(90, 0, 4, 120).Points)])), new(20, 60));
+        travel.Select(new(50, 60));
+        var selected = travel.Preview;
+        Assert.False(travel.PreviewRoute(new(130, 60)).IsReachable);
+        Assert.False(travel.PreviewRoute(new(130, 60), true).IsReachable);
+        Assert.Equal(new MapPosition(60, 60), travel.PreviewRoute(new(80, 60), true).Points[^1]);
+        Assert.Same(selected, travel.Preview);
+        Assert.True(travel.Select(new(50, 60)));
+    }
+
+    [Fact]
     public void NearbyLandmarkAcrossClosedBarrier_CannotBeInteractedWithFromThisSide()
     {
         var travel = new AdventureTravel(new(Map(gates: [new("key", Box(90, 0, 4, 120).Points)])), new(86, 60));

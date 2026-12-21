@@ -178,8 +178,18 @@ internal sealed class ExplorationPanels(PixelCanvas canvas, AssetCatalog assets)
         var activeQuestPoints = campaign?.Quests.Where(quest => !completedQuests!.Contains(quest.Id))
             .Where(quest => campaign!.CanAccessQuest(quest.Id))
             .Select(quest => quest.PointOfInterestId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        if (campaign?.CanVisitFerry == true) activeQuestPoints?.Add("ferryman");
         foreach (var point in map.PointsOfInterest)
         {
+            if (point.Id == "root-vault" && (showAll || completedQuests?.Contains(point.Id) == true ||
+                activeQuestPoints?.Contains(point.Id) == true))
+            {
+                var entrance = MapPixel(projection, projection.ProjectPoint(point));
+                AdventureMapRenderer.DrawCryptEntrance(canvas, entrance.X, entrance.Y,
+                    activeQuestPoints?.Contains(point.Id) == true, 1);
+                if (activeQuestPoints?.Contains(point.Id) == true) quests++;
+                continue;
+            }
             if (!showAll && point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase) &&
                 activeQuestPoints is not null && !activeQuestPoints.Contains(point.Id)) continue;
             var encounter = campaign?.Encounters.FirstOrDefault(item => item.PointOfInterestId == point.Id);

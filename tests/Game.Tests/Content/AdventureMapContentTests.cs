@@ -191,6 +191,9 @@ public sealed class AdventureMapContentTests
 
         var navigation = definition.Map.Navigation!;
         var surface = new AdventureSurface(navigation, campaign.IsUnlocked);
+        Assert.False(surface.IsWalkable(new(752, 662)));
+        Assert.False(surface.IsWalkable(new(1050, 490)));
+        Assert.True(surface.IsWalkable(new(770, 690)));
         var route = new[] { "dam-approach", "dam-guard", "eastern-watch", "dam-asura-recruitment",
             "dam-recruitment", "citadel-archive" };
         var travel = new AdventureTravel(surface, navigation.Points[route[0]]);

@@ -51,7 +51,31 @@ public sealed class RecruitmentInputTests
         Assert.Equal(1, closed);
     }
 
-    private static MouseState Mouse(ButtonState left) => new(800, 580, 0, left,
+    [Fact]
+    public void DraggingAcrossPurchaseDoesNotSpendUntilNewClick()
+    {
+        var (screen, hero, offer) = Create(default, default);
+        screen.Update(new MouseState(1000, 580, 0, ButtonState.Pressed, 0, 0, 0, 0), default, 0);
+        screen.Update(Mouse(ButtonState.Pressed), default, 0);
+        screen.Update(Mouse(ButtonState.Released), default, 0);
+        Assert.Equal(100, hero.Gold);
+        screen.Update(Mouse(ButtonState.Pressed), default, 0);
+        Assert.Equal(50, hero.Gold);
+        Assert.Equal(0, offer.RemainingStock);
+    }
+
+    [Fact]
+    public void MaximumRespectsStockAndDoesNotBuyTwice()
+    {
+        var (screen, hero, offer) = Create(default, default);
+        screen.Update(new MouseState(1150, 583, 0, ButtonState.Pressed, 0, 0, 0, 0), default, 0);
+        screen.Update(default, default, 0);
+        screen.Update(Mouse(ButtonState.Pressed), new KeyboardState(Keys.Enter), 0);
+        Assert.Equal(50, hero.Gold);
+        Assert.Equal(0, offer.RemainingStock);
+    }
+
+    private static MouseState Mouse(ButtonState left) => new(1100, 640, 0, left,
         ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
 
     private static (RecruitmentScreen Screen, CampaignHero Hero, RecruitmentOffer Offer) Create(

@@ -37,11 +37,34 @@ internal sealed class BattleCommanderRenderer(PixelCanvas canvas, AssetCatalog a
             var corners = field.Layout.Corners(tile, 4);
             if (active.Contains(coordinate))
             {
-                canvas.Polygon(corners, BattleHud.RootActive * 0.45f);
+                canvas.Polygon(corners, BattleHud.RootActive * 0.22f);
                 canvas.Outline(corners, BattleHud.RootActive, 2);
+                DrawRoots(field.Layout.Center(tile));
             }
             if (pending.Contains(coordinate))
                 canvas.Outline(field.Layout.Corners(tile, 8), BattleHud.RootPending, 2);
+        }
+    }
+
+    private void DrawRoots(Vector2 center)
+    {
+        // Keep the centre clear for the stack and its counter.
+        foreach (var side in new[] { -1, 1 })
+        {
+            Vector2 Point(int x, int y) => center + new Vector2(side * x, y);
+            void Root(Vector2 a, Vector2 b, int width)
+            {
+                canvas.Line(a, b, new Color(51, 30, 45), width + 2);
+                canvas.Line(a, b, new Color(169, 105, 61), width);
+                canvas.Line(a, b, new Color(255, 202, 111), 1);
+            }
+            Root(Point(1, 15), Point(12, 12), 4);
+            Root(Point(12, 12), Point(19, 5), 3);
+            Root(Point(19, 5), Point(17, -4), 2);
+            Root(Point(17, -4), Point(21, -9), 1);
+            Root(Point(12, 12), Point(24, 11), 1);
+            canvas.Line(Point(18, 2), Point(24, -2), new Color(44, 69, 35), 5);
+            canvas.Line(Point(18, 1), Point(24, -3), new Color(182, 221, 88), 3);
         }
     }
 

@@ -162,6 +162,13 @@ public sealed class Battle
         }
 
         Round++;
+        foreach (var unit in _units.Values) unit.RestoreAllegiance(Round);
+        if (IsFinished)
+        {
+            _initiative = [];
+            _activationIndex = -1;
+            return;
+        }
         if (_pendingDamageReductionRound == Round)
         {
             _activeDamageReductionCells = _pendingDamageReductionCells;
@@ -257,7 +264,7 @@ public sealed class Battle
                 attacker.SetAttackMode(BattleRules.GetEffectiveAttackMode(attacker, target.Position));
             var dodged = !ApplyAttackDamage(attacker, target);
             if (!dodged && attacker.Ability == UnitAbility.ConvertOnHit && target.IsAlive && _random.Next(8) == 0)
-                target.ConvertTo(attacker.Side);
+                target.ConvertTo(attacker.Side, Round + 3);
         }
 
         _hasAttacked[unitId] = true;

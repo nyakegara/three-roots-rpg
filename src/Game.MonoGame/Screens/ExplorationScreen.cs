@@ -73,6 +73,7 @@ internal sealed class ExplorationScreen : IGameScreen
     private EncounterScreen? _encounterScreen;
     private BattleScreen? _battleScreen;
     private QuestChoiceScreen? _questScreen;
+    private FerryScreen? _ferryScreen;
     private CryptExplorationScreen? _cryptScreen, _pausedCrypt;
     private int _morwenEpiloguePage;
     private bool _showResults;
@@ -104,7 +105,7 @@ internal sealed class ExplorationScreen : IGameScreen
     internal string CampaignId => _map.Id;
     internal CampaignSlot CurrentSlot(string path) => new(_map.Id, path, DateTime.UtcNow, _hero.Level,
         _campaign?.CompletedEncounterIds.Count ?? 0, _campaign?.CompletedQuestIds.Count ?? 0, true);
-    public bool HasOpenModal => _recruitmentScreen is not null || _encounterScreen is not null ||
+    public bool HasOpenModal => _ferryScreen is not null || _recruitmentScreen is not null || _encounterScreen is not null ||
                                 _battleScreen is not null || _questScreen is not null ||
                                 _cryptScreen is not null ||
                                 _panels.ActivePanel != ExplorationPanelKind.None;
@@ -293,6 +294,17 @@ internal sealed class ExplorationScreen : IGameScreen
     private void PrepareCapture(CampaignCaptureStage capture, Campaign campaign, UnitCatalog? units, string? campaignId)
     {
         var map = _map;
+        if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen && campaignId == "human-01" &&
+            Environment.GetEnvironmentVariable("THREEROOTS_EDRIC_SCENE") == "shop")
+        {
+            campaign.ApplyChoice("citadel-briefing", "begin");
+            var barracks = map.PointsOfInterest.Single(p => p.RecruitmentSiteId == "citadel-recruitment");
+            PlacePreview(barracks);
+            VisitPoint(barracks);
+            if (_recruitmentScreen is null) throw new InvalidOperationException("Citadel recruitment unavailable.");
+            _recruitmentScreen.CapturePurchasePreview();
+            return;
+        }
         if (capture == CampaignCaptureStage.HumanUndeadBattle &&
             units is not null && campaignId == "human-01")
         {
@@ -318,7 +330,11 @@ internal sealed class ExplorationScreen : IGameScreen
             PlacePreview(point);
             VisitPoint(point);
             if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen)
+            {
+                if (Environment.GetEnvironmentVariable("THREEROOTS_EDRIC_SCENE") == "pilot")
+                    OpenQuestDialogue(campaign.Quests.Single(q => q.Id == "boat-manifest"));
                 _questScreen?.PrepareDialogueLinePreview(0);
+            }
             else if (capture == CampaignCaptureStage.HumanDialogueAfterMorwen)
                 _questScreen?.PrepareDialogueLinePreview(3);
             else
@@ -396,6 +412,13 @@ internal sealed class ExplorationScreen : IGameScreen
         {
             if (StartEncounter(point) is not { } session)
                 throw new InvalidOperationException("Cannot start the Morwen battle capture.");
+            if (siegeCapture)
+            {
+                var battle = session.Battle;
+                while (battle.ActiveUnit is not null) battle.EndActivation();
+                battle.StartRound();
+                return;
+            }
             CampaignCaptureSetup.AdvanceToMorwenAbility(session);
             if (!_battleScreen!.PrepareMorwenRaisePreview())
                 throw new InvalidOperationException("The Morwen battle capture has no casualties to raise.");
@@ -419,11 +442,26 @@ internal sealed class ExplorationScreen : IGameScreen
             CampaignCaptureSetup.PrepareMorwenRootsMap(campaign);
             var point = map.PointsOfInterest.Single(candidate => candidate.Id == "root-vault");
             PlacePreview(point, center: true);
+            var mode = Environment.GetEnvironmentVariable("THREEROOTS_MORWEN_SCENE");
+            if (mode is "delivery" or "delivery-map")
+            {
+                campaign.ApplyChoice("seed-cart", "let-seeds-pass");
+                foreach (var location in map.PointsOfInterest.Where(p => p.RecruitmentSiteId is not null))
+                    campaign.VisitRecruitmentSite(location, location.Coordinate);
+                if (mode == "delivery") OpenDelivery();
+            }
         }
         else if (capture == CampaignCaptureStage.MorwenDialogue)
         {
             CampaignCaptureSetup.PrepareMorwenDialogue(campaign);
             var preview = Environment.GetEnvironmentVariable("THREEROOTS_MORWEN_SCENE");
+            if (preview == "ferry-trip")
+            {
+                if (!campaign.ApplyChoice("ferryman", "release-ferryman").Success)
+                    throw new InvalidOperationException("Cannot prepare the ferry preview.");
+                VisitFerry();
+                return;
+            }
             var scene = preview switch
             {
                 "choir" or "choir-before" or "voices" => "last-refrain",
@@ -513,7 +551,7 @@ internal sealed class ExplorationScreen : IGameScreen
             _previousKeyboard = keyboard;
             return;
         }
-        IGameScreen? modal = _battleScreen ?? (IGameScreen?)_encounterScreen ?? _recruitmentScreen;
+        IGameScreen? modal = (IGameScreen?)_ferryScreen ?? _battleScreen ?? (IGameScreen?)_encounterScreen ?? _recruitmentScreen;
         if (modal is not null)
         {
             modal.Update(mouse, keyboard, elapsedSeconds);
@@ -548,7 +586,13 @@ internal sealed class ExplorationScreen : IGameScreen
 
         if (_campaign?.IsDefeated == true || _campaign?.IsVictory == true)
         {
-            if (_campaign.IsVictory && _map.Id == "undead-01") UpdateMorwenEpilogue(mouse, keyboard);
+            if (_campaign.IsVictory && _map.Id == "undead-01" && !_showResults)
+                UpdateMorwenEpilogue(mouse, keyboard);
+            else if (_showResults && IsPressed(keyboard, _previousKeyboard, Keys.Left))
+                _showResults = false;
+            else if (IsPressed(keyboard, _previousKeyboard, Keys.Enter) ||
+                     clicked && CampaignEndingRenderer.MenuButton.Contains(mouse.Position))
+                _exit();
             _previousMouse = mouse;
             _previousKeyboard = keyboard;
             return;
@@ -609,10 +653,15 @@ internal sealed class ExplorationScreen : IGameScreen
         {
             if (point.Type.Equals("quest", StringComparison.OrdinalIgnoreCase))
             {
-                var quest = _campaign.Quests.FirstOrDefault(candidate => candidate.PointOfInterestId == point.Id);
-                if (quest is not null && !_campaign.CompletedQuestIds.Contains(quest.Id))
+                if (point.Id == "ferryman" && _campaign.CanVisitFerry)
                 {
-                    if (!_campaign.CanAccessQuest(quest.Id))
+                    VisitFerry();
+                    return;
+                }
+                var quest = _campaign.Quests.FirstOrDefault(candidate => candidate.PointOfInterestId == point.Id);
+                if (quest is not null && (quest.Id == "root-vault" || !_campaign.CompletedQuestIds.Contains(quest.Id)))
+                {
+                    if (!_campaign.CompletedQuestIds.Contains(quest.Id) && !_campaign.CanAccessQuest(quest.Id))
                     {
                         _interactionMessage = quest.Id switch
                         {
@@ -632,7 +681,14 @@ internal sealed class ExplorationScreen : IGameScreen
                                 _cryptScreen = null;
                                 OpenQuestDialogue(quest);
                             },
-                            () => _cryptScreen = null, _currentMouse, _currentKeyboard);
+                            () => _cryptScreen = null, _currentMouse, _currentKeyboard,
+                            _campaign.CryptMemoryRead, () =>
+                            {
+                                _campaign.FinishCryptMemory();
+                                SaveProgress();
+                            });
+                        if (_campaign.SelectedChoiceIds.TryGetValue(quest.Id, out var previous))
+                            _cryptScreen.Resume(true, _currentMouse, _currentKeyboard, previous == "seal-path");
                         return;
                     }
                     OpenQuestDialogue(quest);
@@ -672,12 +728,45 @@ internal sealed class ExplorationScreen : IGameScreen
             _campaign is not null && _units is not null &&
             _campaign.TryGetRecruitmentSiteAt(point, _movement.Position, out var site) && site is not null)
         {
+            if (_map.Id == "undead-01" && _campaign.VisitRecruitmentSite(point, _movement.Position))
+                SaveProgress();
             _recruitmentScreen = new RecruitmentScreen(_canvas, _hero, site, _units, _assets, point.Name,
                 () => _recruitmentScreen = null, SaveProgress, _currentMouse, _currentKeyboard);
             return;
         }
 
         _interactionMessage = $"ВЫ ПОДОШЛИ К МЕСТУ: {point.Name}";
+    }
+
+    private void VisitFerry()
+    {
+        var campaign = _campaign!;
+        if (campaign.Ferry is not { } trip || campaign.FerryBattlesLeft > 0)
+        {
+            _ferryScreen = new FerryScreen(_canvas, _assets, _units!, campaign, () =>
+            {
+                _ferryScreen = null;
+                SaveProgress();
+            }, _currentMouse, _currentKeyboard);
+            return;
+        }
+
+        var original = campaign.Quests.Single(q => q.Id == "ferryman").Dialogue!;
+        var scene = new QuestDialogue(original.BackgroundKey, original.Participants,
+        [
+            new("ferryman", "Пересчитай их, пока я лодку привязываю. В два захода вёз. Чуть бортом воды не зачерпнули."),
+            new("morwen", "Все нашли своих?"),
+            new("ferryman", "Все. Один ещё на берегу за весло ухватился. Думал, товарища его оставлю."),
+            new("morwen", "Отпусти верёвку. Я привяжу. Ступай к дочери.")
+        ], original.StageBackgroundKey);
+        var label = $"Принять в армию. {_units!.Get(trip.UnitId)!.Name} — {trip.Count * 2}";
+        var quest = new Quest("ferry-return", "У старой пристани", [new("collect", label, 0, 0)], dialogue: scene);
+        _questScreen = new QuestChoiceScreen(_canvas, _assets, quest, _ =>
+        {
+            _questScreen = null;
+            if (campaign.CollectFerry()) SaveProgress();
+            else _interactionMessage = "НУЖНО СВОБОДНОЕ МЕСТО В АРМИИ.";
+        }, () => _questScreen = null, _currentMouse, _currentKeyboard);
     }
 
     private void OpenQuestDialogue(Game.Core.Campaigns.Quest quest) =>
@@ -691,7 +780,8 @@ internal sealed class ExplorationScreen : IGameScreen
         if (_pausedCrypt is null) return;
         _cryptScreen = _pausedCrypt;
         _pausedCrypt = null;
-        _cryptScreen.Resume(resolved, _currentMouse, _currentKeyboard);
+        _cryptScreen.Resume(resolved, _currentMouse, _currentKeyboard,
+            _campaign!.SelectedChoiceIds.GetValueOrDefault("root-vault") == "seal-path");
     }
 
     private void VisitPointAt(HexCoord coordinate)
@@ -720,6 +810,7 @@ internal sealed class ExplorationScreen : IGameScreen
         RefreshCampaignNavigation();
         SaveProgress();
         if (_cryptScreen is not null) return;
+        if (quest.Id == "ferryman" && _campaign.CanVisitFerry) { VisitFerry(); return; }
         var branchBattle = _campaign.Encounters.FirstOrDefault(encounter =>
             _campaign.CanAccessEncounter(encounter.Id) &&
             _map.PointsOfInterest.Any(point => point.Id == encounter.PointOfInterestId &&
@@ -744,7 +835,7 @@ internal sealed class ExplorationScreen : IGameScreen
 
     private CampaignBattle? StartEncounter(WorldPointOfInterest point)
     {
-        var result = _campaign!.TryStartEncounter(point, _movement.Position, _units!);
+        var result = _campaign!.TryStartEncounter(point, _movement.Position, _units!, _encounterScreen?.Formation);
         if (!result.Success || result.Session is null)
         {
             _encounterScreen?.ShowError();
@@ -832,11 +923,21 @@ internal sealed class ExplorationScreen : IGameScreen
             _points.VisibleIdleActors(), _idleSeconds,
             drawHero: !_previewNorthTrail, travel: _travel,
             hoverPosition: HasOpenModal || _travelInput.HoverPoint is not null ? null : _travelInput.HoverPosition, showNavigation: ShowNavigation,
+            cryptResolved: _campaign?.CompletedQuestIds.Contains("root-vault") == true,
+            hoverRoute: HasOpenModal ? null : _travelInput.HoverRoute,
+            detailedTerrain: _currentKeyboard.IsKeyDown(Keys.LeftAlt) || _currentKeyboard.IsKeyDown(Keys.RightAlt),
             activeQuestPoints: _points.ActiveQuestPoints(), activeEncounterPoints: _points.ActiveEncounterPoints(),
             activeRecruitmentPoints: _points.ActiveRecruitmentPoints());
         _necropolis.Draw(_campaign, _camera);
         _canvas.SwitchLayer(_canvas.UiScale);
         DrawMapPlaque();
+        if (CanOrder)
+        {
+            var r = DeliveryButton;
+            _canvas.Rect(r.X, r.Y, r.Width, r.Height, new Color(34, 25, 40));
+            _canvas.Frame(r.X, r.Y, r.Width, r.Height, new Color(215, 169, 97), 2);
+            _font.Draw("N — ПОДКРЕПЛЕНИЯ", r.X + 32, r.Y + 13, Color.Wheat, 2);
+        }
         if (!HasOpenModal && Shortcut() is { } route)
         {
             _canvas.Rect(450, 537, 380, 40, new Color(34, 25, 40));
@@ -846,9 +947,15 @@ internal sealed class ExplorationScreen : IGameScreen
         var hoveredPoint = _travel is not null ? _travelInput.HoverPoint : _hover is { } coordinate && _pointsByCoordinate.TryGetValue(coordinate, out var points)
             ? points.FirstOrDefault() : null;
         _hud.Draw(_hero, _hero.Army.Stacks, hoveredPoint, CurrentActionText(hoveredPoint));
-        if (_campaign?.IsDefeated == true || _campaign?.IsVictory == true) _ending.Draw(_morwenEpiloguePage, _showResults);
+        if (_campaign?.IsDefeated == true || _campaign?.IsVictory == true)
+        {
+            _ending.Draw(_morwenEpiloguePage, _showResults);
+            if (!_campaign.IsVictory || _map.Id != "undead-01" || _showResults)
+                _ending.DrawMenuButton();
+        }
         _encounterScreen?.Draw();
         _questScreen?.Draw();
+        _ferryScreen?.Draw();
         if (_panels.ActivePanel == ExplorationPanelKind.Map)
             _panels.DrawMap(_map, _projection, _campaign, _movement.Position, _travel?.Position, ShowNavigation, _nightBlend);
         else if (_panels.ActivePanel == ExplorationPanelKind.Journal)
@@ -904,6 +1011,31 @@ internal sealed class ExplorationScreen : IGameScreen
         return _pointsByCoordinate.ContainsKey(_movement.Position) ? "E — ОСМОТРЕТЬ МЕСТО" : "ЛКМ — ВЫБРАТЬ ЦЕЛЬ";
     }
 
+    private static readonly Rectangle DeliveryButton = new(24, 537, 272, 40);
+    private bool CanOrder => _map.Id == "undead-01" && _campaign?.HasDelivery == true &&
+        _travel is { IsMoving: false } && !HasOpenModal;
+
+    private void OpenDelivery(int index = 0)
+    {
+        if (_campaign is null || _units is null) return;
+        var sites = _campaign.RecruitmentSites.Where(site => _campaign.CanDeliverFrom(site.Id)).ToArray();
+        if (sites.Length == 0)
+        {
+            _interactionMessage = "СНАЧАЛА ПОСЕТИТЕ МЕСТО НАЙМА.";
+            return;
+        }
+        index %= sites.Length;
+        var site = sites[index];
+        var point = _map.PointsOfInterest.First(p => p.RecruitmentSiteId == site.Id);
+        _interactionMessage = null;
+        _recruitmentScreen = new RecruitmentScreen(_canvas, _hero, site, _units, _assets, point.Name,
+            () => _recruitmentScreen = null, SaveProgress, _currentMouse, _currentKeyboard)
+        {
+            DeliveryLabel = sites.Length == 1 ? "ДОСТАВКА   1/1" : $"ДОСТАВКА  {index + 1}/{sites.Length}   TAB  СМЕНИТЬ",
+            NextSite = sites.Length == 1 ? null : () => OpenDelivery(index + 1)
+        };
+    }
+
     private static readonly Rectangle ShortcutButton = new(450, 537, 380, 40);
 
     private (string To, string Label)? Shortcut()
@@ -911,7 +1043,7 @@ internal sealed class ExplorationScreen : IGameScreen
         if (_map.Id != "undead-01" || _travel is not { IsMoving: false } || _campaign is null) return null;
         bool Near(string id) => _travel.CanInteractWith(
             _points.InteractionPosition(_map.PointsOfInterest.Single(p => p.Id == id)), 38);
-        if (_campaign.IsUnlocked("ferryman-shortcut"))
+        if (_campaign.IsUnlocked("ferryman-shortcut") && _campaign.Ferry is null)
         {
             if (Near("ferryman")) return ("undead-gate-t1", "ЛОДКА К ВОРОТАМ");
             if (Near("undead-gate-t1")) return ("ferryman", "ЛОДКА К ПРИСТАНИ");
@@ -927,6 +1059,12 @@ internal sealed class ExplorationScreen : IGameScreen
     private void UpdateFreeTravel(NumericsVector2 pointer, bool clicked, KeyboardState keyboard, float elapsedSeconds)
     {
         var travel = _travel!;
+        if (CanOrder && (IsPressed(keyboard, _previousKeyboard, Keys.N) ||
+            clicked && DeliveryButton.Contains((int)pointer.X, (int)pointer.Y)))
+        {
+            OpenDelivery();
+            return;
+        }
         if (Shortcut() is { } route && (IsPressed(keyboard, _previousKeyboard, Keys.T) ||
             clicked && ShortcutButton.Contains((int)pointer.X, (int)pointer.Y)))
         {
@@ -949,7 +1087,7 @@ internal sealed class ExplorationScreen : IGameScreen
 
         _hover = null;
         _travelInput.Hover(travel, pointer.X >= 0 && pointer.X < 1280 && pointer.Y >= 0 && pointer.Y < MapViewportHeight
-            ? _projection.ToArt(_camera.ToWorld(pointer * _mapRatio)) : null);
+            ? _projection.ToArt(_camera.ToWorld(pointer * _mapRatio)) : null, elapsedSeconds);
         if (IsPressed(keyboard, _previousKeyboard, Keys.E) &&
             _points.NearestVisiblePoint(travel, travel.Position, AdventureTravel.InteractionRadius) is { } current)
         {

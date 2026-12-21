@@ -5,9 +5,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <MonoGamePlatform>DesktopGL</MonoGamePlatform>
+    <ApplicationIcon>ThreeRoots.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="ThreeRoots.ico" LogicalName="Icon.ico" />
     <Content Include="..\..\content\art\source\exploration.human-border-master-v1.png"
              Link="Content\art\exploration.human-border.png"
              CopyToOutputDirectory="PreserveNewest" />

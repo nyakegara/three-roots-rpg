@@ -31,10 +31,19 @@ public sealed class AdventureTravel
         _pathfinder = new(surface);
     }
 
+    public AdventurePath PreviewRoute(MapPosition target, bool approach = false) =>
+        approach ? FindApproach(target, ApproachDistance) : _pathfinder.FindPath(Position, target);
+
     public bool Select(MapPosition destination) => SelectPath(destination, _pathfinder.FindPath(Position, destination));
 
     /// <summary>Choose a reachable standing spot beside a landmark, rather than inside its model.</summary>
     public bool SelectApproach(MapPosition landmark, float distance = ApproachDistance)
+    {
+        var path = FindApproach(landmark, distance);
+        return SelectPath(path.IsReachable ? path.Points[^1] : landmark, path);
+    }
+
+    private AdventurePath FindApproach(MapPosition landmark, float distance)
     {
         if (!landmark.IsFinite) throw new ArgumentException("Landmark must be finite.", nameof(landmark));
         if (!float.IsFinite(distance) || distance <= 0) throw new ArgumentOutOfRangeException(nameof(distance));
@@ -51,12 +60,10 @@ public sealed class AdventureTravel
                     landmark.Y + MathF.Sin(direction) * distance);
                 if (!Surface.IsSegmentWalkable(candidate, landmark)) continue;
                 var path = _pathfinder.FindPath(Position, candidate);
-                if (path.IsReachable) return SelectPath(candidate, path);
+                if (path.IsReachable) return path;
             }
         }
-        Stop();
-        Destination = landmark;
-        return false;
+        return AdventurePath.Unreachable;
     }
 
     public void Stop()

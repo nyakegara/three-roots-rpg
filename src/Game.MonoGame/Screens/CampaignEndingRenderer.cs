@@ -9,6 +9,16 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
 {
     private static readonly Color Bronze = new(141, 107, 59);
 
+    internal static readonly Rectangle MenuButton = new(970, 655, 286, 48);
+
+    public void DrawMenuButton()
+    {
+        var r = MenuButton;
+        canvas.Rect(r.X, r.Y, r.Width, r.Height, new Color(40, 30, 25));
+        canvas.Frame(r.X, r.Y, r.Width, r.Height, Color.Tan, 2);
+        font.Draw("В ГЛАВНОЕ МЕНЮ  ENTER", r.X + 16, r.Y + 17, Color.Wheat, 2);
+    }
+
     public void Draw(int page, bool showResults)
     {
         if (mapId == "flora-01" && campaign?.IsVictory == true)
@@ -53,7 +63,7 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
                 font.Draw(note, 115, row, Color.Wheat, 2);
                 row += 29;
             }
-            font.Draw("R — НАЧАТЬ ЗАНОВО     ESC — ВЫХОД", 115, 627, paper, 1);
+            font.Draw("R — НАЧАТЬ ЗАНОВО", 115, 627, paper, 1);
             return;
         }
         if (mapId == "undead-01" && campaign is not null)
@@ -70,7 +80,7 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
             font.Draw("ЛИАРА УДЕРЖАЛА РОЩУ. ДОЛИНА НЕ ПОДЧИНЕНА.", 118, 150, new Color(233, 220, 184), 2);
             font.Draw("Армия Морвен разбита.", 118, 224, new Color(217, 203, 161), 2);
             font.Draw("Ключи от цитадели остались у коменданта.", 118, 264, new Color(217, 203, 161), 2);
-            font.Draw("R — НАЧАТЬ ЗАНОВО     ESC — ВЫХОД", 430, 621, new Color(181, 168, 137), 1);
+            font.Draw("R — НАЧАТЬ ЗАНОВО", 430, 621, new Color(181, 168, 137), 1);
             return;
         }
         const int x = 306;
@@ -97,7 +107,7 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
         font.Draw(title, x + 42, y + 35,
             new Color(58, 43, 28), 3);
         font.Draw(body, x + 42, y + 88, new Color(76, 59, 37), 1);
-        font.Draw("R — НАЧАТЬ КАМПАНИЮ ЗАНОВО     ESC — ВЫХОД", x + 52, y + 126,
+        font.Draw("R — НАЧАТЬ КАМПАНИЮ ЗАНОВО", x + 52, y + 126,
             new Color(76, 59, 37), 1);
     }
 
@@ -107,7 +117,7 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
             helped ? "Когда корабли ушли, крестьяне с пастбища помогли Лиаре выкопать молодые яблони."
                    : "Когда корабли ушли, Лиара нашла у пустого загона несколько молодых яблонь.",
             "Часть она оставила на острове. Остальные весной высадила в долине.",
-            "ОСТРОВ СПАСЁН    /    ГЛАВА II ОТКРЫТА    /    R — СНАЧАЛА    ESC — ВЫХОД");
+            "ОСТРОВ СПАСЁН    /    ГЛАВА II ОТКРЫТА    /    R — СНАЧАЛА");
     }
 
 
@@ -165,7 +175,7 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
                 y += 22;
             }
         }
-        font.Draw("ВЛЕВО — К ПЕРЕКЛИЧКЕ     R — СНАЧАЛА     ESC — ВЫХОД", 60, 675, Color.Wheat, 2);
+        font.Draw("ВЛЕВО — К ПЕРЕКЛИЧКЕ     R — СНАЧАЛА", 60, 675, Color.Wheat, 2);
     }
 
     private (string Title, string[] Lines) CampaignResults(int page)

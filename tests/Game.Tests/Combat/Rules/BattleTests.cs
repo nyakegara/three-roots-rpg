@@ -277,6 +277,32 @@ public sealed class BattleTests
     }
 
     [Fact]
+    public void MushroomControl_ExpiresBeforeFourthInitiativeAndEndsBattleWhenOnlyBorrowedUnitRemained()
+    {
+        var mushroom = Unit("m", BattleSide.Enemy, new(0, 0), speed: 10, range: 3,
+            damage: 2, count: 1, ability: UnitAbility.ConvertOnHit);
+        var target = Unit("t", BattleSide.Player, new(2, 0), speed: 8, count: 3);
+        var ally = Unit("a", BattleSide.Player, new(4, 0), speed: 6);
+        var battle = CreateBattle(new SequenceRandom(0), mushroom, target, ally);
+        battle.StartRound();
+        Assert.True(battle.Attack("m", "t"));
+        mushroom.ApplyDamage(1000);
+        for (var round = 1; round <= 3; round++)
+        {
+            Assert.False(battle.IsFinished);
+            Assert.Equal(BattleSide.Enemy, target.Side);
+            while (battle.ActiveUnit is not null) battle.EndActivation();
+            battle.StartRound();
+        }
+        Assert.Equal(4, battle.Round);
+        Assert.Equal(BattleSide.Player, target.Side);
+        Assert.Equal(0, target.ConvertedAwayCount);
+        Assert.Equal(28, target.RemainingHitPoints);
+        Assert.Equal(BattleSide.Player, battle.Winner);
+        Assert.Null(battle.ActiveUnit);
+    }
+
+    [Fact]
     public void MushroomAttack_WhenOneInEightRollSucceeds_ConvertsLivingStackAndKeepsItsInitiativeSlot()
     {
         var random = new SequenceRandom(0);
