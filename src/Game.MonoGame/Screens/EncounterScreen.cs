@@ -69,7 +69,7 @@ internal sealed class EncounterScreen : IGameScreen
         var title = Clip(_encounter.Name, 38);
         _font.Draw(title, 640 - title.Length * 9, 126, Gold, 3);
         if (_encounter.Id == "last-grove")
-            _font.Draw("ВНИМАНИЕ: ПОСЛЕ ОСАДЫ НЕВЫПОЛНЕННЫЕ ПОБОЧНЫЕ ДЕЛА ЗАКРОЮТСЯ",
+            _font.Draw("ПОБОЧНЫЕ ДЕЛА ЗАКРОЮТСЯ. ПОСЛЕ ОСАДЫ ВОЗМОЖЕН ЕЩЁ ОДИН БОЙ БЕЗ НАЙМА.",
                 355, 157, Gold, 1);
         _font.Draw("ВАША АРМИЯ", 260, 174, Gold, 2);
         _font.Draw("ПРОТИВНИК", 680, 174, Gold, 2);

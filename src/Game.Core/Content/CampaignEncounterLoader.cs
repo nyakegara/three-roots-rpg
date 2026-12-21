@@ -50,6 +50,9 @@ internal sealed class CampaignEncounterLoader(UnitCatalog units, string path, Li
                         errors.Add(new ContentError(path, $"Encounter '{encounter.Id}' conflicts with recruitment point '{point.Id}'."));
                 }
             }
+            foreach (var ally in encounter.AlliedFactionIds ?? [])
+                if (!units.Factions.Contains(ally, StringComparer.Ordinal))
+                    errors.Add(new ContentError(path, $"Unknown allied faction '{ally}'."));
             var enemyArmy = LoadEnemies(encounter, encounterFactionId);
             var safetyArmy = LoadSafetyArmy(document, encounter);
             if (errors.Count == initialErrorCount)
@@ -80,7 +83,7 @@ internal sealed class CampaignEncounterLoader(UnitCatalog units, string path, Li
                 errors.Add(new ContentError(path, $"Encounter '{encounter.Id}' references unknown unitId '{troop.UnitId}'."));
                 continue;
             }
-            if (unit.FactionId != encounterFactionId)
+            if (unit.FactionId != encounterFactionId && encounter.AlliedFactionIds?.Contains(unit.FactionId) != true)
                 errors.Add(new ContentError(path, $"Encounter unit '{troop.UnitId}' does not belong to enemy faction '{encounterFactionId}'."));
             if ((long)unit.HitPoints * troop.Count.Value > int.MaxValue)
                 errors.Add(new ContentError(path, $"Encounter unit '{troop.UnitId}' total hit points exceed the integer limit."));

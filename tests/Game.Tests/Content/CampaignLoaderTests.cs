@@ -310,7 +310,7 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal(3, human.Quests.Count(quest => quest.Quest.IsOptional));
         Assert.Equal(10, undead.Quests.Count);
         Assert.Equal(4, undead.Quests.Count(entry => entry.Quest.IsOptional));
-        Assert.Equal(11, undead.Encounters.Count);
+        Assert.Equal(12, undead.Encounters.Count);
         Assert.Equal("final-resolution", undead.Progression.VictoryQuestId);
         Assert.Contains(undead.Encounters, encounter => encounter.Id == "last-grove" &&
             encounter.GoldFromEnemyLosses);
@@ -374,7 +374,12 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal(2, undead.StartingArmy.Count);
         Assert.Equal(3, undead.RecruitmentSites.Count);
         Assert.Equal(9, undead.Encounters.Count(encounter => encounter.EnemyFactionId is null));
-        Assert.Equal(2, undead.Encounters.Count(encounter => encounter.EnemyFactionId is not null));
+        Assert.Equal(3, undead.Encounters.Count(encounter => encounter.EnemyFactionId is not null));
+        var crossing = undead.Encounters.Single(encounter => encounter.Id == "edric-stand");
+        Assert.Equal("human", crossing.EnemyFactionId);
+        Assert.Equal(5, crossing.EnemyArmy.Count);
+        Assert.Equal(new[] { "flora", "human", "undead" }, crossing.EnemyArmy
+            .Select(stack => stack.UnitTypeId.Split('.')[0]).Distinct().Order().ToArray());
         var state = first.CreateGameState();
         Assert.Equal(first.HeroName, state.Hero.Name);
         Assert.Equal(first.StartingGold, state.Hero.Gold);

@@ -74,6 +74,8 @@ internal sealed class BattleCommanderRenderer(PixelCanvas canvas, AssetCatalog a
         DrawCommander(AssetCatalog.HeroKey(campaignBattle.HeroId), new Rectangle(32, 438, 62, 92), false);
         if (campaignBattle.Encounter.Id == "last-grove")
             DrawCommander(AssetCatalog.HeroKey("flora"), new Rectangle(1184, 438, 62, 92), true);
+        else if (campaignBattle.Encounter.Id == "edric-stand")
+            DrawCommander(AssetCatalog.HeroKey("human"), new Rectangle(1184, 438, 62, 92), true);
 
         void DrawCommander(string key, Rectangle bounds, bool faceLeft)
         {

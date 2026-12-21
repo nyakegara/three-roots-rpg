@@ -11,6 +11,56 @@ namespace Game.Tests;
 
 public sealed class MorwenCampaignScreenFlowTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NegotiationsEndWithoutCrossing(bool trapped)
+    {
+        var (definition, _) = LoadMorwenCampaign();
+        var game = definition.CreateGameState();
+        CampaignCaptureSetup.PrepareMorwenEpilogue(game, trapped: trapped);
+        Assert.True(game.IsVictory);
+        Assert.False(game.EdricStandPending);
+        Assert.False(game.CanAccessEncounter("edric-stand"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExecutionRequiresCrossingAndRestoresOutcome(bool win)
+    {
+        var (definition, units) = LoadMorwenCampaign();
+        var game = definition.CreateGameState();
+        CampaignCaptureSetup.PrepareMorwenEpilogue(game, execute: true, beforeEdric: true);
+        var point = definition.Map.PointsOfInterest.Single(p => p.Id == "final-resolution");
+        var save = game.CreateSave("undead-01", definition.Map.Id, point.Coordinate);
+        Assert.False(game.IsVictory);
+        var screen = new ExplorationScreen(ScreenTestResources.CreateCanvas(), ScreenTestResources.CreateAssets(),
+            definition, units, restoreSave: save);
+        Assert.NotNull(Field<EncounterScreen?>(screen, "_encounterScreen"));
+        var legacy = definition.CreateGameState();
+        Assert.True(legacy.TryRestoreSave(save with { EdricStandPending = false }, "undead-01", "undead",
+            definition.Map, units, out var error), error);
+        Assert.True(legacy.IsVictory);
+        game = definition.CreateGameState();
+        Assert.True(game.TryRestoreSave(save, "undead-01", "undead", definition.Map, units, out error), error);
+        Assert.True(game.EdricStandPending);
+        var session = game.TryStartEncounter(point, point.Coordinate, units).Session!;
+        Assert.Equal("edric-stand", session.Encounter.Id);
+        var losingSide = win ? Game.Core.Combat.BattleSide.Enemy : Game.Core.Combat.BattleSide.Player;
+        foreach (var unit in session.Battle.Units.Where(u => u.Side == losingSide))
+            unit.ApplyDamage(int.MaxValue);
+        game.ResolveEncounter(session);
+        Assert.Equal(win, game.IsVictory);
+        Assert.Equal(!win, game.IsDefeated);
+        var restored = definition.CreateGameState();
+        Assert.True(restored.TryRestoreSave(game.CreateSave("undead-01", definition.Map.Id, point.Coordinate),
+            "undead-01", "undead", definition.Map, units, out error), error);
+        Assert.Equal(win, restored.IsVictory);
+        Assert.Equal(!win, restored.IsDefeated);
+        Assert.False(restored.CanAccessEncounter("edric-stand"));
+    }
+
     [Fact]
     public void ShiftDragChoosesQuantityAndNormalDragSwapsOrMerges()
     {

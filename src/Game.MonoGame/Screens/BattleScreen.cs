@@ -48,7 +48,7 @@ internal sealed class BattleScreen : IGameScreen
     private string? _effect;
     private bool _playedResult;
     internal bool CanPause => !_morwenTargeting && !Battle.IsFinished;
-    internal bool IsSiege => _campaignBattle?.Encounter.Id == "last-grove";
+    internal bool IsSiege => _campaignBattle?.Encounter.Id is "last-grove" or "edric-stand";
 
     internal string? TakeSound()
     {

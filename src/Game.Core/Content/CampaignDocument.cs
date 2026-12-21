@@ -22,6 +22,7 @@ internal sealed class CampaignDocument
 internal sealed class HeroDocument { public string? Id { get; init; } public string? Name { get; init; } public int? StartingGold { get; init; } }
 internal sealed class EncounterDocument
 {
+    public List<string>? AlliedFactionIds { get; init; }
     public string? Id { get; init; }
     public string? PointOfInterestId { get; init; }
     public string? Name { get; init; }

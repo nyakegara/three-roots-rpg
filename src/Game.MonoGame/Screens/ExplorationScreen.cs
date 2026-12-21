@@ -213,6 +213,8 @@ internal sealed class ExplorationScreen : IGameScreen
             _camera = new AdventureMapCamera(new NumericsVector2(1280, MapViewportHeight), _projection.WorldSize,
                 new NumericsVector2(gatePosition.X - 640, gatePosition.Y - 300));
         }
+        if (campaign?.EdricStandPending == true)
+            VisitPoint(map.PointsOfInterest.Single(p => p.Id == "final-resolution"));
         if (previewQuestHover)
             _hover = map.PointsOfInterest.FirstOrDefault(point =>
                 !point.Type.Equals("treasure", StringComparison.OrdinalIgnoreCase))?.Coordinate;
@@ -441,6 +443,15 @@ internal sealed class ExplorationScreen : IGameScreen
         }
         else if (capture == CampaignCaptureStage.MorwenRootsMap)
         {
+            if (Environment.GetEnvironmentVariable("THREEROOTS_MORWEN_SCENE") == "edric-stand")
+            {
+                CampaignCaptureSetup.PrepareMorwenEpilogue(campaign, execute: true, beforeEdric: true);
+                var crossing = map.PointsOfInterest.Single(p => p.Id == "final-resolution");
+                PlacePreview(crossing, center: true);
+                if (StartEncounter(crossing) is null)
+                    throw new InvalidOperationException("Cannot preview the crossing.");
+                return;
+            }
             CampaignCaptureSetup.PrepareMorwenRootsMap(campaign);
             var point = map.PointsOfInterest.Single(candidate => candidate.Id == "root-vault");
             PlacePreview(point, center: true);

@@ -32,6 +32,7 @@ public sealed record CampaignSave(
     public int? ProgressionContentVersion { get; init; }
     public IReadOnlyList<SavedRecruitmentStock> RecruitmentStocks { get; init; } = [];
     public IReadOnlyList<string> CompletedEncounterIds { get; init; } = [];
+    public bool EdricStandPending { get; init; }
     public bool IsDefeated { get; init; }
     public string? InheritedEdricEnding { get; init; }
     public FerryTrip? Ferry { get; init; }

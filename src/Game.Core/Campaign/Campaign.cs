@@ -36,7 +36,7 @@ public sealed class Campaign
         && Ferry?.Collected != true && !IsDefeated && !IsVictory && !IsFinalePending;
     public int FerryBattlesLeft => Ferry is null ? 0 : Math.Max(0, Ferry.DepartedAfter + 2 - CompletedBattleCount);
     public bool HasTimeForFerry => _encounters.Count(e => !_completedEncounterIds.Contains(e.Id)
-        && !_progression.VictoryEncounterIds.Contains(e.Id)) >= 2;
+        && e.Id != "edric-stand" && !_progression.VictoryEncounterIds.Contains(e.Id)) >= 2;
 
     public bool SendWithFerryman(int slot, int count)
     {
@@ -99,7 +99,16 @@ public sealed class Campaign
     public IReadOnlyList<RecruitmentSite> RecruitmentSites => _recruitmentSiteView;
     public IReadOnlyList<CampaignEncounter> Encounters => _encounters;
     public IReadOnlySet<string> CompletedEncounterIds => _completedEncounterIds.ToHashSet(StringComparer.Ordinal);
-    public bool IsVictory => _completedEncounterIds.Any(_progression.VictoryEncounterIds.Contains) &&
+    // Completed executions from earlier releases have no crossing battle.
+    private bool _legacyExecution;
+    private bool AwaitingCrossing(string? decision, IEnumerable<string> completed) =>
+        decision == "execute" && _encounters.Any(e => e.Id == "edric-stand") &&
+        !completed.Contains("edric-stand");
+
+    public bool EdricStandPending => !IsDefeated && !_legacyExecution &&
+        AwaitingCrossing(_selectedChoiceIds.GetValueOrDefault("final-resolution"), _completedEncounterIds);
+
+    public bool IsVictory => !IsDefeated && !EdricStandPending && _completedEncounterIds.Any(_progression.VictoryEncounterIds.Contains) &&
         (_progression.VictoryQuestId is null || _completedQuestIds.Contains(_progression.VictoryQuestId));
     public bool IsFinalePending => _progression.VictoryQuestId is not null &&
         _completedEncounterIds.Any(_progression.VictoryEncounterIds.Contains) && !IsVictory;
@@ -115,7 +124,8 @@ public sealed class Campaign
         _progression.UnlockRevocationRequirements.TryGetValue(unlockId, out var requirement) &&
         requirement.QuestId is not null && requirement.ChoiceId is not null &&
         _selectedChoiceIds.TryGetValue(requirement.QuestId, out var selected) && selected == requirement.ChoiceId;
-    public bool CanAccessEncounter(string encounterId) => !IsDefeated && !IsVictory && !IsFinalePending &&
+    public bool CanAccessEncounter(string encounterId) => !IsDefeated && !IsVictory &&
+        (!IsFinalePending || encounterId == "edric-stand" && EdricStandPending) &&
         !_completedEncounterIds.Contains(encounterId) &&
         _encounters.Any(encounter => encounter.Id == encounterId) &&
         Meets(_progression.EncounterRequirements.GetValueOrDefault(encounterId));
@@ -554,6 +564,7 @@ public sealed class Campaign
             ProgressionContentVersion = _progressionContentVersion,
             RecruitmentStocks = GetRecruitmentStockSnapshot(),
             CompletedEncounterIds = _completedEncounterIds.Order(StringComparer.Ordinal).ToArray(),
+            EdricStandPending = EdricStandPending,
             IsDefeated = IsDefeated,
             CompletedBattleCount = CompletedBattleCount,
             InheritedEdricEnding = InheritedEdricEnding,
@@ -612,7 +623,10 @@ public sealed class Campaign
             return Fail(out error, "Defeated save must belong to a campaign that ends on an army wipe and have no army.");
         if (save.CompletedEncounterIds.Count(id => _progression.VictoryEncounterIds.Contains(id)) > 1)
             return Fail(out error, "A campaign save cannot contain more than one completed victory encounter.");
-        if (save.IsDefeated && _progression.VictoryEncounterIds.Any(completedEncounters.Contains))
+        var crossing = AwaitingCrossing(selectedChoices.GetValueOrDefault("final-resolution"), completedEncounters);
+        if (save.EdricStandPending && (!crossing || save.IsDefeated))
+            return Fail(out error, "Invalid crossing state.");
+        if (save.IsDefeated && !crossing && _progression.VictoryEncounterIds.Any(completedEncounters.Contains))
             return Fail(out error, "A defeated save cannot also contain the campaign's victory encounter.");
         var factionChoices = selectedChoices.Select(pair => _quests[pair.Key].GetChoice(pair.Value)!)
             .Where(choice => choice.FactionId is not null).ToArray();
@@ -668,6 +682,7 @@ public sealed class Campaign
             !TryRestoreRecruitmentStock(stocksForRestore).Success)
             return Fail(out error, "Campaign progress could not be restored.");
 
+        _legacyExecution = crossing && !save.EdricStandPending && !save.IsDefeated;
         InheritedEdricEnding = save.InheritedEdricEnding ?? InheritedEdricEnding;
         // Old saves only contain totals. Invalid layout metadata cannot add troops.
         if (save.Formation is { Count: Army.MaximumStacks } layout &&
@@ -733,7 +748,8 @@ public sealed class Campaign
             snapshot.CompletedEncounterIds.Distinct(StringComparer.Ordinal).Count() != snapshot.CompletedEncounterIds.Count ||
             snapshot.CompletedEncounterIds.Any(id => !_encounters.Any(encounter => encounter.Id == id)) ||
             snapshot.CompletedEncounterIds.Count(id => _progression.VictoryEncounterIds.Contains(id)) > 1 ||
-            (snapshot.IsDefeated && snapshot.CompletedEncounterIds.Any(_progression.VictoryEncounterIds.Contains)) ||
+            (snapshot.IsDefeated && snapshot.CompletedEncounterIds.Any(_progression.VictoryEncounterIds.Contains) &&
+             !AwaitingCrossing(_selectedChoiceIds.GetValueOrDefault("final-resolution"), snapshot.CompletedEncounterIds)) ||
             (snapshot.IsDefeated && (!_progression.DefeatOnArmyWipe || Hero.Army.Stacks.Count != 0)))
             return false;
         _completedEncounterIds.Clear();

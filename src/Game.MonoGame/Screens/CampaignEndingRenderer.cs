@@ -77,7 +77,9 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
             canvas.Rect(72, 54, 1136, 612, new Color(37, 34, 30));
             canvas.Frame(72, 54, 1136, 612, Bronze, 3);
             font.Draw("ГЛАВА III     /     АРМИЯ МОРВЕН РАЗБИТА", 118, 83, new Color(225, 203, 151), 2);
-            font.Draw("ЛИАРА УДЕРЖАЛА РОЩУ. ДОЛИНА НЕ ПОДЧИНЕНА.", 118, 150, new Color(233, 220, 184), 2);
+            font.Draw(campaign.SelectedChoiceIds.GetValueOrDefault("final-resolution") == "execute"
+                ? "ЭДРИК УДЕРЖАЛ ПЕРЕПРАВУ. ПОСЛЕДНЯЯ ЛОДКА УШЛА."
+                : "ЛИАРА УДЕРЖАЛА РОЩУ. ДОЛИНА НЕ ПОДЧИНЕНА.", 118, 150, new Color(233, 220, 184), 2);
             font.Draw("Армия Морвен разбита.", 118, 224, new Color(217, 203, 161), 2);
             font.Draw("Ключи от цитадели остались у коменданта.", 118, 264, new Color(217, 203, 161), 2);
             font.Draw("R — НАЧАТЬ ЗАНОВО", 430, 621, new Color(181, 168, 137), 1);
@@ -203,7 +205,9 @@ internal sealed class CampaignEndingRenderer(PixelCanvas canvas, AssetCatalog as
                 ? ["По приказу Морвен Лиару казнили. Караул у западных ворот успел окружить беглецов.",
                     trapped ? "Смотрительница вывела часть людей. Остальных Эдрик потом искал поимённо."
                             : "К тому часу детей и раненых уже вывели через нижний ход.",
-                    "Пленных по двое отвели в некрополь.", seedlings]
+                    campaign.CompletedEncounterIds.Contains("edric-stand")
+                        ? "Раненого Эдрика унесли на последнюю лодку. Переправа осталась за Морвен."
+                        : "Пленных по двое отвели в некрополь.", seedlings]
                 : trapped
                     ? [roster, "Стражи просили Лиару передумать. Она молча показала на носилки.",
                         "Детей и раненых выпустили. Морвен забрала караул. Лиару оставили под стражей.", seedlings]

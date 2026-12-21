@@ -226,7 +226,7 @@
       },
       "choices": [
         { "id": "deal", "description": "Предложить Лиаре жизнь в обмен на старый караул.", "goldChange": 0, "reputationChange": 0 },
-        { "id": "execute", "description": "Казнить Лиару и замкнуть кольцо вокруг беглецов.", "goldChange": 0, "reputationChange": -1 }
+        { "id": "execute", "description": "Казнить Лиару. После казни предстоит бой с Эдриком.", "goldChange": 0, "reputationChange": -1 }
       ]
     },
     {
@@ -366,6 +366,7 @@
     { "id": "bell-tower-watch", "pointOfInterestId": "bell-tower-watch", "name": "Дозор у колокольни", "seed": 41006, "battlefieldId": "cemetery", "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 16 }, { "unitId": "flora.sprout", "count": 6 }, { "unitId": "flora.ember-bloom", "count": 4 }, { "unitId": "flora.pod-slinger", "count": 5 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 130, "safetyArmy": [ { "unitId": "undead.utburd", "count": 15 }, { "unitId": "undead.silat", "count": 8 }, { "unitId": "undead.vetala", "count": 3 }, { "unitId": "undead.nachzehrer", "count": 3 } ] },
     { "id": "west-wall", "pointOfInterestId": "west-wall", "name": "Западная стена", "seed": 41007, "battlefieldId": "citadel", "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 14 }, { "unitId": "flora.sprout", "count": 6 }, { "unitId": "flora.ember-bloom", "count": 4 }, { "unitId": "flora.pod-slinger", "count": 4 }, { "unitId": "flora.root-warden", "count": 1 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 160, "safetyArmy": [ { "unitId": "undead.utburd", "count": 15 }, { "unitId": "undead.silat", "count": 8 }, { "unitId": "undead.vetala", "count": 4 }, { "unitId": "undead.nachzehrer", "count": 3 }, { "unitId": "undead.asura-preta", "count": 1 } ] },
     { "id": "last-grove", "pointOfInterestId": "last-grove", "name": "Последняя роща", "seed": 41008, "battlefieldId": "grove", "enemyArmy": [ { "unitId": "flora.root-warden", "count": 1 }, { "unitId": "flora.pod-slinger", "count": 5 }, { "unitId": "flora.thorn-guard", "count": 16 }, { "unitId": "flora.ember-bloom", "count": 5 }, { "unitId": "flora.root-warden", "count": 1 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 250, "safetyArmy": [ { "unitId": "undead.utburd", "count": 16 }, { "unitId": "undead.silat", "count": 9 }, { "unitId": "undead.vetala", "count": 4 }, { "unitId": "undead.nachzehrer", "count": 4 }, { "unitId": "undead.asura-preta", "count": 2 } ] },
+    { "id": "edric-stand", "pointOfInterestId": "final-resolution", "name": "Последняя переправа", "seed": 41012, "battlefieldId": "dam", "enemyFactionId": "human", "alliedFactionIds": [ "flora", "undead" ], "enemyArmy": [ { "unitId": "human.longbow", "count": 7 }, { "unitId": "human.banner-knight", "count": 5 }, { "unitId": "human.inquisitor", "count": 2 }, { "unitId": "flora.ember-bloom", "count": 5 }, { "unitId": "undead.vetala", "count": 4 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 300 },
     { "id": "dock-raiders", "pointOfInterestId": "dock-raiders", "name": "Мародёры у пристани", "seed": 41009, "battlefieldId": "flood", "enemyFactionId": "human", "enemyArmy": [ { "unitId": "human.militia", "count": 8 }, { "unitId": "human.longbow", "count": 3 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 65 },
     { "id": "unruly-watch", "pointOfInterestId": "unruly-watch", "name": "Непокорный караул", "seed": 41010, "battlefieldId": "ridge", "enemyFactionId": "undead", "enemyArmy": [ { "unitId": "undead.utburd", "count": 6 }, { "unitId": "undead.silat", "count": 3 }, { "unitId": "undead.vetala", "count": 1 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 80 },
     { "id": "salt-cache", "pointOfInterestId": "salt-cache", "name": "Стражи соляного тайника", "seed": 41011, "battlefieldId": "ridge", "enemyArmy": [ { "unitId": "flora.thorn-guard", "count": 8 }, { "unitId": "flora.sprout", "count": 4 }, { "unitId": "flora.ember-bloom", "count": 3 }, { "unitId": "flora.pod-slinger", "count": 2 } ], "goldReward": 0, "goldFromEnemyLosses": true, "experienceReward": 105 }
@@ -380,6 +381,7 @@
       "bell-tower-watch": { "requiredEncounterIds": [ "flowering-walls" ], "questId": "fugitives" },
       "west-wall": { "requiredEncounterIds": [ "bell-tower-watch" ], "questId": "last-refrain" },
       "last-grove": { "requiredEncounterIds": [ "west-wall" ] },
+      "edric-stand": { "questId": "final-resolution", "choiceId": "execute" },
       "dock-raiders": { "questId": "arrival" },
       "unruly-watch": { "requiredEncounterIds": [ "overgrown-lane" ] },
       "salt-cache": { "requiredEncounterIds": [ "west-stairs" ] }

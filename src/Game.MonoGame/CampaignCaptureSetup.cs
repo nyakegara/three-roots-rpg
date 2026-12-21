@@ -97,7 +97,7 @@ public static class CampaignCaptureSetup
         campaign.TryRestoreProgress(new CampaignProgressSnapshot(
             ["roots-at-gate", "overgrown-lane", "crypt-breach"], false));
 
-    public static void PrepareMorwenEpilogue(Campaign campaign, bool execute = false, bool trapped = false)
+    public static void PrepareMorwenEpilogue(Campaign campaign, bool execute = false, bool trapped = false, bool beforeEdric = false)
     {
         ArgumentNullException.ThrowIfNull(campaign);
         if (campaign.Hero.Id != "morven" || !campaign.ApplyChoice("arrival", "begin").Success ||
@@ -112,7 +112,9 @@ public static class CampaignCaptureSetup
             !campaign.ApplyChoice("last-refrain", "lay-to-rest").Success ||
             !Restore(["roots-at-gate", "overgrown-lane", "crypt-breach", "west-stairs", "flowering-walls",
                 "bell-tower-watch", "west-wall", "last-grove"]) ||
-            !campaign.ApplyChoice("final-resolution", execute ? "execute" : "deal").Success || !campaign.IsVictory)
+            !campaign.ApplyChoice("final-resolution", execute ? "execute" : "deal").Success ||
+            (execute && !beforeEdric && !Restore([.. campaign.CompletedEncounterIds, "edric-stand"])) ||
+            !(beforeEdric ? campaign.EdricStandPending : campaign.IsVictory))
             throw new InvalidOperationException("Cannot prepare the Morwen epilogue capture.");
 
         bool Restore(string[] encounters) => campaign.TryRestoreProgress(
