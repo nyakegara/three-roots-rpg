@@ -43,14 +43,11 @@ public sealed class CampaignBattle
         if (!HasMorwenAbility || _morwenAbilityUsed || Battle.IsFinished ||
             Battle.ActiveUnit?.Side != BattleSide.Player) return [];
         var options = new List<MorwenRaiseOption>();
-        foreach (var stack in StartingArmy)
+        foreach (var unit in Battle.Units)
         {
-            var unit = Battle.Units.FirstOrDefault(candidate => candidate.OriginalSide == BattleSide.Player &&
-                candidate.Side == BattleSide.Player &&
-                candidate.UnitTypeId == stack.UnitTypeId);
-            if (unit is not { IsAlive: true }) continue;
-            var lost = Math.Max(0, stack.Count - unit.PermanentCount);
-            var limit = stack.UnitTypeId switch
+            if (unit.OriginalSide != BattleSide.Player || unit.Side != BattleSide.Player || !unit.IsAlive) continue;
+            var lost = Math.Max(0, unit.OriginalCountAtBattleStart - unit.PermanentCount);
+            var limit = unit.UnitTypeId switch
             {
                 "undead.utburd" or "undead.silat" => 6,
                 "undead.vetala" or "undead.nachzehrer" => 2,
@@ -58,18 +55,19 @@ public sealed class CampaignBattle
                 _ => 0
             };
             var count = Math.Min((lost + 1) / 2, limit);
-            if (count > 0) options.Add(new MorwenRaiseOption(stack.UnitTypeId, unit.Id, count));
+            if (count > 0) options.Add(new MorwenRaiseOption(unit.UnitTypeId, unit.Id, count));
         }
         return Array.AsReadOnly(options.ToArray());
     }
 
-    public CampaignAbilityResult TryUseMorwenAbility(string unitTypeId)
+    public CampaignAbilityResult TryUseMorwenAbility(string unitTypeId, string? battleUnitId = null)
     {
         if (!HasMorwenAbility) return new(false, "Морвен не может применить эту способность.");
         if (_morwenAbilityUsed) return new(false, "Морвен уже подняла павших в этом бою.");
         if (Battle.ActiveUnit?.Side != BattleSide.Player)
             return new(false, "Морвен может поднять павших только во время своего хода.");
-        var option = GetMorwenRaiseOptions().FirstOrDefault(candidate => candidate.UnitTypeId == unitTypeId);
+        var option = GetMorwenRaiseOptions().FirstOrDefault(candidate => candidate.UnitTypeId == unitTypeId &&
+            (battleUnitId is null || candidate.BattleUnitId == battleUnitId));
         if (option is null) return new(false, "В этом отряде нет павших, которых можно поднять.");
         if (!Battle.TryRestoreTemporaryTroops(option.BattleUnitId, option.Count))
             return new(false, "Не удалось вернуть бойцов в отряд.");

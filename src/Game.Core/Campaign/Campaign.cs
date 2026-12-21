@@ -47,7 +47,13 @@ public sealed class Campaign
         var trip = new FerryTrip(stacks[slot].UnitTypeId, count, CompletedBattleCount);
         var remaining = stacks.Select((s, i) => new TroopStack(s.UnitTypeId, s.Count - (i == slot ? count : 0)))
             .Where(s => s.Count > 0);
+        var formation = Hero.Army.Formation;
         if (!Hero.Army.TryReplace(remaining)) return false;
+        if (formation.IsManual)
+        {
+            formation.Remove(trip.UnitId, count);
+            Hero.Army.Formation.Restore(formation.Positions, Hero.Army.Stacks);
+        }
         Ferry = trip;
         return true;
     }
@@ -218,7 +224,7 @@ public sealed class Campaign
         var preview = PreviewEncounterSafetySupply(encounterId, catalog, heroPosition);
         if (!preview.Success) return new(false, false, preview.Message);
         if (!preview.WillSupply) return new(true, false, preview.Message);
-        if (!Hero.Army.TryReplace(preview.Army.Select(troop => new TroopStack(troop.UnitTypeId, troop.Count))))
+        if (!Hero.Army.TryAdd(preview.AddedTroops ?? []))
             return new(false, false, "The encounter safety army could not be applied.");
         UsedEmergencySupply = true;
         return new(true, true, "Emergency supplies were added to the army.");
@@ -271,13 +277,14 @@ public sealed class Campaign
                 Count: Math.Max(0, stack.Count - currentCounts.GetValueOrDefault(stack.UnitTypeId))))
             .Where(stack => stack.Count > 0)
             .Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray();
+        if (!Hero.Army.CanAdd(addedTroops))
+            return new(false, false, "ОБЪЕДИНИТЕ ОТРЯДЫ, ЧТОБЫ ОСВОБОДИТЬ МЕСТО ДЛЯ ПОДМОГИ.", currentArmy);
         return new(true, willSupply,
             willSupply ? "Emergency supplies will be added before this battle." : "The army meets this encounter's safety minimum.",
             resultArmy, Array.AsReadOnly(addedTroops));
     }
 
-    public EncounterStartResult TryStartEncounter(WorldPointOfInterest point, HexCoord heroPosition, UnitCatalog catalog,
-        BattleFormation? formation = null)
+    public EncounterStartResult TryStartEncounter(WorldPointOfInterest point, HexCoord heroPosition, UnitCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(point);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -297,8 +304,6 @@ public sealed class Campaign
             return new(false, "Recruit an army before starting this encounter.");
 
         var startingArmy = Array.AsReadOnly(Hero.Army.Stacks.Select(stack => new EncounterTroop(stack.UnitTypeId, stack.Count)).ToArray());
-        if (formation is not null && !formation.Matches(startingArmy))
-            return new(false, "Deployment no longer matches the army.");
         var allTroops = startingArmy.Concat(encounter.EnemyArmy);
         foreach (var troop in allTroops)
         {
@@ -312,14 +317,14 @@ public sealed class Campaign
         if (BattlefieldTerrains.Parse(encounter.BattlefieldId) is not { } terrain)
             return new(false, $"Unknown battlefield '{encounter.BattlefieldId}'.");
         var field = new BattlefieldGenerator().Generate(encounter.Seed, terrain);
-        var units = Deploy(formation?.Slots ?? startingArmy, BattleSide.Player).Concat(Deploy(encounter.EnemyArmy, BattleSide.Enemy));
+        var units = Deploy(Hero.Army.Formation.Positions, BattleSide.Player).Concat(Deploy(encounter.EnemyArmy, BattleSide.Enemy));
         var battle = new Battle(field.Map, units, new Random(encounter.Seed));
         var enemyCosts = encounter.EnemyArmy.Select(stack => stack.UnitTypeId).Distinct(StringComparer.Ordinal)
             .ToDictionary(unitId => unitId, unitId => catalog.Get(unitId)!.RecruitmentCost, StringComparer.Ordinal);
         _activeEncounter = new CampaignBattle(this, encounter, field, battle, startingArmy, enemyCosts);
         return new(true, supply.Supplied ? "Encounter started. Emergency supplies were added." : "Encounter started.", _activeEncounter);
 
-        IEnumerable<BattleUnit> Deploy(IReadOnlyList<EncounterTroop> troops, BattleSide side)
+        IEnumerable<BattleUnit> Deploy(IReadOnlyList<EncounterTroop?> troops, BattleSide side)
         {
             (int Column, int Row)[] positions = side == BattleSide.Player
                 ? [(1, 1), (2, 2), (1, 3), (2, 5), (1, 6)]
@@ -330,7 +335,7 @@ public sealed class Campaign
                     : [(5, 5), (7, 6), (9, 1), (10, 3), (10, 6)];
             for (var i = 0; i < troops.Count; i++)
             {
-                var troop = troops[i];
+                if (troops[i] is not { } troop) continue;
                 var definition = catalog.Get(troop.UnitTypeId)!;
                 var (deploymentColumn, row) = positions[i];
                 yield return new BattleUnit($"{side}:{i}", side, new HexCoord(deploymentColumn - row / 2, row), troop.Count,
@@ -405,9 +410,21 @@ public sealed class Campaign
         var experience = victory ? session.Encounter.ExperienceReward : 0;
         if ((long)Hero.Gold + gold > int.MaxValue || !Hero.CanGainExperience(experience))
             return new(false, "The encounter rewards exceed the hero's resource limits.");
+        bool keepPositions = Hero.Army.Formation.IsManual;
         var survivors = session.Battle.GetOutcome().SurvivingPlayerStacks;
         if (!Hero.Army.TryReplace(survivors.Select(stack => new TroopStack(stack.UnitTypeId, stack.Count))))
             return new(false, "The battle survivors cannot form a valid campaign army.");
+        if (keepPositions)
+        {
+            var positions = new EncounterTroop?[Army.MaximumStacks];
+            for (int i = 0; i < positions.Length; i++)
+            {
+                var unit = session.Battle.Units.FirstOrDefault(u => u.Id == $"{BattleSide.Player}:{i}");
+                if (unit is { IsAlive: true, PermanentCount: > 0 })
+                    positions[i] = new(unit.UnitTypeId, unit.PermanentCount);
+            }
+            Hero.Army.Formation.Restore(positions, Hero.Army.Stacks);
+        }
         Hero.TryChangeGold(gold);
         Hero.GainExperience(experience);
         if (victory)
@@ -542,6 +559,8 @@ public sealed class Campaign
             InheritedEdricEnding = InheritedEdricEnding,
             Ferry = Ferry,
             VisitedRecruitmentSites = _visitedSites.Order(StringComparer.Ordinal).ToArray(),
+            Formation = !Hero.Army.Formation.IsManual ? null : Hero.Army.Formation.Positions.Select(slot =>
+                slot is null ? null : new SavedTroopStack(slot.UnitTypeId, slot.Count)).ToArray(),
             CryptMemoryRead = CryptMemoryRead,
             UsedEmergencySupply = UsedEmergencySupply
         };
@@ -650,6 +669,11 @@ public sealed class Campaign
             return Fail(out error, "Campaign progress could not be restored.");
 
         InheritedEdricEnding = save.InheritedEdricEnding ?? InheritedEdricEnding;
+        // Old saves only contain totals. Invalid layout metadata cannot add troops.
+        if (save.Formation is { Count: Army.MaximumStacks } layout &&
+            layout.All(slot => slot is null || slot.Count > 0 && !string.IsNullOrWhiteSpace(slot.UnitId)))
+            Hero.Army.Formation.Restore(layout.Select(slot => slot is null ? null :
+                new EncounterTroop(slot.UnitId, slot.Count)).ToArray(), Hero.Army.Stacks);
         Ferry = save.Ferry;
         _visitedSites.Clear();
         foreach (var id in save.VisitedRecruitmentSites ?? [])

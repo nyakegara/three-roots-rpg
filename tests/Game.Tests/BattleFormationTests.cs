@@ -6,6 +6,35 @@ namespace Game.Tests;
 public class BattleFormationTests
 {
     [Fact]
+    public void ReinforcementPreviewFillsAHoleWithoutChangingTheRealFormation()
+    {
+        var formation = new BattleFormation([new("a", 9)]);
+        Assert.True(formation.Transfer(0, 4, 3));
+        Assert.True(formation.Transfer(0, 2));
+        var preview = formation.PreviewWith([new("a", 2), new("b", 1)]);
+        Assert.Equal(new[] { new EncounterTroop("b", 1), new EncounterTroop("a", 8), new EncounterTroop("a", 3) }, preview);
+        Assert.Null(formation.Positions[0]);
+        Assert.Equal(6, formation.Positions[2]!.Count);
+    }
+
+    [Fact]
+    public void InvalidTransfersLeaveSlotsUnchanged()
+    {
+        var formation = new BattleFormation([new("a",5),new("b",3)]);
+        var original = formation.Positions.ToArray();
+        Assert.False(formation.Transfer(0,1,2));
+        Assert.False(formation.Transfer(0,4,6));
+        Assert.False(formation.Transfer(0,4,0));
+        Assert.False(formation.Transfer(0,0));
+        Assert.False(formation.Transfer(-1,4));
+        Assert.False(formation.Transfer(0,5));
+        Assert.Equal(original,formation.Positions);
+        Assert.False(formation.IsManual);
+        Assert.True(formation.Transfer(0, 1));
+        Assert.True(formation.IsManual);
+    }
+
+    [Fact]
     public void EqualHalvesMergeAndOriginalArmyStaysIntact()
     {
         EncounterTroop[] army = [new("a", 6), new("b", 1)];

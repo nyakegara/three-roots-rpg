@@ -12,6 +12,79 @@ namespace Game.Tests;
 public sealed class MorwenCampaignScreenFlowTests
 {
     [Fact]
+    public void ShiftDragChoosesQuantityAndNormalDragSwapsOrMerges()
+    {
+        var (definition, units) = LoadMorwenCampaign();
+        var screen = CreateScreen(definition, units, CampaignCaptureStage.MorwenRootsMap);
+        var army = Field<Game.Core.Campaigns.Campaign>(screen, "_campaign").Hero.Army;
+        var slots = army.Formation.Positions;
+        var first = slots[0]!;
+        var second = slots[1]!;
+        void Drag(int from, int to, bool shift = false)
+        {
+            var key = shift ? new KeyboardState(Keys.LeftShift) : default;
+            screen.Update(new MouseState(520 + 61 * from, 650, 0, ButtonState.Pressed, 0, 0, 0, 0), key, .016f);
+            screen.Update(new MouseState(520 + 61 * to, 650, 0, ButtonState.Released, 0, 0, 0, 0), default, .016f);
+        }
+        Drag(0, 4, true);
+        Assert.True(screen.HasOpenModal);
+        Press(screen, Keys.Escape);
+        Assert.Null(slots[4]);
+        Drag(0, 4, true);
+        Press(screen, Keys.Home);
+        Press(screen, Keys.Right);
+        Press(screen, Keys.Enter);
+        Assert.Equal(2, slots[4]!.Count);
+        Assert.Equal(first.Count - 2, slots[0]!.Count);
+        Drag(4, 1);
+        Assert.Equal(second, slots[4]);
+        Drag(1, 0);
+        Assert.Equal(first, slots[0]);
+        Assert.Null(slots[1]);
+        Drag(4, 2);
+        Assert.Null(slots[4]);
+        Assert.Equal(second, slots[2]);
+    }
+
+    [Fact]
+    public void SplitSurvivesSaveAndBattleWithRealLossesInOnlyOneSlot()
+    {
+        var (definition, units) = LoadMorwenCampaign();
+        var game = definition.CreateGameState();
+        Assert.True(game.ApplyChoice("arrival", "begin").Success);
+        Assert.True(game.Hero.Army.Formation.Transfer(0, 4, 4));
+        var save = game.CreateSave("undead-01", definition.Map.Id, definition.Map.StartPosition!.Value);
+        var json = System.Text.Json.JsonSerializer.Serialize(save);
+        save = System.Text.Json.JsonSerializer.Deserialize<Game.Core.Persistence.CampaignSave>(json)!;
+        var loaded = definition.CreateGameState();
+        Assert.True(loaded.TryRestoreSave(save, "undead-01", "undead", definition.Map, units, out var error), error);
+        var point = definition.Map.PointsOfInterest.Single(p => p.Id == "roots-at-gate");
+        var start = loaded.TryStartEncounter(point, point.Coordinate, units);
+        Assert.True(start.Success, start.Message);
+        var session = start.Session!;
+        var battle = session.Battle;
+        var front = battle.Units.Single(u => u.Id == "Player:0");
+        var rear = battle.Units.Single(u => u.Id == "Player:4");
+        Assert.Equal(8, front.Count);
+        Assert.Equal(4, rear.Count);
+        battle.StartRound();
+        while (battle.ActiveUnit?.Side == Game.Core.Combat.BattleSide.Enemy) battle.EndActivation();
+        Assert.Empty(session.GetMorwenRaiseOptions());
+        rear.ApplyDamage(2 * rear.HitPointsPerCreature);
+        Assert.Equal(rear.Id, Assert.Single(session.GetMorwenRaiseOptions()).BattleUnitId);
+        Assert.False(session.TryUseMorwenAbility(front.UnitTypeId, front.Id).Success);
+        Assert.True(session.TryUseMorwenAbility(rear.UnitTypeId, rear.Id).Success);
+        foreach (var enemy in battle.GetEnemies(Game.Core.Combat.BattleSide.Player)) enemy.ApplyDamage(int.MaxValue);
+        var result = loaded.ResolveEncounter(session);
+        Assert.True(result.Success, result.Message);
+        var after = loaded.Hero.Army.Formation.Positions;
+        Assert.Equal(8, after[0]!.Count);
+        Assert.Null(after[2]);
+        Assert.Equal(2, after[4]!.Count);
+        Assert.Equal(10, loaded.Hero.Army.Stacks.Single(s => s.UnitTypeId == rear.UnitTypeId).Count);
+    }
+
+    [Fact]
     public void DeliveryUsesVisitedStockAndKeepsMorwenInPlaceAcrossPurchases()
     {
         var (definition, units) = LoadMorwenCampaign();
@@ -84,11 +157,11 @@ public sealed class MorwenCampaignScreenFlowTests
         Assert.False(game.SendWithFerryman(0, 1));
         Assert.Equal(original - 2, game.Hero.Army.Stacks[0].Count);
         Assert.False(game.CollectFerry());
-        Assert.True(game.TryRestoreProgress(new([..game.CompletedEncounterIds, "west-stairs"], false)));
+        Assert.True(game.TryRestoreProgress(new([.. game.CompletedEncounterIds, "west-stairs"], false)));
         Assert.Equal(1, game.FerryBattlesLeft);
         Reload();
         Assert.False(game.CollectFerry());
-        Assert.True(game.TryRestoreProgress(new([..game.CompletedEncounterIds, "dock-raiders"], false)));
+        Assert.True(game.TryRestoreProgress(new([.. game.CompletedEncounterIds, "dock-raiders"], false)));
         Assert.Equal(0, game.FerryBattlesLeft);
         Assert.Equal(original - 2, game.Hero.Army.Stacks[0].Count);
         Assert.True(game.CollectFerry());
@@ -256,19 +329,19 @@ public sealed class MorwenCampaignScreenFlowTests
         var screen = CreateScreen(definition, units, CampaignCaptureStage.None);
         Assert.NotNull(Field<QuestChoiceScreen?>(screen, "_questScreen"));
         foreach (var quest in definition.CreateGameState().Quests)
-        foreach (var choice in quest.Choices)
-        {
-            var playback = new QuestDialoguePlayback(quest, quest.Dialogue!);
-            playback.FastForwardToChoices();
-            Assert.True(playback.TrySelectChoice(choice.Id, out _));
-            var speakers = new HashSet<string>();
-            while (!playback.ChoicesVisible)
+            foreach (var choice in quest.Choices)
             {
-                speakers.Add(playback.CurrentSpeaker!.Id);
-                Assert.True(playback.Advance());
+                var playback = new QuestDialoguePlayback(quest, quest.Dialogue!);
+                playback.FastForwardToChoices();
+                Assert.True(playback.TrySelectChoice(choice.Id, out _));
+                var speakers = new HashSet<string>();
+                while (!playback.ChoicesVisible)
+                {
+                    speakers.Add(playback.CurrentSpeaker!.Id);
+                    Assert.True(playback.Advance());
+                }
+                Assert.True(speakers.Count >= 2, choice.Id);
             }
-            Assert.True(speakers.Count >= 2, choice.Id);
-        }
     }
 
     [Theory]

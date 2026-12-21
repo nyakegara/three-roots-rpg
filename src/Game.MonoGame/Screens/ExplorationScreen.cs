@@ -52,6 +52,7 @@ internal sealed class ExplorationScreen : IGameScreen
     }
     private readonly AdventureMapRenderer _renderer;
     private readonly ExplorationHud _hud;
+    private readonly ArmyDragPanel _armyDrag;
     private readonly Hero _hero;
     private readonly Campaign? _campaign;
     private readonly UnitCatalog? _units;
@@ -105,7 +106,7 @@ internal sealed class ExplorationScreen : IGameScreen
     internal string CampaignId => _map.Id;
     internal CampaignSlot CurrentSlot(string path) => new(_map.Id, path, DateTime.UtcNow, _hero.Level,
         _campaign?.CompletedEncounterIds.Count ?? 0, _campaign?.CompletedQuestIds.Count ?? 0, true);
-    public bool HasOpenModal => _ferryScreen is not null || _recruitmentScreen is not null || _encounterScreen is not null ||
+    public bool HasOpenModal => _armyDrag.Active || _ferryScreen is not null || _recruitmentScreen is not null || _encounterScreen is not null ||
                                 _battleScreen is not null || _questScreen is not null ||
                                 _cryptScreen is not null ||
                                 _panels.ActivePanel != ExplorationPanelKind.None;
@@ -199,6 +200,7 @@ internal sealed class ExplorationScreen : IGameScreen
             new NumericsVector2(startPosition.X - 640, startPosition.Y - 300));
         _renderer = new AdventureMapRenderer(canvas, assets);
         _hud = new ExplorationHud(canvas, assets, units);
+        _armyDrag = new ArmyDragPanel(canvas, assets, units, hero, SaveProgress);
         _panels = new ExplorationPanels(canvas, assets);
         _panels.MapSidebar = previewMapPanel && Environment.GetEnvironmentVariable("THREEROOTS_MAP_SIDEBAR") == "1";
         _panels.ActivePanel = previewMapPanel ? ExplorationPanelKind.Map :
@@ -477,7 +479,10 @@ internal sealed class ExplorationScreen : IGameScreen
             _questScreen?.PrepareDialogueLinePreview(preview switch
             {
                 "voices" => 8,
-                "watchman" => 2, "choir" => 6, "choir-before" => 5, _ => 0
+                "watchman" => 2,
+                "choir" => 6,
+                "choir-before" => 5,
+                _ => 0
             });
         }
         else
@@ -501,6 +506,14 @@ internal sealed class ExplorationScreen : IGameScreen
     internal void PrepareIslandPreview(string scene)
     {
         _questScreen = null;
+        if (scene == "split")
+        {
+            var down = new MouseState(521, 644, 0, ButtonState.Pressed, 0, 0, 0, 0);
+            var up = new MouseState(765, 644, 0, ButtonState.Released, 0, 0, 0, 0);
+            _armyDrag.Update(down, default, new KeyboardState(Keys.LeftShift), default);
+            _armyDrag.Update(up, down, default, default);
+            return;
+        }
         if (scene is "help" or "refuse") _islandEndingPreview = scene == "help";
         else if (scene == "landing") _siegeIntro = _map.PointsOfInterest.Single(p => p.Id == "final-landing");
         else OpenQuestDialogue(_campaign!.Quests.Single(q => q.Id == scene));
@@ -576,6 +589,13 @@ internal sealed class ExplorationScreen : IGameScreen
 
         var clicked = mouse.LeftButton == ButtonState.Pressed &&
                       _previousMouse.LeftButton == ButtonState.Released;
+        if (_panels.ActivePanel == ExplorationPanelKind.None && _campaign is { IsVictory: false, IsDefeated: false } &&
+            _armyDrag.Update(mouse, _previousMouse, keyboard, _previousKeyboard))
+        {
+            _previousMouse = mouse;
+            _previousKeyboard = keyboard;
+            return;
+        }
         if (IsPressed(keyboard, _previousKeyboard, Keys.F3)) ShowNavigation = !ShowNavigation;
         if (_panels.HandleInput(_campaign, mouse, clicked, keyboard, _previousKeyboard))
         {
@@ -709,7 +729,7 @@ internal sealed class ExplorationScreen : IGameScreen
                     _interactionMessage = safetyPreview.Message;
                     return;
                 }
-                _encounterScreen = new EncounterScreen(_canvas, _assets, _units, safetyPreview, encounter,
+                _encounterScreen = new EncounterScreen(_canvas, _assets, _units, safetyPreview, encounter, _hero.Army.Formation,
                     () =>
                     {
                         if (encounter.Id is "last-grove" or "final-landing") _siegeIntro = point;
@@ -835,7 +855,7 @@ internal sealed class ExplorationScreen : IGameScreen
 
     private CampaignBattle? StartEncounter(WorldPointOfInterest point)
     {
-        var result = _campaign!.TryStartEncounter(point, _movement.Position, _units!, _encounterScreen?.Formation);
+        var result = _campaign!.TryStartEncounter(point, _movement.Position, _units!);
         if (!result.Success || result.Session is null)
         {
             _encounterScreen?.ShowError();
@@ -918,16 +938,16 @@ internal sealed class ExplorationScreen : IGameScreen
 
         _canvas.SwitchLayer(_mapScale);
         using (_canvas.PushTint(BattleLighting.ExplorationTint(_nightBlend)))
-        _renderer.Draw(_map, _projection, _camera, _movement.Position,
-            _movement.Path.IsReachable ? _movement.Path.Coordinates : Array.Empty<HexCoord>(), _hover,
-            _points.VisibleIdleActors(), _idleSeconds,
-            drawHero: !_previewNorthTrail, travel: _travel,
-            hoverPosition: HasOpenModal || _travelInput.HoverPoint is not null ? null : _travelInput.HoverPosition, showNavigation: ShowNavigation,
-            cryptResolved: _campaign?.CompletedQuestIds.Contains("root-vault") == true,
-            hoverRoute: HasOpenModal ? null : _travelInput.HoverRoute,
-            detailedTerrain: _currentKeyboard.IsKeyDown(Keys.LeftAlt) || _currentKeyboard.IsKeyDown(Keys.RightAlt),
-            activeQuestPoints: _points.ActiveQuestPoints(), activeEncounterPoints: _points.ActiveEncounterPoints(),
-            activeRecruitmentPoints: _points.ActiveRecruitmentPoints());
+            _renderer.Draw(_map, _projection, _camera, _movement.Position,
+                _movement.Path.IsReachable ? _movement.Path.Coordinates : Array.Empty<HexCoord>(), _hover,
+                _points.VisibleIdleActors(), _idleSeconds,
+                drawHero: !_previewNorthTrail, travel: _travel,
+                hoverPosition: HasOpenModal || _travelInput.HoverPoint is not null ? null : _travelInput.HoverPosition, showNavigation: ShowNavigation,
+                cryptResolved: _campaign?.CompletedQuestIds.Contains("root-vault") == true,
+                hoverRoute: HasOpenModal ? null : _travelInput.HoverRoute,
+                detailedTerrain: _currentKeyboard.IsKeyDown(Keys.LeftAlt) || _currentKeyboard.IsKeyDown(Keys.RightAlt),
+                activeQuestPoints: _points.ActiveQuestPoints(), activeEncounterPoints: _points.ActiveEncounterPoints(),
+                activeRecruitmentPoints: _points.ActiveRecruitmentPoints());
         _necropolis.Draw(_campaign, _camera);
         _canvas.SwitchLayer(_canvas.UiScale);
         DrawMapPlaque();
@@ -946,7 +966,7 @@ internal sealed class ExplorationScreen : IGameScreen
         }
         var hoveredPoint = _travel is not null ? _travelInput.HoverPoint : _hover is { } coordinate && _pointsByCoordinate.TryGetValue(coordinate, out var points)
             ? points.FirstOrDefault() : null;
-        _hud.Draw(_hero, _hero.Army.Stacks, hoveredPoint, CurrentActionText(hoveredPoint));
+        _hud.Draw(_hero, hoveredPoint, CurrentActionText(hoveredPoint));
         if (_campaign?.IsDefeated == true || _campaign?.IsVictory == true)
         {
             _ending.Draw(_morwenEpiloguePage, _showResults);
@@ -956,6 +976,7 @@ internal sealed class ExplorationScreen : IGameScreen
         _encounterScreen?.Draw();
         _questScreen?.Draw();
         _ferryScreen?.Draw();
+        _armyDrag.Draw();
         if (_panels.ActivePanel == ExplorationPanelKind.Map)
             _panels.DrawMap(_map, _projection, _campaign, _movement.Position, _travel?.Position, ShowNavigation, _nightBlend);
         else if (_panels.ActivePanel == ExplorationPanelKind.Journal)

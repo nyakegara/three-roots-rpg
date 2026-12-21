@@ -121,7 +121,7 @@ internal sealed partial class RecruitmentScreen : IGameScreen
     private int Limit()
     {
         var offer = _site.Offers[_selectedOffer];
-        if (_hero.Army.Stacks.Count >= Army.MaximumStacks &&
+        if (_hero.Army.Formation.Full &&
             !_hero.Army.Stacks.Any(stack => stack.UnitTypeId == offer.UnitTypeId)) return 0;
         return _economy.GetAdjustedUnitCost(_hero, _site, offer) is int price
             ? Math.Min(offer.RemainingStock, _hero.Gold / price) : 0;

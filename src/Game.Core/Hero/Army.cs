@@ -1,8 +1,9 @@
 using System.Collections.ObjectModel;
+using Game.Core.Campaigns;
 
 namespace Game.Core.Characters;
 
-/// <summary>A hero may command up to five distinct troop stacks.</summary>
+/// <summary>Stacks stores totals by unit type. Formation tracks the five positions used on the battlefield.</summary>
 public sealed class Army
 {
     public const int MaximumStacks = 5;
@@ -10,6 +11,7 @@ public sealed class Army
     private readonly List<TroopStack> _stacks = [];
     private readonly ReadOnlyCollection<TroopStack> _stackView;
 
+    public BattleFormation Formation { get; private set; } = new([]);
     public IReadOnlyList<TroopStack> Stacks => _stackView;
 
     public Army()
@@ -25,7 +27,7 @@ public sealed class Army
         }
 
         var existing = FindStack(unitTypeId);
-        return existing is null ? _stacks.Count < MaximumStacks : (long)existing.Count + count <= int.MaxValue;
+        return existing is null ? !Formation.Full : (long)existing.Count + count <= int.MaxValue;
     }
 
     internal bool TryAdd(string unitTypeId, int count)
@@ -35,6 +37,7 @@ public sealed class Army
             return false;
         }
 
+        Formation.Add(unitTypeId, count);
         var existing = FindStack(unitTypeId);
         if (existing is not null)
         {
@@ -56,6 +59,7 @@ public sealed class Army
         var copies = replacement.Select(stack => new TroopStack(stack.UnitTypeId, stack.Count)).ToArray();
         _stacks.Clear();
         _stacks.AddRange(copies);
+        Formation = new(copies.Select(s => new EncounterTroop(s.UnitTypeId, s.Count)));
         return true;
     }
 
@@ -71,7 +75,7 @@ public sealed class Army
             if (total > int.MaxValue) return false;
             counts[troop.UnitTypeId] = total;
         }
-        return counts.Count <= MaximumStacks;
+        return counts.Count - _stacks.Count + Formation.Slots.Count <= MaximumStacks;
     }
 
     internal bool TryAdd(IEnumerable<Game.Core.Campaigns.EncounterTroop> troops)

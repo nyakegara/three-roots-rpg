@@ -16,7 +16,9 @@ internal sealed class ExplorationHud(PixelCanvas canvas, AssetCatalog assets, Un
     private static readonly Color Gold = new(226, 196, 126);
     private static readonly Color Parchment = new(218, 205, 162);
 
-    public void Draw(Hero hero, IReadOnlyList<TroopStack> stacks, WorldPointOfInterest? hoveredPoint,
+    public static Rectangle Slot(int index) => new(500 + index * 61, 623, 54, 72);
+
+    public void Draw(Hero hero, WorldPointOfInterest? hoveredPoint,
         string actionText)
     {
         canvas.Rect(0, 596, 1280, 124, Wood);
@@ -40,21 +42,22 @@ internal sealed class ExplorationHud(PixelCanvas canvas, AssetCatalog assets, Un
             hoveredPoint is null ? Parchment : Gold, 2);
         _font.Draw(actionText.Length <= 60 ? actionText : actionText[..58] + "..", 128, 688, new Color(172, 163, 132), 1);
 
-        _font.Draw("ОТРЯД", 500, 608, new Color(175, 158, 114), 1);
+        _font.Draw("ОТРЯД    SHIFT + ПЕРЕТАСКИВАНИЕ — РАЗДЕЛИТЬ", 500, 608, new Color(175, 158, 114), 1);
         for (var slot = 0; slot < 5; slot++)
         {
-            var x = 500 + slot * 61;
+            var x = Slot(slot).X;
+            var stack = hero.Army.Formation.Positions[slot];
             canvas.Rect(x, 623, 54, 72, new Color(31, 27, 21));
-            canvas.Frame(x, 623, 54, 72, slot < stacks.Count ? Bronze : new Color(91, 75, 50), 2);
-            if (slot < stacks.Count)
+            canvas.Frame(x, 623, 54, 72, stack is not null ? Bronze : new Color(91, 75, 50), 2);
+            if (stack is not null)
             {
-                var key = units?.Get(stacks[slot].UnitTypeId)?.ArtKey;
+                var key = units?.Get(stack.UnitTypeId)?.ArtKey;
                 if (key is null || !assets.TryDrawCropped(canvas, key, new Rectangle(x + 5, 627, 44, 42)))
                 {
                     canvas.Rect(x + 16, 635, 22, 27, new Color(75, 91, 51));
                     canvas.Rect(x + 21, 629, 12, 10, new Color(198, 174, 118));
                 }
-                _font.Draw(stacks[slot].Count.ToString(), x + 7, 672, Parchment, 1);
+                _font.Draw(stack.Count.ToString(), x + 7, 672, Parchment, 1);
             }
             else
             {

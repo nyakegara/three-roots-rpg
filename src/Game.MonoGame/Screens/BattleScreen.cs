@@ -221,7 +221,7 @@ internal sealed class BattleScreen : IGameScreen
                 if (target is null) _message = "ВЫБЕРИТЕ ОТМЕЧЕННЫЙ ЖИВОЙ ОТРЯД.";
                 else
                 {
-                    var result = campaignBattle.TryUseMorwenAbility(target.UnitTypeId);
+                    var result = campaignBattle.TryUseMorwenAbility(target.UnitTypeId, target.Id);
                     var countWord = result.RaisedCount % 10 == 1 && result.RaisedCount % 100 != 11
                         ? "бойца" : result.RaisedCount % 10 is >= 2 and <= 4 &&
                           result.RaisedCount % 100 is not (>= 12 and <= 14) ? "бойца" : "бойцов";

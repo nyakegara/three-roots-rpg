@@ -36,6 +36,7 @@ public sealed record CampaignSave(
     public string? InheritedEdricEnding { get; init; }
     public FerryTrip? Ferry { get; init; }
     public IReadOnlyList<string> VisitedRecruitmentSites { get; init; } = [];
+    public IReadOnlyList<SavedTroopStack?>? Formation { get; init; }
     public bool CryptMemoryRead { get; init; }
     public bool UsedEmergencySupply { get; init; }
     public int? CompletedBattleCount { get; init; }

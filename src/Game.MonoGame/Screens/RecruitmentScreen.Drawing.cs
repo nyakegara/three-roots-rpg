@@ -140,12 +140,13 @@ internal sealed partial class RecruitmentScreen
     {
         Box(new(30, 547, 688, 149), Ink * .95f, Rim);
         Text("АРМИЯ ПОСЛЕ НАЙМА", 57, 567, Gold);
-        var stacks = _hero.Army.Stacks;
-        bool existing = stacks.Any(stack => stack.UnitTypeId == selected);
+        var stacks = _hero.Army.Formation.Positions;
+        bool existing = stacks.Any(stack => stack?.UnitTypeId == selected);
+        int addAt = Enumerable.Range(0, stacks.Count).FirstOrDefault(i => existing ? stacks[i]?.UnitTypeId == selected : stacks[i] is null, -1);
         for (int i = 0; i < 5; i++)
         {
             var stack = stacks.ElementAtOrDefault(i);
-            bool added = _quantity > 0 && (stack?.UnitTypeId == selected || (!existing && i == stacks.Count));
+            bool added = _quantity > 0 && i == addAt;
             int x = 57 + i * 94;
             Box(new(x, 596, 86, 74), added ? Palette.Selected : Ink, added ? Palette.Light : Rim);
             if (stack is null && !added) continue;
