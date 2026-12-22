@@ -27,7 +27,68 @@ var floraCostMultiplier = floraCostArg is null
 var loaded = UnitCatalog.Load(Path.Combine(root, "content/units/units.json"));
 if (!loaded.Success)
     throw new Exception(string.Join("; ", loaded.Errors.Select(error => error.Message)));
+if (args.ElementAtOrDefault(1) == "finale")
+{
+    FinaleStudy.Run(root, loaded.Catalog!);
+    return;
+}
 var units = loaded.Catalog!.Units;
+if (args.ElementAtOrDefault(1) == "audit")
+{
+    Console.WriteLine("budget,seed,left,right,winner");
+    foreach (var budget in new[] { 180, 360 })
+    for (int seed = 0; seed < 4; seed++)
+    {
+        var map = new BattlefieldGenerator().Generate(seed * 23 + budget).Map;
+        foreach (var a in units)
+        foreach (var b in units)
+        {
+            if (a.Id == b.Id) continue;
+            var battle = new Battle(map, [
+                Create((a, budget / a.RecruitmentCost), BattleSide.Player, new(0, 3), "L"),
+                Create((b, budget / b.RecruitmentCost), BattleSide.Enemy, new(9, 3), "R")
+            ], new Random(seed));
+            BattleSimulation.Run(battle, 35, 3000);
+            Console.WriteLine($"{budget},{seed},{a.Id},{b.Id},{battle.Winner}");
+        }
+    }
+    return;
+}
+
+if (args.ElementAtOrDefault(1) == "tiers")
+{
+    Console.WriteLine("faction,budget,seed,guard,healer,wins,draws");
+    foreach (var faction in new[] { "flora", "human", "undead" })
+    foreach (var budget in new[] { 300, 600 })
+    for (int seed = 0; seed < 24; seed++)
+    {
+        var basic = units.Where(u => u.FactionId == faction).Take(2).OrderBy(u => u.IsRanged).ToArray();
+        var map = new BattlefieldGenerator().Generate(seed * 23 + budget).Map;
+        var variants = faction == "flora" ? new[] { (15,12), (17,12), (18,12), (17,14), (18,15), (20,12), (20,18) }
+            : new[] { (basic[0].RecruitmentCost, basic[1].RecruitmentCost) };
+        foreach (var (guard, healer) in variants)
+        {
+            var mixed = CreateArmy(faction, budget, new Random(seed), guard, healer);
+            int wins = 0, draws = 0;
+            foreach (var side in new[] { BattleSide.Player, BattleSide.Enemy })
+            {
+                var opposite = side == BattleSide.Player ? BattleSide.Enemy : BattleSide.Player;
+                HexCoord Pos(BattleSide team, int row) => new((team == BattleSide.Player ? 2 : 9) - row / 2, row);
+                int ranged = budget / 2 / healer;
+                var army = mixed.Select((t,i) => Create(t, opposite, Pos(opposite, i+1), $"M{i}")).ToList();
+                army.Add(Create((basic[0], (budget - ranged * healer) / guard), side, Pos(side, 3), "A"));
+                army.Add(Create((basic[1], ranged), side, Pos(side, 4), "B"));
+                var battle = new Battle(map, army, new Random(seed));
+                BattleSimulation.Run(battle, 35, 3000);
+                if (battle.Winner == null) draws++;
+                if (battle.Winner == side) wins++;
+            }
+            Console.WriteLine($"{faction},{budget},{seed},{guard},{healer},{wins},{draws}");
+        }
+    }
+    return;
+}
+
 var pairings = new[]
 {
     ("flora", "human"),
@@ -120,12 +181,13 @@ var report = new
 File.WriteAllText(Path.Combine(root, $"docs/balance-lab-{terrain}{suffix}.json"),
     JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
 
-List<(UnitDefinition Type, int Count)> CreateArmy(string faction, int budget, Random rng)
+List<(UnitDefinition Type, int Count)> CreateArmy(string faction, int budget, Random rng, int melee = 0, int ranged = 0)
 {
     var roster = units.Where(unit => unit.FactionId == faction).Take(5).ToArray();
     if (roster.Length != 5)
         throw new Exception($"Expected five {faction} troops");
-    int Cost(int index) => roster[index].FactionId == "flora" ? (int)Math.Ceiling(roster[index].RecruitmentCost * floraCostMultiplier) : roster[index].RecruitmentCost;
+    int Cost(int index) => melee > 0 && index < 2 ? (roster[index].IsRanged ? ranged : melee) :
+        roster[index].FactionId == "flora" ? (int)Math.Ceiling(roster[index].RecruitmentCost * floraCostMultiplier) : roster[index].RecruitmentCost;
     var counts = Enumerable.Repeat(1, 5).ToArray();
     int spent = Enumerable.Range(0, 5).Sum(Cost);
     if (spent > budget)
