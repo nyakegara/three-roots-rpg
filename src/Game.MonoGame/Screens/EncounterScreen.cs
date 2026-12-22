@@ -87,7 +87,7 @@ internal sealed class EncounterScreen : IGameScreen
         for (var i = 0; i < _encounter.EnemyArmy.Count; i++)
         {
             var stack = _encounter.EnemyArmy[i];
-            DrawTroop(stack.UnitTypeId, stack.Count, 680, 204 + i * 54);
+            DrawTroop(stack.UnitTypeId, stack.Count, 680, 204 + i * (_encounter.EnemyArmy.Count > 5 ? 43 : 54));
         }
         if (_willSupply && _addedTroops.Count > 0)
         {

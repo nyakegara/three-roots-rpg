@@ -68,8 +68,8 @@ internal sealed class CampaignEncounterLoader(UnitCatalog units, string path, Li
         var enemyArmy = new List<EncounterTroop>();
         if (encounter.EnemyArmy is null || encounter.EnemyArmy.Count == 0)
             errors.Add(new ContentError(path, $"Encounter '{encounter.Id}' must define a nonempty enemyArmy."));
-        else if (encounter.EnemyArmy.Count > 5)
-            errors.Add(new ContentError(path, $"Encounter '{encounter.Id}' enemyArmy must contain at most five stacks."));
+        else if (encounter.EnemyArmy.Count > CampaignEncounter.EnemyLimit(encounter.Id))
+            errors.Add(new ContentError(path, $"Encounter '{encounter.Id}' enemyArmy must contain at most {(CampaignEncounter.EnemyLimit(encounter.Id) == 6 ? "six" : "five")} stacks."));
         foreach (var troop in encounter.EnemyArmy ?? [])
         {
             if (troop is null || string.IsNullOrWhiteSpace(troop.UnitId) || troop.Count is null or <= 0)

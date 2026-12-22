@@ -5,6 +5,8 @@ namespace Game.Core.Campaigns;
 /// <summary>An immutable encounter definition attached to an existing world point.</summary>
 public sealed class CampaignEncounter
 {
+    internal static int EnemyLimit(string? id) => id == "edric-stand" ? 6 : Army.MaximumStacks;
+
     public string Id { get; }
     public string PointOfInterestId { get; }
     public string Name { get; }
@@ -29,8 +31,8 @@ public sealed class CampaignEncounter
         ArgumentOutOfRangeException.ThrowIfNegative(goldReward);
         ArgumentOutOfRangeException.ThrowIfNegative(experienceReward);
         var troops = enemyArmy.ToArray();
-        if (troops.Length is < 1 or > Army.MaximumStacks || troops.Any(troop => troop is null))
-            throw new ArgumentException("An encounter must contain between one and five enemy stacks.", nameof(enemyArmy));
+        if (troops.Length < 1 || troops.Length > EnemyLimit(id) || troops.Any(troop => troop is null))
+            throw new ArgumentException($"An encounter must contain between one and {EnemyLimit(id)} enemy stacks.", nameof(enemyArmy));
         var safety = (safetyArmy ?? []).ToArray();
         if (safety.Length > Army.MaximumStacks || safety.Any(troop => troop is null) ||
             safety.Select(troop => troop.UnitTypeId).Distinct(StringComparer.Ordinal).Count() != safety.Length)

@@ -47,6 +47,8 @@ public sealed class MorwenCampaignScreenFlowTests
         Assert.True(game.EdricStandPending);
         var session = game.TryStartEncounter(point, point.Coordinate, units).Session!;
         Assert.Equal("edric-stand", session.Encounter.Id);
+        Assert.Equal(6, session.Battle.Units.Where(u => u.Side == Game.Core.Combat.BattleSide.Enemy)
+            .Select(u => u.Position).Distinct().Count());
         var losingSide = win ? Game.Core.Combat.BattleSide.Enemy : Game.Core.Combat.BattleSide.Player;
         foreach (var unit in session.Battle.Units.Where(u => u.Side == losingSide))
             unit.ApplyDamage(int.MaxValue);

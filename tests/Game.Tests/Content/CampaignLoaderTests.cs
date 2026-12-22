@@ -377,7 +377,8 @@ public sealed class CampaignLoaderTests : IDisposable
         Assert.Equal(3, undead.Encounters.Count(encounter => encounter.EnemyFactionId is not null));
         var crossing = undead.Encounters.Single(encounter => encounter.Id == "edric-stand");
         Assert.Equal("human", crossing.EnemyFactionId);
-        Assert.Equal(5, crossing.EnemyArmy.Count);
+        Assert.Equal(6, crossing.EnemyArmy.Count);
+        Assert.Equal(1, crossing.EnemyArmy.Single(stack => stack.UnitTypeId == "flora.root-warden").Count);
         Assert.Equal(new[] { "flora", "human", "undead" }, crossing.EnemyArmy
             .Select(stack => stack.UnitTypeId.Split('.')[0]).Distinct().Order().ToArray());
         var state = first.CreateGameState();
