@@ -28,10 +28,12 @@
       "offers": [
         {
           "unitId": "flora.thorn-guard",
+          "unitCost": 18,
           "startingStock": 18
         },
         {
           "unitId": "flora.sprout",
+          "unitCost": 20,
           "startingStock": 8
         }
       ]
@@ -225,16 +227,11 @@
       "seed": 50211, "battlefieldId": "pasture",
       "enemyFactionId": "flora",
       "enemyArmy": [
-        {
-          "unitId": "flora.thorn-guard",
-          "count": 4
-        },
-        {
-          "unitId": "flora.pod-slinger",
-          "count": 1
-        }
+        { "unitId": "flora.thorn-guard", "count": 6 },
+        { "unitId": "flora.pod-slinger", "count": 2 },
+        { "unitId": "flora.sprout", "count": 1 }
       ],
-      "goldReward": 35,
+      "goldReward": 65,
       "experienceReward": 70
     },
     {
@@ -243,24 +240,11 @@
       "name": "Крестьяне на пастбище",
       "seed": 50212, "battlefieldId": "pasture",
       "enemyArmy": [
-        {
-          "unitId": "human.militia",
-          "count": 2
-        },
-        {
-          "unitId": "human.militia",
-          "count": 2
-        },
-        {
-          "unitId": "human.militia",
-          "count": 2
-        },
-        {
-          "unitId": "human.militia",
-          "count": 2
-        }
+        { "unitId": "human.militia", "count": 3 },
+        { "unitId": "human.militia", "count": 3 },
+        { "unitId": "human.militia", "count": 3 }
       ],
-      "goldReward": 25,
+      "goldReward": 50,
       "experienceReward": 55
     },
     {
@@ -269,20 +253,11 @@
       "name": "Рыцари у выжженной рощи",
       "seed": 50213, "battlefieldId": "ash",
       "enemyArmy": [
-        {
-          "unitId": "human.banner-knight",
-          "count": 1
-        },
-        {
-          "unitId": "human.militia",
-          "count": 3
-        },
-        {
-          "unitId": "human.longbow",
-          "count": 1
-        }
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.militia", "count": 5 },
+        { "unitId": "human.longbow", "count": 2 }
       ],
-      "goldReward": 55,
+      "goldReward": 120,
       "experienceReward": 90
     },
     {
@@ -292,24 +267,13 @@
       "seed": 50214,
       "battlefieldId": "mountain-outpost",
       "enemyArmy": [
-        {
-          "unitId": "human.banner-knight",
-          "count": 3
-        },
-        {
-          "unitId": "human.order-hunter",
-          "count": 2
-        },
-        {
-          "unitId": "human.longbow",
-          "count": 1
-        },
-        {
-          "unitId": "human.longbow",
-          "count": 1
-        }
+        { "unitId": "human.banner-knight", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 2 },
+        { "unitId": "human.longbow", "count": 1 },
+        { "unitId": "human.longbow", "count": 1 },
+        { "unitId": "human.longbow", "count": 2 }
       ],
-      "goldReward": 70,
+      "goldReward": 150,
       "experienceReward": 120
     },
     {
@@ -318,24 +282,12 @@
       "name": "Осада грибного аванпоста",
       "seed": 50215, "battlefieldId": "forest",
       "enemyArmy": [
-        {
-          "unitId": "human.banner-knight",
-          "count": 1
-        },
-        {
-          "unitId": "human.order-hunter",
-          "count": 1
-        },
-        {
-          "unitId": "human.militia",
-          "count": 2
-        },
-        {
-          "unitId": "human.longbow",
-          "count": 1
-        }
+        { "unitId": "human.banner-knight", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 2 },
+        { "unitId": "human.militia", "count": 3 },
+        { "unitId": "human.longbow", "count": 2 }
       ],
-      "goldReward": 90,
+      "goldReward": 200,
       "experienceReward": 150
     },
     {
@@ -344,26 +296,11 @@
       "name": "Последняя высадка",
       "seed": 50216, "battlefieldId": "coast",
       "enemyArmy": [
-        {
-          "unitId": "human.militia",
-          "count": 4
-        },
-        {
-          "unitId": "human.longbow",
-          "count": 2
-        },
-        {
-          "unitId": "human.banner-knight",
-          "count": 1
-        },
-        {
-          "unitId": "human.order-hunter",
-          "count": 1
-        },
-        {
-          "unitId": "human.inquisitor",
-          "count": 1
-        }
+        { "unitId": "human.militia", "count": 6 },
+        { "unitId": "human.longbow", "count": 3 },
+        { "unitId": "human.banner-knight", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 3 },
+        { "unitId": "human.inquisitor", "count": 1 }
       ],
       "goldReward": 0,
       "experienceReward": 250
@@ -392,18 +329,9 @@
       "name": "Страж пепельного оберега",
       "seed": 50218, "battlefieldId": "ash",
       "enemyArmy": [
-        {
-          "unitId": "human.banner-knight",
-          "count": 2
-        },
-        {
-          "unitId": "human.longbow",
-          "count": 3
-        },
-        {
-          "unitId": "human.order-hunter",
-          "count": 1
-        }
+        { "unitId": "human.banner-knight", "count": 2 },
+        { "unitId": "human.longbow", "count": 3 },
+        { "unitId": "human.order-hunter", "count": 2 }
       ],
       "goldReward": 75,
       "experienceReward": 65

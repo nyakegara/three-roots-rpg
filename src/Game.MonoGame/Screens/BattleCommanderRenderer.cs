@@ -25,12 +25,54 @@ internal sealed class BattleCommanderRenderer(PixelCanvas canvas, AssetCatalog a
         }
     }
 
+    public void DrawVolley(Battle battle, float seconds, float remaining)
+    {
+        if (battle.VolleyTarget is { } origin)
+        foreach (var mark in battle.VolleyArea(origin))
+        {
+            var tile = battle.Map.GetTile(mark)!;
+            var center = field.Layout.Center(tile);
+            var border = field.Layout.Corners(tile, 3);
+            var color = Color.Lerp(Color.OrangeRed, Color.Gold, .35f + .3f * MathF.Sin(6 * seconds));
+            canvas.Polygon(border, Color.Red * .18f);
+            canvas.Outline(border, color, 4);
+            if (mark != origin) continue;
+            canvas.Outline(field.Layout.Corners(tile, 9), Color.OrangeRed, 2);
+            int x = (int)center.X, y = (int)center.Y - 86;
+            canvas.Rect(x - 21, y, 42, 19, new Color(90, 22, 16));
+            canvas.Frame(x - 21, y, 42, 19, color, 1);
+            font.Draw("-50", x - 18, y + 2, Color.Wheat, 2);
+            canvas.Polygon([new(x-6,y+19), new(x+6,y+19), new(x,y+26)], color);
+        }
+        if (remaining <= 0 || battle.VolleyImpact is not { } impact) return;
+        foreach (var hit in battle.VolleyArea(impact))
+            DrawArrows(field.Layout.Center(battle.Map.GetTile(hit)!), remaining);
+    }
+
+    private void DrawArrows(Vector2 aim, float remaining)
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            float t = Math.Clamp((.9f - remaining - i * .026f) / .4f, 0, 1);
+            if (t <= 0) continue;
+            var tip = aim + new Vector2(i * 23 % 57 - 28 + i % 9, i * 11 % 31 - 17)
+                + new Vector2(94, -310) * (1 - t);
+            var shaft = new Vector2(7, -23);
+            var fade = Math.Min(1, remaining * 6);
+            canvas.Line(tip, tip + shaft, Color.Black * fade, 4);
+            canvas.Line(tip, tip + shaft, Color.Wheat * fade, 2);
+            canvas.Line(tip + shaft, tip + shaft + new Vector2(4, -5), Color.Red * fade, 3);
+            canvas.Polygon([tip + new Vector2(-1,5), tip + new Vector2(-3,-5),
+                tip + new Vector2(5,-3)], Color.Silver * fade);
+        }
+    }
+
     public void DrawLiaraRoots(Battle battle)
     {
         if (session is null || session.LastLiaraMarkedCells.Count == 0) return;
-        var pending = battle.PendingDamageReductionCells;
-        var active = battle.ActiveDamageReductionCells;
-        foreach (var coordinate in battle.MarkedDamageReductionCells)
+        var pending = battle.PendingRoots;
+        var active = battle.ActiveRoots;
+        foreach (var coordinate in pending.Union(active))
         {
             var tile = battle.Map.GetTile(coordinate);
             if (tile is null) continue;

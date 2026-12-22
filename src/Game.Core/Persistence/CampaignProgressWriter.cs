@@ -43,7 +43,7 @@ public sealed class CampaignProgressWriter
         // damaged, the save survives and the next checkpoint can retry recording the score.
         try
         {
-            _leaderboard.Add(new ScoreEntry(_campaignId, campaign.Hero.Name, CalculateScore(save), _runId));
+            _leaderboard.Add(new ScoreEntry(_campaignId, campaign.Hero.Name, CalculateScore(save), _runId, DateTimeOffset.UtcNow));
             _victoryRecorded = true;
             return new CampaignProgressWriteResult(true, true, "Victory saved and recorded.");
         }

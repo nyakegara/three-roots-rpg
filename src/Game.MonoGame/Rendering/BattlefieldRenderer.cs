@@ -43,7 +43,7 @@ internal sealed class BattlefieldRenderer
             DrawTerraces(showGrid);
     }
 
-    public void DrawProps(float nightBlend)
+    public void DrawProps(float nightBlend, Func<HexCoord, bool> occupied)
     {
         // Terrain props receive the full ambient night tint.
         using (_canvas.PushTint(BattleLighting.ForegroundTint(nightBlend)))
@@ -57,9 +57,21 @@ internal sealed class BattlefieldRenderer
                 if (tile.IsPassable) continue;
                 kind = BattlefieldPropKind.Rock;
             }
+            if (kind == BattlefieldPropKind.Shrub && tile.IsPassable && occupied(tile.Coordinate)) continue;
             BattlefieldPropArt.Draw(_canvas, _assets, kind, x, y);
         }
 
+    }
+
+    // Called inside the unit's lighting scope, before its status and count badge.
+    public void DrawCover(HexCoord position)
+    {
+        if (_propsByCoordinate.TryGetValue(position, out var kind) &&
+            kind == BattlefieldPropKind.Shrub && _map.GetTile(position) is { IsPassable: true } tile)
+        {
+            var center = Layout.Center(tile);
+            BattlefieldPropArt.Draw(_canvas, _assets, kind, (int)center.X, (int)center.Y);
+        }
     }
 
     private Color Soil => _landscape.Earth;

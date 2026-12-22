@@ -124,11 +124,11 @@ public sealed class HumanCampaignSideQuestTests
 
     [Theory]
     [InlineData("refugee-roll", "leave-copy", 0, 1)]
-    [InlineData("refugee-roll", "take-list", 25, 0)]
+    [InlineData("refugee-roll", "take-list", 62, 0)]
     [InlineData("boat-manifest", "leave-copy", 0, 1)]
-    [InlineData("boat-manifest", "sell-rivets", 20, 0)]
+    [InlineData("boat-manifest", "sell-rivets", 50, 0)]
     [InlineData("sluice-register", "preserve-marks", 0, 1)]
-    [InlineData("sluice-register", "salvage-brass", 15, 0)]
+    [InlineData("sluice-register", "salvage-brass", 38, 0)]
     public void OptionalQuestChoiceRewardSurvivesSaveAndCannotBeClaimedTwice(
         string questId, string choiceId, int goldChange, int reputationChange)
     {

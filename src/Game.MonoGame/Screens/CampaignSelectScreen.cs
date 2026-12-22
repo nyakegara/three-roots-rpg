@@ -79,6 +79,12 @@ internal sealed class CampaignSelectScreen : IGameScreen
         ];
         var screen = new CampaignSelectScreen(canvas, assets, profile, mode.StartsWith("saves") ? samples : null, null, _ => { }, () => { }, () => { }, () => true);
         screen._page = mode == "achievements" ? Page.Achievements : mode.StartsWith("saves") ? Page.Saves : mode.StartsWith("cards") ? Page.Cards : mode.StartsWith("rank") ? Page.Ranking : Page.Home;
+        if (mode == "ranking")
+        {
+            screen._page = Page.Ranking;
+            screen._rows = [new("flora-01", "Лиара", 1820, completedAt: DateTimeOffset.Now),
+                new("flora-01", "Лиара", 1260)];
+        }
         return screen;
     }
 
@@ -356,17 +362,19 @@ internal sealed class CampaignSelectScreen : IGameScreen
             if (!_scoreError) Label("ЗДЕСЬ ПОЯВЯТСЯ 10 ЛУЧШИХ ПРОХОЖДЕНИЙ", 640, 409, Muted);
             return;
         }
-        void Entry(int y, string place, string hero, string score, Color color)
+        void Entry(int y, string place, string hero, string score, string date, Color color)
         {
-            Label(place, 342, y, color);
-            Label(hero, 640, y, color);
-            Label(score, 919, y, color);
+            Label(place, 330, y, color);
+            Label(hero, 485, y, color);
+            Label(score, 655, y, color);
+            Label(date, 858, y, color);
         }
-        Entry(256, "МЕСТО", "ГЕРОЙ", "ОЧКИ", Gold);
+        Entry(256, "МЕСТО", "ГЕРОЙ", "ОЧКИ", "ДАТА И ВРЕМЯ", Gold);
         for (var i = 0; i < _rows.Count; i++)
         {
             var name = _rows[i].PlayerName.Replace('\n', ' ').Replace('\r', ' ');
-            Entry(292 + i * 30, (i + 1).ToString(), name[..Math.Min(name.Length, 28)], _rows[i].Score.ToString(), Paper);
+            Entry(292 + i * 30, (i + 1).ToString(), name[..Math.Min(name.Length, 17)], _rows[i].Score.ToString(),
+                _rows[i].CompletedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-", Paper);
         }
     }
 

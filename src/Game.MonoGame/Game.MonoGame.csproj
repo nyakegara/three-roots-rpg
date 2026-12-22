@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Version>1.2.0</Version>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -12,6 +13,9 @@
     <EmbeddedResource Include="ThreeRoots.ico" LogicalName="Icon.ico" />
     <Content Include="..\..\content\art\source\exploration.human-border-master-v1.png"
              Link="Content\art\exploration.human-border.png"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../content/art/source/vn/vn.actor.pilot.source.png"
+             Link="Content/art/vn.actor.pilot.stage.png"
              CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6" />
     <ProjectReference Include="..\Game.Core\Game.Core.csproj" />

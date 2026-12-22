@@ -90,6 +90,15 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
                 .Select(p => new XnaVector2(p.X, p.Y)).ToArray(), color, 2);
         }
 
+        if (_compactMap && travel != null)
+            foreach (var gate in travel.Surface.Definition.Gates)
+                if (gate.UnlockId == "north-gate" && travel.Surface.IsClosed(gate))
+                {
+                    var a = camera.ToScreen(projection.FromArt(gate.Points[3]));
+                    var b = camera.ToScreen(projection.FromArt(gate.Points[2]));
+                    DrawPalisade(new(a.X, a.Y), new(b.X, b.Y));
+                }
+
         // Keep sprite sizes in UI pixels, but sort by the original ground position.
         void DrawSprite(Action draw)
         {
@@ -168,21 +177,57 @@ internal sealed class AdventureMapRenderer(PixelCanvas canvas, AssetCatalog asse
         if (quest) QuestPin.Draw(canvas, x + 7 * scale, y - 10 * scale, 1);
     }
 
+    private void DrawPalisade(XnaVector2 left, XnaVector2 right)
+    {
+        int count = Math.Max(2, (int)((right.X - left.X) / 11));
+        for (int i = 0; i <= count; i++)
+        {
+            var p = XnaVector2.Lerp(left, right, i / (float)count);
+            int x = (int)p.X, y = (int)p.Y, h = 25 + i * 7 % 11;
+            canvas.Rect(x - 6, y - 3, 17, 7, Ink * .55f);
+            canvas.Rect(x - 5, y - h, 11, h, Ink);
+            canvas.Rect(x - 4, y - h, 8, h - 2, new Color(109, 57, 34));
+            canvas.Rect(x - 4, y - h, 3, h - 2, new Color(186, 121, 61));
+            canvas.Polygon([new(x-5,y-h), new(x,y-h-8), new(x+5,y-h)], new Color(238, 195, 115));
+        }
+        foreach (int offset in new[] { 6, 20 })
+        {
+            var up = new XnaVector2(0, offset);
+            canvas.Line(left - up, right - up, Ink, 6);
+            canvas.Line(left - up, right - up, new Color(165, 100, 54), 3);
+        }
+    }
+
     private void DrawTerrainHint(AdventureMapProjection projection, AdventureMapCamera camera,
         AdventureSurface surface, MapPosition cursor, bool detailed, AdventurePath? route)
     {
         // Anchor samples to the landscape so the dots stay still as the pointer moves.
-        const int step = 18, radius = 100;
+        int step = _compactMap ? 13 : 18;
+        int radius = _compactMap ? (detailed ? 156 : 56) : 100;
+        int cells = (radius + step - 1) / step;
         var center = projection.FromArt(cursor);
         var origin = new WorldVector2(MathF.Round(center.X / step), MathF.Round(center.Y / step)) * step;
-        for (int y = -6; detailed && y <= 6; y++)
-        for (int x = -6; x <= 6; x++)
+        for (int y = -cells; (detailed || _compactMap) && y <= cells; y++)
+        for (int x = -cells; x <= cells; x++)
         {
             var sample = origin + new WorldVector2(x, y) * step;
             var distance = WorldVector2.Distance(center, sample);
-            if (distance >= radius || distance < 16 || !surface.IsWalkable(projection.ToArt(sample))) continue;
+            if (distance >= radius || distance < 16) continue;
             var p = camera.ToScreen(sample);
             var alpha = Math.Min(1f, (radius - distance) / 42);
+            if (!surface.IsWalkable(projection.ToArt(sample)))
+            {
+                if (_compactMap && detailed &&
+                    (surface.IsWalkable(projection.ToArt(sample + new WorldVector2(step, 0))) ||
+                     surface.IsWalkable(projection.ToArt(sample - new WorldVector2(step, 0))) ||
+                     surface.IsWalkable(projection.ToArt(sample + new WorldVector2(0, step))) ||
+                     surface.IsWalkable(projection.ToArt(sample - new WorldVector2(0, step)))))
+                {
+                    canvas.Rect((int)p.X - 5, (int)p.Y - 2, 10, 5, Ink * alpha);
+                    canvas.Rect((int)p.X - 4, (int)p.Y - 1, 8, 3, Color.OrangeRed * alpha);
+                }
+                continue;
+            }
             canvas.Rect((int)p.X - 3, (int)p.Y - 2, 6, 5, Ink * (alpha * 0.8f));
             canvas.Rect((int)p.X - 2, (int)p.Y - 1, 4, 3, new Color(161, 244, 179) * alpha);
         }

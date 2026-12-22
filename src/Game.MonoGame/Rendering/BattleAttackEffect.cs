@@ -28,6 +28,7 @@ internal sealed class BattleAttackEffect
             ? Kind.HolyFire
             : attacker.UnitTypeId switch
             {
+                "undead.silat" => Kind.Bone,
                 "human.longbow" => Kind.Arrow,
                 "flora.sprout" => Kind.Vine,
                 "flora.ember-bloom" => Kind.Ember,
@@ -66,7 +67,7 @@ internal sealed class BattleAttackEffect
             var phase = Math.Clamp(travel * 1.24f - ring * 0.13f, 0f, 1f);
             // Four axial cells are roughly 4 * 86 px across the hex layout.
             var pulseRadius = 12f + phase * 344f;
-            var tint = (ring == 1 ? new Color(109, 61, 143) : new Color(177, 115, 195)) *
+            var tint = (ring == 1 ? new Color(92, 29, 68) : new Color(234, 91, 107)) *
                 ((1f - phase) * (ring == 2 ? 0.6f : 0.95f));
             for (var i = 0; i < 16; i++)
             {
@@ -111,7 +112,14 @@ internal sealed class BattleAttackEffect
         {
             switch (_kind)
             {
+                case Kind.Bone:
+                    canvas.Line(farTail, point, new Color(32, 117, 129), 5);
+                    canvas.Line(tail, point, new Color(151, 247, 215), 2);
+                    canvas.Polygon([point + direction * 10, point - direction * 9 + across * 6,
+                        point - direction * 4, point - direction * 9 - across * 6], new Color(239, 228, 185));
+                    break;
                 case Kind.Arrow:
+                    canvas.Line(tail, tail + direction * 9 + across * 5, new Color(177, 52, 40), 4);
                     canvas.Line(tail, point - direction * 6, new Color(41, 33, 24), 5);
                     canvas.Line(tail, point - direction * 6, new Color(179, 138, 82), 2);
                     canvas.Polygon([point + direction * 5, point - direction * 8 + across * 5,
@@ -122,6 +130,8 @@ internal sealed class BattleAttackEffect
                     canvas.Line(tail, tail - direction * 7 - across * 7, new Color(220, 204, 158), 2);
                     break;
                 case Kind.Vine:
+                    canvas.Polygon([point + direction * 11, point + across * 7, tail, point - across * 7],
+                        new Color(76, 146, 49));
                     canvas.Line(tail, point, new Color(31, 61, 30), 6);
                     canvas.Line(tail, point, new Color(126, 174, 78), 3);
                     canvas.Rect((int)point.X - 4, (int)point.Y - 4, 8, 8, new Color(155, 203, 99));
@@ -133,6 +143,11 @@ internal sealed class BattleAttackEffect
                     canvas.Line(tail, point, new Color(113, 165, 87), 2);
                     break;
                 case Kind.Ember:
+                    for (int i = 1; i <= 5; i++)
+                    {
+                        var spark = point - direction * (7 * i) + across * (6 * MathF.Sin(travel * 20 + i * 2));
+                        canvas.Rect((int)spark.X, (int)spark.Y, 7 - i, 7 - i, new Color(255, 156, 39));
+                    }
                     canvas.Rect((int)farTail.X - 2, (int)farTail.Y - 2, 5, 5, new Color(156, 65, 34));
                     canvas.Rect((int)tail.X - 3, (int)tail.Y - 3, 7, 7, new Color(202, 83, 37));
                     canvas.Polygon([point + direction * 10, point + across * 7,
@@ -144,12 +159,18 @@ internal sealed class BattleAttackEffect
                     canvas.Line(point - direction * 5, point + direction * 5, new Color(250, 200, 88), 4);
                     break;
                 case Kind.Spore:
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var dust = point - direction * (8 + 6 * i) + across * (10 * MathF.Cos(travel * 14 + i * 2));
+                        canvas.Rect((int)dust.X, (int)dust.Y, 5, 5, new Color(211, 159, 247));
+                    }
                     canvas.Rect((int)point.X - 6, (int)point.Y - 6, 12, 12, new Color(70, 51, 99));
                     canvas.Rect((int)point.X - 4, (int)point.Y - 4, 8, 8, new Color(183, 151, 194));
                     canvas.Rect((int)tail.X - 2, (int)tail.Y - 2, 5, 5, new Color(130, 105, 158));
                     canvas.Rect((int)farTail.X, (int)farTail.Y, 3, 3, new Color(159, 131, 181));
                     break;
                 case Kind.HolyFire:
+                    canvas.Line(point - across * 12, point + across * 12, Color.Gold, 3);
                     canvas.Line(tail, point, new Color(153, 104, 47), 5);
                     canvas.Rect((int)point.X - 6, (int)point.Y - 6, 12, 12, new Color(194, 140, 62));
                     canvas.Rect((int)point.X - 4, (int)point.Y - 4, 8, 8, new Color(255, 227, 148));
@@ -172,6 +193,7 @@ internal sealed class BattleAttackEffect
             Kind.Ember => new Color(239, 135, 60),
             Kind.Spore => new Color(181, 146, 198),
             Kind.HolyFire => new Color(247, 214, 130),
+            Kind.Bone => new Color(104, 239, 223),
             Kind.Arrow => new Color(223, 208, 162),
             _ => new Color(205, 191, 152)
         };
@@ -193,5 +215,5 @@ internal sealed class BattleAttackEffect
 
     internal static Vector2 GetMeleeSlashCenter(Vector2 from, Vector2 to) => to;
 
-    private enum Kind { Melee, Arrow, Vine, HealingLeaf, Ember, Spore, HolyFire, RadialPulse }
+    private enum Kind { Melee, Bone, Arrow, Vine, HealingLeaf, Ember, Spore, HolyFire, RadialPulse }
 }

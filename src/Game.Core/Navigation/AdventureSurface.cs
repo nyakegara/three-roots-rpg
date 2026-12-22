@@ -22,8 +22,10 @@ public sealed class AdventureSurface
 
     /// <summary>Re-evaluates story gates after campaign progression changes.</summary>
     public void RefreshUnlocks() => _closedGates = Definition.Gates
-        .Where(gate => _isUnlocked?.Invoke(gate.UnlockId) != true)
+        .Where(IsClosed)
         .Select(gate => new Shape(gate.Points)).ToArray();
+
+    public bool IsClosed(NavigationGate gate) => _isUnlocked?.Invoke(gate.UnlockId) != true;
 
     public bool IsWalkable(MapPosition point)
     {

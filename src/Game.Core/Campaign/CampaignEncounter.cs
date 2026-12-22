@@ -5,7 +5,7 @@ namespace Game.Core.Campaigns;
 /// <summary>An immutable encounter definition attached to an existing world point.</summary>
 public sealed class CampaignEncounter
 {
-    internal static int EnemyLimit(string? id) => id == "edric-stand" ? 6 : Army.MaximumStacks;
+    internal static int EnemyLimit(string? id) => id is "edric-stand" or "last-grove" ? 6 : Army.MaximumStacks;
 
     public string Id { get; }
     public string PointOfInterestId { get; }
@@ -18,6 +18,9 @@ public sealed class CampaignEncounter
     public string? BattlefieldId { get; }
     public IReadOnlyList<EncounterTroop> SafetyArmy { get; }
     public bool GoldFromEnemyLosses { get; }
+
+    public long GoldForLosses(long value) => !GoldFromEnemyLosses ? 0 :
+        value / 8 * 3 + value % 8 * 3 / 8;
 
     public CampaignEncounter(string id, string pointOfInterestId, string name, int seed,
         IEnumerable<EncounterTroop> enemyArmy, int goldReward, int experienceReward,

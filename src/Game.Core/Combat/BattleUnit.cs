@@ -25,7 +25,33 @@ public sealed class BattleUnit
     public int CurrentCreatureHitPoints => RemainingHitPoints == 0 ? 0 : (RemainingHitPoints - 1) % HitPointsPerCreature + 1;
     public int DamagePerCreature { get; }
     public int Speed { get; }
-    public int Movement { get; }
+    private readonly int _movement;
+    public int Movement => _movement + (MomentumActive ? 3 : 0);
+    public bool MomentumActive { get; private set; }
+    public bool MomentumPending { get; internal set; }
+    public bool Stunned { get; internal set; }
+    public int BurnTurns { get; private set; }
+    public int BurnDamage { get; private set; }
+
+    internal void Ignite(int damage)
+    {
+        BurnDamage = damage;
+        BurnTurns = 3;
+    }
+
+    internal bool BeginTurn()
+    {
+        MomentumActive = MomentumPending;
+        MomentumPending = false;
+        if (BurnTurns > 0)
+        {
+            ApplyDamage(BurnDamage);
+            if (--BurnTurns == 0) BurnDamage = 0;
+        }
+        var skip = Stunned;
+        Stunned = false;
+        return IsAlive && !skip;
+    }
     public int Range { get; }
     public bool IsRanged { get; }
     public bool IsHero { get; }
@@ -60,7 +86,7 @@ public sealed class BattleUnit
         MaximumHitPointsAtBattleStart = _remainingHitPoints;
         DamagePerCreature = damagePerCreature;
         Speed = speed;
-        Movement = movement;
+        _movement = movement;
         Range = range;
         IsRanged = isRanged;
         IsHero = isHero;

@@ -95,9 +95,13 @@ internal sealed partial class RecruitmentScreen
         Stat(4, "СКОРОСТЬ", unit.Speed);
         var (name, first, second) = unit.Ability switch
         {
-            UnitAbility.HealAlly => ("H   ЛЕЧЕНИЕ", $"ВОССТАНАВЛИВАЕТ {(unit.Id == "flora.sprout" ? 5 : 10)} ОЗ", "СОЮЗНИКУ ВМЕСТО АТАКИ."),
+            UnitAbility.HealAlly => ("H   ЛЕЧЕНИЕ", $"ВОССТАНАВЛИВАЕТ {BattleRules.GetHealingAmountForType(unit.Id)} ОЗ", "СОЮЗНИКУ ВМЕСТО АТАКИ."),
             UnitAbility.Hunter => ("ОХОТА НА СТРЕЛКОВ", "+50% УРОНА ПО СТРЕЛКАМ.", "ШАНС УКЛОНИТЬСЯ ОТ УДАРА 10%."),
-            UnitAbility.KnightWard => ("ЗАЩИТА ОТ СТРЕЛ", "ПОЛУЧАЕТ НА 20% МЕНЬШЕ УРОНА", "ОТ ДАЛЬНИХ АТАК."),
+            UnitAbility.Burn => ("ПОДЖОГ", "10% УРОНА ОТРЯДА КАЖДЫЙ ХОД", "В ТЕЧЕНИЕ ТРЁХ ХОДОВ ЦЕЛИ."),
+        UnitAbility.Stun => ("ОГЛУШЕНИЕ", "С ШАНСОМ 1 ИЗ 6 ЦЕЛЬ", "ПРОПУСКАЕТ СЛЕДУЮЩИЙ ХОД."),
+        UnitAbility.Vampirism => ("ВАМПИРИЗМ", "ВОЗВРАЩАЕТ В ВИДЕ ОЗ 20%", "НАНЕСЁННОГО УРОНА."),
+        UnitAbility.Momentum => ("НАТИСК", "ПОСЛЕ УНИЧТОЖЕНИЯ ОТРЯДА", "+3 К ХОДУ НА ОДИН ХОД."),
+        UnitAbility.KnightWard => ("ЗАЩИТА ОТ СТРЕЛ", "ПОЛУЧАЕТ НА 20% МЕНЬШЕ УРОНА", "ОТ ДАЛЬНИХ АТАК."),
             UnitAbility.ConvertOnHit => ("СПОРОВЫЙ МОРОК", "ПРИ ПОПАДАНИИ С ШАНСОМ 1 ИЗ 8", "ПОДЧИНЯЕТ ВРАГА НА 3 РАУНДА."),
             UnitAbility.RadiantModes => ("МОЛОТ И СВЯТОЙ ОГОНЬ", "ВБЛИЗИ БЬЁТ МОЛОТОМ, ОГНЁМ", "БЬЁТ НА 6 КЛЕТОК."),
             UnitAbility.SacrificePulse => ("A   УДАРНАЯ ВОЛНА", "БЬЁТ ВСЕХ ВРАГОВ В РАДИУСЕ 4.", "ТЕРЯЕТ 10% ТЕКУЩЕГО ЗДОРОВЬЯ."),
@@ -150,8 +154,11 @@ internal sealed partial class RecruitmentScreen
             int x = 57 + i * 94;
             Box(new(x, 596, 86, 74), added ? Palette.Selected : Ink, added ? Palette.Light : Rim);
             if (stack is null && !added) continue;
-            Sprite(stack?.UnitTypeId ?? selected, new(x + 4, 600, 45, 62));
+            var id = stack?.UnitTypeId ?? selected;
+            bool wide = id is "undead.nachzehrer" or "undead.asura-preta";
+            Sprite(id, wide ? new(x + 3, 598, 75, 63) : new(x + 4, 600, 45, 62));
             var count = ((stack?.Count ?? 0) + (added ? _quantity : 0)).ToString();
+            if (wide) _canvas.Rect(x + 51, 641, 32, 21, Ink);
             Center(count, x + 65, 643, Paper, count.Length > 3 ? 1 : 2);
             if (added) Center("+" + _quantity, x + 65, 611, Palette.Light, _quantity > 99 ? 1 : 2);
         }

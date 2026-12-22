@@ -114,7 +114,7 @@ internal sealed class AssetCatalog : IDisposable
                      "vn.actor.choir", "vn.avatar.choir",
                      "vn.actor.mother", "vn.actor.watchman", "vn.actor.ferryman", "vn.actor.gardener",
                      "vn.avatar.mother", "vn.avatar.watchman", "vn.avatar.ferryman", "vn.avatar.gardener",
-                     "vn.actor.scribe", "vn.actor.pilot", "vn.actor.keeper",
+                     "vn.actor.scribe", "vn.actor.pilot", "vn.actor.pilot.stage", "vn.actor.keeper",
                      "vn.avatar.edric", "vn.avatar.morwen", "vn.avatar.commander", "vn.avatar.caretaker",
                      "vn.avatar.scribe", "vn.avatar.pilot", "vn.avatar.keeper",
                      AncientOak, ForestTree, Treasure, AdventureGround, FloraIslandGround,

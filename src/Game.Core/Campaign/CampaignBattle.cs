@@ -34,7 +34,7 @@ public sealed class CampaignBattle
         StartingArmy = startingArmy;
         EnemyUnitCosts = new Dictionary<string, int>(enemyUnitCosts ?? new Dictionary<string, int>(),
             StringComparer.Ordinal);
-        if (Owner.Hero.Id == "morven" && encounter.Id == "last-grove")
+        if (Owner.Hero.Id == "morven" && encounter.Id is ("last-grove" or "edric-stand"))
             Battle.RoundStarted += OnRoundStarted;
     }
 
@@ -77,13 +77,25 @@ public sealed class CampaignBattle
 
     private void OnRoundStarted(Battle battle)
     {
-        var target = battle.Units.Where(unit => unit.IsAlive && unit.Side == BattleSide.Enemy &&
-                unit.UnitTypeId.StartsWith("flora.", StringComparison.Ordinal))
-            .OrderByDescending(unit => unit.Count).ThenBy(unit => unit.Id, StringComparer.Ordinal)
-            .FirstOrDefault();
+        if (Encounter.Id == "edric-stand")
+        {
+            if (battle.Round % 2 == 1)
+            {
+                var threat = battle.Units.Where(u => u.IsAlive && u.Side == BattleSide.Player &&
+                        u.OriginalSide == BattleSide.Player)
+                    .OrderByDescending(u => u.TotalDamage).ThenBy(u => u.Id, StringComparer.Ordinal).FirstOrDefault();
+                if (threat != null) battle.MarkVolley(threat.Position);
+            }
+            return;
+        }
+
+        var troops = battle.Units.Where(u => u.IsAlive && u.Side == BattleSide.Player).ToArray();
+        var target = troops.OrderByDescending(u => troops.Count(t => t.Position.DistanceTo(u.Position) <= 1))
+            .ThenByDescending(u => u.Count).ThenBy(u => u.Id, StringComparer.Ordinal).FirstOrDefault();
         if (target is null) return;
-        var cells = new[] { target.Position }.Concat(target.Position.GetNeighbors()).ToArray();
-        battle.MarkDamageReductionForNextRound(cells, 30);
+        var cells = new[] { target.Position }.Concat(target.Position.GetNeighbors())
+            .Where(c => battle.Map.GetTile(c) != null).ToArray();
+        battle.MarkRoots(cells);
         _lastLiaraMarkedCells = Array.AsReadOnly(cells);
     }
 }

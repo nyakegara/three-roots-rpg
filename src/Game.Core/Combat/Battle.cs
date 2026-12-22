@@ -48,6 +48,35 @@ public sealed class Battle
         }
     }
     public event Action<Battle>? RoundStarted;
+    public IReadOnlySet<HexCoord> PendingRoots { get; private set; } = new HashSet<HexCoord>();
+    public IReadOnlySet<HexCoord> ActiveRoots { get; private set; } = new HashSet<HexCoord>();
+    public const int VolleyDamage = 50;
+    public HexCoord? VolleyTarget { get; private set; }
+    public HexCoord? VolleyImpact { get; private set; }
+    public string? VolleyVictimId { get; private set; }
+
+    internal void MarkRoots(IEnumerable<HexCoord> area) => PendingRoots = area.ToHashSet();
+
+    public IEnumerable<HexCoord> VolleyArea(HexCoord center) =>
+        center.GetNeighbors().Prepend(center).Where(c => Map.GetTile(c) != null);
+
+    internal void MarkVolley(HexCoord tile) => VolleyTarget = tile;
+
+    private void ResolveVolley()
+    {
+        VolleyImpact = VolleyTarget;
+        VolleyTarget = null;
+        VolleyVictimId = null;
+        if (VolleyImpact is not { } tile) return;
+        foreach (var cell in VolleyArea(tile))
+        {
+            var victim = _units.Values.FirstOrDefault(u => u.IsAlive && u.Position == cell && u.Side == BattleSide.Player);
+            if (victim == null) continue;
+            VolleyVictimId ??= victim.Id;
+            victim.ApplyDamage(VolleyDamage);
+        }
+    }
+
     public IReadOnlySet<HexCoord> MarkedDamageReductionCells => _activeDamageReductionCells
         .Concat(_pendingDamageReductionCells).ToHashSet();
     public IReadOnlySet<HexCoord> ActiveDamageReductionCells => _activeDamageReductionCells.ToHashSet();
@@ -169,6 +198,7 @@ public sealed class Battle
             _activationIndex = -1;
             return;
         }
+        ResolveVolley();
         if (_pendingDamageReductionRound == Round)
         {
             _activeDamageReductionCells = _pendingDamageReductionCells;
@@ -188,8 +218,14 @@ public sealed class Battle
             .ToList();
         _activationIndex = _initiative.Count > 0 ? 0 : -1;
         _hasMoved.Clear();
+        ActiveRoots = PendingRoots;
+        PendingRoots = new HashSet<HexCoord>();
+        foreach (var unit in _units.Values)
+            if (unit.IsAlive && unit.Side == BattleSide.Player && ActiveRoots.Contains(unit.Position))
+                _hasMoved[unit.Id] = true;
         _hasAttacked.Clear();
         _usedHeroAbilities.Clear();
+        BeginNextTurn();
         RoundStarted?.Invoke(this);
     }
 
@@ -342,11 +378,18 @@ public sealed class Battle
             return;
         }
 
-        do
+        _activationIndex++;
+        BeginNextTurn();
+    }
+
+    private void BeginNextTurn()
+    {
+        while (!IsFinished && _activationIndex >= 0 && _activationIndex < _initiative.Count)
         {
+            var next = _initiative[_activationIndex];
+            if (next.IsAlive && next.BeginTurn()) return;
             _activationIndex++;
         }
-        while (_activationIndex < _initiative.Count && !_initiative[_activationIndex].IsAlive);
     }
 
     public IReadOnlyList<BattleUnit> GetEnemies(BattleSide side) => _units.Values
@@ -374,7 +417,23 @@ public sealed class Battle
     {
         if (target.Ability == UnitAbility.Hunter && _random.Next(10) == 0)
             return false;
+        int before = target.RemainingHitPoints;
         target.ApplyDamage(GetPredictedAttackDamage(attacker, target));
+        switch (attacker.Ability)
+        {
+            case UnitAbility.Stun when target.IsAlive && _random.Next(6) == 0:
+                target.Stunned = true;
+                break;
+            case UnitAbility.Burn when target.IsAlive:
+                target.Ignite((int)Math.Min(int.MaxValue, (attacker.TotalDamage + 9) / 10));
+                break;
+            case UnitAbility.Vampirism:
+                attacker.Heal((int)((before - target.RemainingHitPoints + 4L) / 5));
+                break;
+            case UnitAbility.Momentum when !target.IsAlive:
+                attacker.MomentumPending = true;
+                break;
+        }
         return true;
     }
 

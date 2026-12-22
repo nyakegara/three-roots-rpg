@@ -119,6 +119,10 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
         var ability = unit.Ability switch
         {
             UnitAbility.SacrificePulse => "УДАРНАЯ ВОЛНА / РАДИУС 4 / -10% ОЗ",
+            UnitAbility.Burn => "ПОДЖОГ 10% НА 3 ХОДА",
+            UnitAbility.Stun => "ОГЛУШЕНИЕ НА ХОД / 1 ИЗ 6",
+            UnitAbility.Vampirism => "ВАМПИРИЗМ 20%",
+            UnitAbility.Momentum => "УБИЙСТВО: +3 К СЛЕД. ХОДУ",
             UnitAbility.KnightWard => "ДАЛЬНИЙ УРОН -20%",
             UnitAbility.Hunter => "+50% ПО СТРЕЛКАМ / УКЛОНЕНИЕ 10%",
             UnitAbility.ConvertOnHit => "ПОДЧИНЕНИЕ НА 3 РАУНДА / 1 ИЗ 8",
@@ -180,12 +184,19 @@ internal sealed class BattleHud(PixelCanvas canvas, AssetCatalog assets, UnitCat
 
     private void DrawRoots(Battle battle)
     {
-        var active = battle.ActiveDamageReductionCells.Count > 0;
-        var pending = battle.PendingDamageReductionCells.Count > 0;
+        if (battle.VolleyTarget != null)
+        {
+            Panel(330, 14, 448, 96);
+            _font.Draw($"ГРАД СТРЕЛ    /    {Battle.VolleyDamage} УРОНА", 350, 29, Gold, 2);
+            _font.Draw($"ДО РАУНДА {battle.Round + 1} ПОКИНЬТЕ КРАСНУЮ ЗОНУ", 345, 69, Text, 2);
+            return;
+        }
+        var active = battle.ActiveRoots.Count > 0;
+        var pending = battle.PendingRoots.Count > 0;
         if (!active && !pending) return;
         Panel(330, 14, 448, 96);
         _font.Draw("КОРНИ ЛИАРЫ", 350, 29, Gold);
-        _font.Draw("УРОН ФЛОРЕ -30%", 577, 29, Text);
+        _font.Draw("ДВИЖЕНИЕ ЗАПРЕЩЕНО", 546, 29, Text);
         canvas.Rect(349, 51, 410, 1, Bronze);
         if (active)
         {

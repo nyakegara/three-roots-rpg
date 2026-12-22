@@ -8,13 +8,16 @@ public sealed class ScoreEntry
     public int Score { get; }
     public string RunId { get; }
 
-    public ScoreEntry(string campaignId, string playerName, int score, string? runId = null)
+    public DateTimeOffset? CompletedAt { get; }
+
+    public ScoreEntry(string campaignId, string playerName, int score, string? runId = null, DateTimeOffset? completedAt = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(campaignId);
         ArgumentException.ThrowIfNullOrWhiteSpace(playerName);
         CampaignId = campaignId;
         PlayerName = playerName;
         Score = score;
+        CompletedAt = completedAt;
         RunId = runId ?? string.Empty;
     }
 }

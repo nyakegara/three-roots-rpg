@@ -166,7 +166,7 @@ internal sealed class BattlePreviewScreen : Screens.IGameScreen
             _canvas.Outline(_layout.Corners(_map.GetTile(hover)!, 3),
                 Translucent(221, 214, 157, 155), 1);
 
-        _battlefield.DrawProps(_nightBlend);
+        _battlefield.DrawProps(_nightBlend, p => _occupied.Contains(p) || p == _start);
 
         // Moonlit fill keeps combatants readable against the darker field.
         using (_canvas.PushTint(BattleLighting.ForegroundTint(_nightBlend)))
@@ -179,6 +179,8 @@ internal sealed class BattlePreviewScreen : Screens.IGameScreen
                 DrawGuard(x, y);
             else if (tile.Coordinate == _start)
                 DrawHero(x, y);
+            else continue;
+            _battlefield.DrawCover(tile.Coordinate);
         }
 
         DrawHud();

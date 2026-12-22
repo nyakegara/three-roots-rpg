@@ -21,6 +21,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
     private KeyboardState _previousKeyboard;
     private SpriteBatch _spriteBatch = null!;
     private PixelCanvas _canvas = null!;
+    private readonly FieldLessons _lessons = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThreeRoots", "lessons-v1.txt"));
     private AssetCatalog _assets = null!;
     private IGameScreen _screen = null!;
     private RenderTarget2D? _frame;
@@ -85,6 +87,9 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
             var campaignId = _options.PreviewHumanCampaign ? "human-01" : _options.CampaignId;
             StartCampaign(campaignId);
         }
+        if (_options.ScreenshotPath is not null &&
+            Enum.TryParse<Lesson>(Environment.GetEnvironmentVariable("THREEROOTS_LESSON"), out var previewLesson))
+            _lessons.Open(previewLesson, true);
         if (_options.ScreenshotPath is not null && Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "guide")
             _panel.OpenGuide();
         if (_options.ScreenshotPath is not null && Environment.GetEnvironmentVariable("THREEROOTS_MENU") == "pause")
@@ -282,7 +287,8 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
             _options.PreviewNorthTrail, _options.PreviewIdleMap,
             _options.PreviewMapPanel, _options.PreviewJournalPanel, restoreSave,
             _progressWriter is not null ? SaveCampaignProgress : null,
-            null, _campaignInheritedEnding) { ShowNavigation = _options.PreviewNavigation };
+            null, _campaignInheritedEnding) { ShowNavigation = _options.PreviewNavigation,
+                TeachNewPlayer = campaignId == "flora-01" };
         if (_options.ScreenshotPath is not null && _options.PreviewMapSiteId is { } sitePreview)
             ((ExplorationScreen)_screen).PrepareSitePlacementPreview(sitePreview);
         if (_options.ScreenshotPath is not null && campaignId == "flora-01" &&
@@ -359,6 +365,14 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
                     OpenMenu();
                 }
             }
+            else if (_lessons.Visible)
+            {
+                _lessons.Update(mouse.Position, clicked, keyboard, _previousKeyboard);
+                if (!_lessons.Visible) _waitForRelease = true;
+            }
+            else if (keyboard.IsKeyDown(Keys.F2) && _previousKeyboard.IsKeyUp(Keys.F2) &&
+                     _screen is ExplorationScreen or BattleScreen)
+                _lessons.Open(_screen is ExplorationScreen world ? world.CurrentLesson ?? Lesson.Map : Lesson.Battle, true);
             else if (keyboard.IsKeyDown(Keys.F1) && _previousKeyboard.IsKeyUp(Keys.F1) &&
                      _screen is ExplorationScreen or BattleScreen or BattlePreviewScreen)
                 _panel.OpenGuide();
@@ -371,6 +385,13 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
                 UpdateScreen(mouse, keyboard, elapsed);
 
             var adventure = _screen as ExplorationScreen;
+            if (!_panel.Visible && !_lessons.Visible && !_waitForRelease &&
+                adventure is { CurrentLesson: { } topic })
+            {
+                if (adventure.TeachNewPlayer) _lessons.Open(topic);
+                if (!_lessons.Visible && topic == Lesson.Hire && adventure.RecruitLesson is { } unit)
+                    _lessons.OpenRecruit(unit);
+            }
             var battle = _screen as BattleScreen;
             var music = adventure?.Music ?? (battle is null ? "title" : "island-war");
             var confirm = clicked || keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
@@ -404,6 +425,7 @@ internal sealed class Game1 : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(Color.Black);
         _canvas.BeginLayer(_canvas.UiScale);
         _screen.Draw();
+        if (_lessons.Visible && _screen is (ExplorationScreen or BattleScreen)) _lessons.Draw(_canvas, _assets);
         if (_panel.Visible) _panel.Draw(_canvas);
         _spriteBatch.End();
         if (_frame is not null) GraphicsDevice.SetRenderTarget(null);

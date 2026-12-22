@@ -9,5 +9,9 @@ public enum UnitAbility
     Hunter,
     RadiantModes,
     SacrificePulse,
-    KnightWard
+    KnightWard,
+    Burn,
+    Stun,
+    Vampirism,
+    Momentum
 }

@@ -97,8 +97,8 @@ internal sealed class EncounterScreen : IGameScreen
             _font.Draw(supply, 640 - supply.Length * 3, 464, Gold, 1);
         }
         var gold = _encounter.GoldFromEnemyLosses
-            ? "ДО " + (_encounter.EnemyArmy.Sum(stack =>
-                (long)stack.Count * _units.Get(stack.UnitTypeId)!.RecruitmentCost) / 2)
+            ? "ДО " + _encounter.GoldForLosses(_encounter.EnemyArmy.Sum(stack =>
+                (long)stack.Count * _units.Get(stack.UnitTypeId)!.RecruitmentCost))
             : _encounter.GoldReward.ToString();
         var reward = $"ЗА ПОБЕДУ: {gold} ЗОЛОТА И {_encounter.ExperienceReward} ОПЫТА";
         _font.Draw(reward, 640 - reward.Length * 6, 494, Gold, 2);
@@ -106,6 +106,10 @@ internal sealed class EncounterScreen : IGameScreen
             ? "БОЙ НЕДОСТУПЕН БЕЗ АРМИИ. ВЕРНИТЕСЬ К МЕСТУ НАЙМА."
             : _willSupply
                 ? "СНАБЖЕНИЕ НЕ СПИСЫВАЕТ ЗОЛОТО И ЗАПАС НАЙМА. ВЫДАННЫЕ БОЙЦЫ ОСТАНУТСЯ В АРМИИ. ПОТЕРИ СОХРАНЯТСЯ."
+                : _encounter.Id == "last-grove"
+                    ? "ВЫЙДИТЕ ИЗ ОТМЕТКИ ЛИАРЫ. В СЛЕДУЮЩЕМ РАУНДЕ КОРНИ ЗАДЕРЖАТ ВАШИ ОТРЯДЫ НА ХОД. АТАКОВАТЬ МОЖНО."
+                : _encounter.Id == "edric-stand"
+                    ? "В ЧЁТНЫХ РАУНДАХ ГРАД СТРЕЛ НАНОСИТ 50 УРОНА КАЖДОМУ ВАШЕМУ ОТРЯДУ В ЗОНЕ. ВЫЙДИТЕ ИЗ НЕЁ ДО КОНЦА РАУНДА."
                 : "ПОГИБШИЕ БОЙЦЫ НЕ ВЕРНУТСЯ. ВЫЖИВШИЕ ПОСЛЕ БОЯ ПОЛНОСТЬЮ ЛЕЧАТСЯ.");
         _font.Draw(Clip(hint, 115), 640 - Math.Min(hint.Length, 115) * 3, 525, Text, 1);
         DrawButton(CancelButton, "ESC: ОТОЙТИ", true);

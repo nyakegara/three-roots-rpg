@@ -5,83 +5,98 @@ using Microsoft.Xna.Framework;
 
 namespace Game.MonoGame.Rendering;
 
-/// <summary>Screen-fixed campaign bar styled as wood, bronze, and parchment.</summary>
 internal sealed class ExplorationHud(PixelCanvas canvas, AssetCatalog assets, UnitCatalog? units = null)
 {
-    public static readonly Rectangle MapButton = new(1002, 619, 100, 69);
-    public static readonly Rectangle JournalButton = new(1115, 619, 100, 69);
+    public static readonly Rectangle MapButton = new(1088, 618, 161, 34);
+    public static readonly Rectangle JournalButton = new(1088, 662, 161, 34);
+    public static Rectangle Slot(int index) => new(412 + index * 77, 628, 71, 77);
+
     private readonly PixelFont _font = new(canvas);
-    private static readonly Color Wood = new(49, 35, 25);
-    private static readonly Color Bronze = new(141, 107, 59);
-    private static readonly Color Gold = new(226, 196, 126);
-    private static readonly Color Parchment = new(218, 205, 162);
-
-    public static Rectangle Slot(int index) => new(500 + index * 61, 623, 54, 72);
-
-    public void Draw(Hero hero, WorldPointOfInterest? hoveredPoint,
-        string actionText)
+    private readonly record struct Palette(Color Background, Color Edge, Color Accent);
+    private static Palette ForHero(string id) => id switch
     {
-        canvas.Rect(0, 596, 1280, 124, Wood);
-        canvas.Rect(0, 596, 1280, 4, new Color(37, 27, 20));
-        canvas.Rect(0, 600, 1280, 2, Bronze);
-        canvas.Rect(0, 604, 1280, 1, new Color(103, 78, 45));
-        canvas.Rect(0, 716, 1280, 4, new Color(28, 21, 17));
-        canvas.Frame(7, 603, 1266, 109, new Color(101, 76, 43), 2);
+        "edric" => new(new(24, 37, 61), new(166, 135, 85), new(159, 202, 241)),
+        "morven" => new(new(43, 26, 56), new(162, 124, 92), new(218, 175, 244)),
+        _ => new(new(20, 38, 34), new(149, 140, 88), new(157, 211, 165))
+    };
 
-        canvas.Rect(17, 600, 94, 113, new Color(35, 26, 20));
-        canvas.Frame(17, 600, 94, 113, Bronze, 3);
-        canvas.Frame(22, 605, 84, 103, Gold * 0.68f, 1);
-        var portrait = new Rectangle(27, 610, 74, 90);
-        if (!assets.TryDraw(canvas, AssetCatalog.PortraitKey(hero.Id), portrait)) FantasyArt.DrawPortrait(canvas, portrait, true);
+    public void DrawPlaque(Hero hero, string name, bool night, int battles)
+    {
+        var theme = ForHero(hero.Id);
+        canvas.Rect(18, 17, 348, 50, theme.Background * .9f);
+        canvas.Rect(18, 17, 348, 2, theme.Edge);
+        canvas.Rect(18, 65, 348, 2, theme.Background);
+        _font.Draw(name, 31, 27, Color.Wheat, 2);
+        _font.Draw($"{(night ? "НОЧЬ" : "ДЕНЬ")}   ЗАВЕРШЕНО БОЁВ: {battles}", 31, 49, theme.Accent, 1);
+    }
 
-        _font.Draw(hero.Name, 128, 614, Parchment, 2);
-        _font.Draw($"УРОВЕНЬ {hero.Level}   ОПЫТ {hero.Experience}/{hero.ExperienceToNextLevel}", 128, 638, Gold, 1);
-        var locationName = hoveredPoint?.Name.ToUpperInvariant() ?? "ПУТЕШЕСТВИЕ";
-        if (locationName.Length > 30) locationName = locationName[..28] + "..";
-        _font.Draw(locationName, 128, 662,
-            hoveredPoint is null ? Parchment : Gold, 2);
-        _font.Draw(actionText.Length <= 60 ? actionText : actionText[..58] + "..", 128, 688, new Color(172, 163, 132), 1);
+    public void Draw(Hero hero, WorldPointOfInterest? hoveredPoint, string actionText)
+    {
+        var theme = ForHero(hero.Id);
+        canvas.Rect(0, 596, 1280, 124, new Color(22, 18, 18));
+        Panel(8, 378);
+        Panel(392, 424);
+        Panel(822, 450);
 
-        _font.Draw("ОТРЯД    SHIFT + ПЕРЕТАСКИВАНИЕ — РАЗДЕЛИТЬ", 500, 608, new Color(175, 158, 114), 1);
-        for (var slot = 0; slot < 5; slot++)
+        var portrait = new Rectangle(26, 616, 68, 82);
+        canvas.Frame(24, 614, 72, 86, theme.Edge, 2);
+        if (!assets.TryDraw(canvas, AssetCatalog.PortraitKey(hero.Id), portrait))
+            FantasyArt.DrawPortrait(canvas, portrait, true);
+        _font.Draw(hero.Name, 109, 618, Color.Wheat, 2);
+        _font.Draw($"УРОВЕНЬ {hero.Level}    ОПЫТ {hero.Experience}/{hero.ExperienceToNextLevel}", 109, 646, theme.Accent, 1);
+        canvas.Rect(109, 661, 245, 4, theme.Edge * .5f);
+        int progress = (int)(245L * hero.Experience / hero.ExperienceToNextLevel);
+        if (progress > 0) canvas.Rect(109, 661, progress, 4, theme.Accent);
+        _font.Draw($"{hero.Gold} ЗОЛ.", 109, 678, Color.Wheat, hero.Gold > 99999 ? 1 : 2);
+        _font.Draw($"РЕП. {hero.Reputation}", 242, 678, Color.Wheat, 2);
+
+        _font.Draw("АРМИЯ     SHIFT + ПЕРЕТАЩИТЬ — РАЗДЕЛИТЬ", 412, 612, theme.Accent, 1);
+        for (int i = 0; i < 5; i++)
         {
-            var x = Slot(slot).X;
-            var stack = hero.Army.Formation.Positions[slot];
-            canvas.Rect(x, 623, 54, 72, new Color(31, 27, 21));
-            canvas.Frame(x, 623, 54, 72, stack is not null ? Bronze : new Color(91, 75, 50), 2);
-            if (stack is not null)
+            var r = Slot(i);
+            var stack = hero.Army.Formation.Positions[i];
+            canvas.Rect(r.X, r.Y, r.Width, r.Height, Color.Black * .32f);
+            canvas.Frame(r.X, r.Y, r.Width, r.Height, stack == null ? theme.Edge * .45f : theme.Edge, 1);
+            if (stack == null)
             {
-                var key = units?.Get(stack.UnitTypeId)?.ArtKey;
-                if (key is null || !assets.TryDrawCropped(canvas, key, new Rectangle(x + 5, 627, 44, 42)))
-                {
-                    canvas.Rect(x + 16, 635, 22, 27, new Color(75, 91, 51));
-                    canvas.Rect(x + 21, 629, 12, 10, new Color(198, 174, 118));
-                }
-                _font.Draw(stack.Count.ToString(), x + 7, 672, Parchment, 1);
+                _font.Draw((i + 1).ToString(), r.Center.X - 3, r.Y + 34, theme.Edge, 1);
+                continue;
             }
-            else
-            {
-                canvas.Rect(x + 15, 686, 23, 1, new Color(73, 61, 43));
-            }
+            if (units?.Get(stack.UnitTypeId) is { } unit)
+                assets.TryDrawCropped(canvas, unit.ArtKey, new Rectangle(r.X + 6, r.Y + 3, 59, 49));
+            var count = stack.Count.ToString();
+            int size = count.Length > 5 ? 1 : 2;
+            _font.Draw(count, r.Center.X - count.Length * 3 * size, r.Y + 56, Color.Wheat, size);
         }
 
-        canvas.Rect(824, 620, 1, 76, new Color(104, 79, 48));
-        _font.Draw("ЗОЛОТО", 847, 628, new Color(174, 158, 116), 1);
-        canvas.Rect(850, 650, 18, 18, Gold);
-        canvas.Rect(854, 654, 10, 10, new Color(169, 118, 43));
-        _font.Draw(hero.Gold.ToString(), 878, 651, Parchment, 2);
+        string place = hoveredPoint?.Name.ToUpperInvariant() ?? "ПУТЕШЕСТВИЕ";
+        _font.Draw(Clip(place, 39), 842, 622, Color.Wheat, place.Length > 19 ? 1 : 2);
+        if (actionText.Length <= 39) _font.Draw(actionText, 842, 650, theme.Accent, 1);
+        else
+        {
+            _font.Draw(actionText[..39], 842, 650, theme.Accent, 1);
+            _font.Draw(Clip(actionText[39..], 39), 842, 663, theme.Accent, 1);
+        }
+        _font.Draw("F1  СПРАВКА     F2  ОБУЧЕНИЕ", 842, 683, Color.Wheat, 1);
+        Command(MapButton, "M", "КАРТА");
+        Command(JournalButton, "J", "ЗАДАНИЯ");
 
-        DrawCommand(1002, "КАРТА", "M");
-        DrawCommand(1115, "ЗАДАНИЯ", "J");
+        void Panel(int x, int width)
+        {
+            canvas.Rect(x, 600, width, 114, theme.Background);
+            canvas.Frame(x, 600, width, 114, theme.Edge, 2);
+            canvas.Frame(x + 5, 605, width - 10, 104, theme.Edge * .48f, 1);
+        }
+
+        void Command(Rectangle r, string key, string title)
+        {
+            canvas.Rect(r.X, r.Y, r.Width, r.Height, Color.Black * .17f);
+            canvas.Frame(r.X, r.Y, r.Width, r.Height, theme.Edge, 1);
+            _font.Draw(key, r.X + 10, r.Y + 9, theme.Accent, 2);
+            _font.Draw(title, r.X + 40, r.Y + 9, Color.Wheat, 2);
+        }
     }
 
-    private void DrawCommand(int x, string label, string key)
-    {
-        canvas.Rect(x, 619, 100, 69, new Color(39, 30, 23));
-        canvas.Frame(x, 619, 100, 69, Bronze, 2);
-        canvas.Rect(x + 35, 627, 30, 27, new Color(104, 76, 40));
-        canvas.Frame(x + 35, 627, 30, 27, Gold * 0.75f, 1);
-        _font.Draw(key, x + 46, 635, Parchment, 1);
-        _font.Draw(label, x + 9, 663, Parchment, 1);
-    }
+    private static string Clip(string text, int limit) =>
+        text.Length <= limit ? text : text[..(limit - 2)] + "..";
 }

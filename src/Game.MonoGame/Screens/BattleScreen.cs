@@ -35,6 +35,8 @@ internal sealed class BattleScreen : IGameScreen
     private bool _morwenTargeting;
     private readonly float _nightBlend;
 
+    private float _volleySeconds;
+    private int _volleyRound;
     private float _commanderSeconds;
     private float _morwenFlashSeconds;
     private float _opponentDelay = 0.7f;
@@ -52,7 +54,7 @@ internal sealed class BattleScreen : IGameScreen
 
     internal string? TakeSound()
     {
-        if (Battle.IsFinished && !_playedResult && _actionSeconds <= 0)
+        if (Battle.IsFinished && !VolleyQueued && !_playedResult && _actionSeconds <= 0)
         {
             _playedResult = true;
             return Battle.Winner == BattleSide.Player ? "victory" : "defeat";
@@ -63,7 +65,8 @@ internal sealed class BattleScreen : IGameScreen
     }
 
     private Battle Battle => _interaction.Battle;
-    private bool CanIssueCommands => BattleHud.CanIssueCommands(Battle, _actionSeconds > 0f);
+    private bool VolleyQueued => Battle.VolleyImpact != null && _volleyRound != Battle.Round;
+    private bool CanIssueCommands => !VolleyQueued && BattleHud.CanIssueCommands(Battle, _actionSeconds > 0f);
     private static readonly Color Gold = new(218, 190, 113);
     private static readonly Color Green = new(149, 190, 107);
     private static readonly Color Red = new(210, 118, 89);
@@ -138,6 +141,8 @@ internal sealed class BattleScreen : IGameScreen
 
     private void LoadBattle(Battle battle, GeneratedBattlefield field)
     {
+        _volleyRound = 0;
+        _volleySeconds = 0;
         _interaction = new BattleInteraction(battle);
         _field = new BattlefieldRenderer(_canvas, _assets, field.Map, field.Props, field.Terrain);
         _commanders = new BattleCommanderRenderer(_canvas, _assets, _font, _field, _campaignBattle);
@@ -176,7 +181,18 @@ internal sealed class BattleScreen : IGameScreen
         if (_actionSeconds > 0f)
         {
             _actionSeconds = Math.Max(0f, _actionSeconds - Math.Clamp(elapsedSeconds, 0f, 0.1f));
+            if (_volleySeconds > 0) _volleySeconds = _actionSeconds;
             _attackEffect?.Advance(elapsedSeconds);
+        }
+        else if (VolleyQueued)
+        {
+            _volleyRound = Battle.Round;
+            _actionSeconds = _volleySeconds = .9f;
+            _actionUnitId = null;
+            _actionTargetId = Battle.VolleyVictimId;
+            _attackEffect = null;
+            _effect = "arrow";
+            _message = Battle.VolleyVictimId == null ? "СТРЕЛЫ УШЛИ В ЗЕМЛЮ." : "ГРАД СТРЕЛ: 50 УРОНА.";
         }
         else if (Battle.IsFinished) HandleResult(input);
         else if (!HandleMorwen(input))
@@ -347,7 +363,9 @@ internal sealed class BattleScreen : IGameScreen
         else if (_interaction.SelectDestination(coordinate))
             _message = Name(active) + ": ПЕРЕМЕЩЕНИЕ ЗАВЕРШЕНО. МОЖНО АТАКОВАТЬ ИЛИ ПЕРЕДАТЬ ХОД.";
         else
-            _message = Battle.HasMoved(active.Id) ? "ПЕРЕМЕЩЕНИЕ УЖЕ ИСПОЛЬЗОВАНО." :
+            _message = Battle.ActiveRoots.Contains(active.Position) && Battle.HasMoved(active.Id)
+                    ? "КОРНИ НЕ ДАЮТ ДВИГАТЬСЯ. МОЖНО АТАКОВАТЬ."
+                    : Battle.HasMoved(active.Id) ? "ПЕРЕМЕЩЕНИЕ УЖЕ ИСПОЛЬЗОВАНО." :
                 !_interaction.SelectedPath.IsReachable ? "ПУТЬ ПЕРЕКРЫТ ИЛИ КЛЕТКА ЗАНЯТА." :
                 _interaction.SelectedPath.Cost > active.Movement ? "СЛИШКОМ ДАЛЕКО ДЛЯ ОДНОГО ХОДА." :
                 $"ПУТЬ: {_interaction.SelectedPath.Cost} ИЗ {active.Movement}. ПОВТОРИТЕ ЛКМ ДЛЯ ХОДА.";
@@ -385,15 +403,16 @@ internal sealed class BattleScreen : IGameScreen
     {
         _field.DrawTerrain(_showGrid, _nightBlend, _commanderSeconds);
         DrawTacticalOverlay();
-        _field.DrawProps(_nightBlend);
+        bool Visible(BattleUnit unit) => unit.IsAlive || _actionSeconds > 0f && unit.Id == _actionTargetId;
+        _field.DrawProps(_nightBlend, p => Battle.Units.Any(u => u.Position == p && Visible(u)));
         _commanders.DrawLiaraRoots(Battle);
         _commanders.DrawBattleCommanders(_commanderSeconds, _morwenFlashSeconds);
         _commanders.DrawMorwenTargetPreview(Battle, _morwenTargeting);
-        foreach (var unit in Battle.Units.Where(unit => unit.IsAlive ||
-                     _actionSeconds > 0f && unit.Id == _actionTargetId)
+        foreach (var unit in Battle.Units.Where(Visible)
                      .OrderBy(unit => unit.Position.R).ThenBy(unit => unit.Position.Q))
             DrawUnit(unit);
         _attackEffect?.Draw(_canvas);
+        _commanders.DrawVolley(Battle, _commanderSeconds, _volleySeconds);
         DrawActionCursor();
         var hovered = _actionSeconds <= 0f && _hover is { } cell
             ? Battle.Units.FirstOrDefault(unit => unit.IsAlive && unit.Position == cell) : null;
@@ -401,7 +420,7 @@ internal sealed class BattleScreen : IGameScreen
             : Battle.IsFinished ? "БОЙ ЗАВЕРШЁН." : DescribeHover(hovered), hovered, _healMode, _showGrid,
             _campaignBattle, _morwenTargeting, actionInProgress: _actionSeconds > 0f, hoveredCell: _hover);
 
-        if (Battle.IsFinished && _actionSeconds <= 0f) _results.Draw(Battle, _campaignBattle, _resultError);
+        if (Battle.IsFinished && !VolleyQueued && _actionSeconds <= 0f) _results.Draw(Battle, _campaignBattle, _resultError);
     }
 
     private void DrawTacticalOverlay()
@@ -540,6 +559,46 @@ internal sealed class BattleScreen : IGameScreen
         }
     }
 
+    private void DrawConditions(BattleUnit unit, int x, int y)
+    {
+        if (unit.BurnTurns > 0)
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                var phase = _commanderSeconds * 8 + i * 2.4f;
+                int px = x - 21 + i * 7, py = y + 11 - Math.Abs(i - 3);
+                int h = 16 + (int)(6 * MathF.Sin(phase));
+                int lean = (int)(4 * MathF.Cos(phase));
+                for (int k = 0; k < h; k += 2)
+                {
+                    int r = 1 + (h - k) * 5 / h;
+                    int cx = px + k * lean / h;
+                    _canvas.Rect(cx - r, py - k, r * 2, 2, k < h / 3 ? Color.LightYellow :
+                        k < h * 2 / 3 ? Color.Orange : Color.OrangeRed);
+                }
+                int rise = (int)(_commanderSeconds * 34 + i * 13) % 32;
+                _canvas.Rect(px + lean, py - h - rise, 3, 3, Color.Gold * (1 - rise / 32f));
+            }
+            _canvas.Rect(x - 34, y - 32, 18, 19, new Color(90, 22, 10));
+            _font.Draw(unit.BurnTurns.ToString(), x - 31, y - 30, Color.Gold, 2);
+        }
+        if (!unit.Stunned) return;
+        int top = Math.Max(135, y - 80);
+        _canvas.Rect(x - 28, top - 12, 56, 20, new Color(50, 25, 68));
+        _canvas.Frame(x - 28, top - 12, 56, 20, Color.Gold, 1);
+        _font.Draw("СТАН", x - 23, top - 10, Color.Gold, 2);
+        for (int i = 0; i < 3; i++)
+        {
+            float angle = _commanderSeconds * 4 + i * MathHelper.TwoPi / 3;
+            int sx = x + (int)(24 * MathF.Cos(angle)), sy = top + 18 + (int)(5 * MathF.Sin(angle));
+            _canvas.Rect(sx - 7, sy - 3, 15, 7, Color.Black);
+            _canvas.Rect(sx - 3, sy - 7, 7, 15, Color.Black);
+            _canvas.Rect(sx - 6, sy - 2, 13, 5, Color.Gold);
+            _canvas.Rect(sx - 2, sy - 6, 5, 13, Color.Gold);
+            _canvas.Rect(sx - 1, sy - 1, 3, 3, Color.White);
+        }
+    }
+
     private void DrawUnit(BattleUnit unit)
     {
         var point = _field.Layout.Center(Battle.Map.GetTile(unit.Position)!);
@@ -566,7 +625,15 @@ internal sealed class BattleScreen : IGameScreen
                 var recoil = actionFrame switch { 0 or 7 => 0, 1 or 6 => 1, 2 or 5 => 2, _ => 3 };
                 bounds.Offset(unit.Side == BattleSide.Enemy ? -recoil : recoil, 0);
             }
-            var animating = actionFrame >= 0 && !unit.UnitTypeId.StartsWith("human.", StringComparison.Ordinal) &&
+            // Flora's old action atlas uses smaller cells than the idle art.
+            var flora = unit.UnitTypeId.StartsWith("flora.", StringComparison.Ordinal);
+            if (flora && actionFrame >= 0)
+            {
+                var thrust = actionFrame switch { 1 => -2, 2 => -4, 3 => 4, 4 => 10, 5 => 6, 6 => 2, _ => 0 };
+                var direction = unit.Side == BattleSide.Enemy ? -1 : 1;
+                bounds.Offset(direction * thrust, -Math.Max(0, thrust / 3));
+            }
+            var animating = actionFrame >= 0 && !flora && !unit.UnitTypeId.StartsWith("human.", StringComparison.Ordinal) &&
                 _assets.TryDrawAction(_canvas, "unit." + unit.UnitTypeId + ".actions",
                     _assets.GetCroppedDestination(key, bounds),
                     actionFrame, _actionSecondary,
@@ -580,9 +647,13 @@ internal sealed class BattleScreen : IGameScreen
             if (!animating && !_assets.TryDrawCropped(_canvas, drawKey, drawBounds, unit.Side == BattleSide.Enemy) &&
                 !_assets.TryDraw(_canvas, AssetCatalog.HumanGuard, new Rectangle(x - 24, y - 42, 48, 64)))
                 FantasyArt.DrawGuard(_canvas, x, y);
+            _field.DrawCover(unit.Position);
         }
         if (!unit.IsAlive) return; // Keep a defeated target visible until the projectile lands.
         var label = BattleUnitSpriteLayout.CountLabel(unit.UnitTypeId, unit.Count);
+        DrawConditions(unit, x, y);
+        if (unit.MomentumActive || unit.MomentumPending)
+            _font.Draw("+3", x - 30, y - 45, Color.LightGreen, 1);
         var badge = BattleUnitSpriteLayout.CountBounds(label, new Point(x, y));
         _canvas.Rect(badge.X, badge.Y, badge.Width, badge.Height, new Color(35, 29, 23));
         _canvas.Frame(badge.X, badge.Y, badge.Width, badge.Height, unit.Side == BattleSide.Player ? Green : Red, 1);

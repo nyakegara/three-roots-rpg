@@ -123,7 +123,9 @@ public static class BattleRules
     }
 
     public static int GetHealingAmount(BattleUnit healer) =>
-        healer.UnitTypeId == "flora.sprout" ? 5 : 10;
+        GetHealingAmountForType(healer.UnitTypeId);
+
+    public static int GetHealingAmountForType(string? id) => id == "flora.sprout" ? 8 : 10;
 
     public static bool CanAttack(BattleUnit attacker, BattleUnit target, BattleMap map)
     {
@@ -148,7 +150,7 @@ public static class BattleRules
             // Trace from a unit's body height above terrain, not from the ground.
             // Without this offset, a same-level plateau between a high shooter and
             // a lower target incorrectly blocks every descending shot.
-            if (tile is null || tile.BlocksLineOfSight ||
+            if (tile is null || (tile.BlocksLineOfSight && tile.Height >= startHeight) ||
                 tile.Height > startHeight + RangedUnitEyeHeight +
                 ((double)endHeight - startHeight) * step / distance)
             {

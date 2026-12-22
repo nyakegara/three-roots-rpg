@@ -33,6 +33,27 @@ if (args.ElementAtOrDefault(1) == "finale")
     return;
 }
 var units = loaded.Catalog!.Units;
+int Price(UnitDefinition unit) => args.Contains("grove") ? unit.Id switch
+{
+    "flora.sprout" => 20,
+    "flora.thorn-guard" => 18,
+    _ => unit.RecruitmentCost
+} : unit.RecruitmentCost;
+if (args.ElementAtOrDefault(1) == "volley")
+{
+    foreach (var id in new[] { "human.banner-knight", "human.inquisitor" })
+    {
+        var target = Create((loaded.Catalog.Get(id)!, 3), BattleSide.Enemy, new(5, 0), "T");
+        foreach (var type in new[] { "human.longbow", "human.militia" })
+        {
+            var attacker = Create((loaded.Catalog.Get(type)!, 20), BattleSide.Player,
+                new(type == "human.longbow" ? 0 : 4, 0), "A");
+            var damage = BattleRules.GetAttackDamage(attacker, target);
+            Console.WriteLine($"{type} vs {id}: {damage} damage, {damage / target.HitPointsPerCreature} kills");
+        }
+    }
+    return;
+}
 if (args.ElementAtOrDefault(1) == "audit")
 {
     Console.WriteLine("budget,seed,left,right,winner");
@@ -45,8 +66,8 @@ if (args.ElementAtOrDefault(1) == "audit")
         {
             if (a.Id == b.Id) continue;
             var battle = new Battle(map, [
-                Create((a, budget / a.RecruitmentCost), BattleSide.Player, new(0, 3), "L"),
-                Create((b, budget / b.RecruitmentCost), BattleSide.Enemy, new(9, 3), "R")
+                Create((a, budget / Price(a)), BattleSide.Player, new(0, 3), "L"),
+                Create((b, budget / Price(b)), BattleSide.Enemy, new(9, 3), "R")
             ], new Random(seed));
             BattleSimulation.Run(battle, 35, 3000);
             Console.WriteLine($"{budget},{seed},{a.Id},{b.Id},{battle.Winner}");
@@ -64,7 +85,7 @@ if (args.ElementAtOrDefault(1) == "tiers")
     {
         var basic = units.Where(u => u.FactionId == faction).Take(2).OrderBy(u => u.IsRanged).ToArray();
         var map = new BattlefieldGenerator().Generate(seed * 23 + budget).Map;
-        var variants = faction == "flora" ? new[] { (15,12), (17,12), (18,12), (17,14), (18,15), (20,12), (20,18) }
+        var variants = faction == "flora" ? new[] { (15,12), (17,12), (18,12), (17,14), (18,15), (20,12), (20,18), (18,24), (18,20) }
             : new[] { (basic[0].RecruitmentCost, basic[1].RecruitmentCost) };
         foreach (var (guard, healer) in variants)
         {

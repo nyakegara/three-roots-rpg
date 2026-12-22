@@ -26,6 +26,8 @@ internal sealed partial class RecruitmentScreen : IGameScreen
     private MouseState _previousMouse;
     private KeyboardState _previousKeyboard;
     private int _selectedOffer;
+    internal string? SelectedUnit => _selectedOffer >= 0 && _selectedOffer < _site.Offers.Count
+        ? _site.Offers[_selectedOffer].UnitTypeId : null;
     private int _quantity = 1;
     private string _message = "";
 

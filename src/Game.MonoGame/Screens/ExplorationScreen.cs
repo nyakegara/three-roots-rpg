@@ -99,6 +99,11 @@ internal sealed class ExplorationScreen : IGameScreen
 
     internal string? TakeSound() => _battleScreen?.TakeSound();
     internal string? DestinationId => _travelInput.Destination?.Id;
+    internal bool TeachNewPlayer { get; init; }
+    internal string? RecruitLesson => _recruitmentScreen?.SelectedUnit;
+    internal Lesson? CurrentLesson => IsCampaignDefeated || IsCampaignVictory || _siegeIntro != null ? null :
+        _battleScreen != null ? Lesson.Battle : _recruitmentScreen != null ? Lesson.Hire :
+        HasOpenModal ? null : Lesson.Map;
     public bool HasOpenRecruitmentScreen => _recruitmentScreen is not null;
     public bool IsCampaignDefeated => _campaign?.IsDefeated == true;
     public bool IsCampaignVictory => _campaign?.IsVictory == true;
@@ -220,15 +225,21 @@ internal sealed class ExplorationScreen : IGameScreen
                 !point.Type.Equals("treasure", StringComparison.OrdinalIgnoreCase))?.Coordinate;
         if (previewRecruitmentSiteId is not null && campaign is not null && units is not null)
         {
+            previewRecruitmentSiteId = previewRecruitmentSiteId switch
+            {
+                "sunny-clearing" => "flora-tier-two",
+                "spore-circle" => "flora-tier-three",
+                _ => previewRecruitmentSiteId
+            };
             var recruitmentPoint = map.PointsOfInterest.FirstOrDefault(point =>
                 point.Type.Equals("recruitment", StringComparison.OrdinalIgnoreCase) &&
                 point.RecruitmentSiteId == previewRecruitmentSiteId);
             if (recruitmentPoint is not null &&
-                campaign.TryGetRecruitmentSiteAt(recruitmentPoint, recruitmentPoint.Coordinate, out var site) &&
-                site is not null)
+                campaign.RecruitmentSites.FirstOrDefault(s => s.Id == previewRecruitmentSiteId) is { } site)
             {
                 _movement = new MovementSelection(CreateMovementMap(recruitmentPoint.Coordinate), recruitmentPoint.Coordinate);
-                VisitPoint(recruitmentPoint);
+                _recruitmentScreen = new RecruitmentScreen(canvas, hero, site, units, assets, recruitmentPoint.Name,
+                    () => _recruitmentScreen = null);
             }
         }
 
@@ -241,7 +252,7 @@ internal sealed class ExplorationScreen : IGameScreen
         else if (campaignId == "human-01" && restoreSave is null && previewRecruitmentSiteId is null &&
                  !previewIdleMap && !previewMapPanel && !previewJournalPanel && !previewQuestHover)
             VisitPoint(map.PointsOfInterest.Single(point => point.Id == "citadel-briefing"));
-        else if (!previewNorthTrail && !previewIdleMap && !previewMapPanel && !previewJournalPanel &&
+        else if (previewRecruitmentSiteId is null && !previewNorthTrail && !previewIdleMap && !previewMapPanel && !previewJournalPanel &&
                  restoreSave is null && startupMessage is null && floraMap && campaign is not null && units is not null &&
                  _pointsByCoordinate.Values.SelectMany(points => points).FirstOrDefault(point => point.Id == "guide-dialogue") is { } guide)
         {
@@ -266,6 +277,13 @@ internal sealed class ExplorationScreen : IGameScreen
             _projection.Project(_movement.Position, _map.GetTile(_movement.Position)!.Height));
         initial = new AdventurePathfinder(_surface).FindNearestWalkable(initial);
         _travel = new(_surface, initial);
+        if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen &&
+            Environment.GetEnvironmentVariable("THREEROOTS_EDRIC_SCENE") is "archive" or "crypt")
+        {
+            _travel = new(_surface, navigation.Points["eastern-watch"]);
+            _camera.CenterOn(_projection.FromArt(initial));
+            return;
+        }
         if (capture == CampaignCaptureStage.AfterChoice)
         {
             _travel = new(_surface, navigation.Start);
@@ -298,6 +316,18 @@ internal sealed class ExplorationScreen : IGameScreen
     private void PrepareCapture(CampaignCaptureStage capture, Campaign campaign, UnitCatalog? units, string? campaignId)
     {
         var map = _map;
+        if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen && campaignId == "human-01" &&
+            Environment.GetEnvironmentVariable("THREEROOTS_EDRIC_SCENE") is "archive" or "crypt")
+        {
+            EdricPreviewSetup.PrepareDamBattle(campaign);
+            if (!campaign.TryRestoreProgress(new CampaignProgressSnapshot(
+                ["silent-ford", "flooded-road", "evacuation-road", "dam-guard", "eastern-watch"], false)))
+                throw new InvalidOperationException("Archive preview unavailable.");
+            var id = Environment.GetEnvironmentVariable("THREEROOTS_EDRIC_SCENE") == "archive"
+                ? "citadel-archive" : "dam-asura-recruitment";
+            PlacePreview(map.PointsOfInterest.Single(p => p.Id == id));
+            return;
+        }
         if (capture == CampaignCaptureStage.HumanDialogueBeforeMorwen && campaignId == "human-01" &&
             Environment.GetEnvironmentVariable("THREEROOTS_EDRIC_SCENE") == "shop")
         {
@@ -443,6 +473,15 @@ internal sealed class ExplorationScreen : IGameScreen
         }
         else if (capture == CampaignCaptureStage.MorwenRootsMap)
         {
+            if (Environment.GetEnvironmentVariable("THREEROOTS_MORWEN_SCENE") == "army" && _units != null)
+            {
+                CampaignCaptureSetup.PrepareMorwenSiege(campaign, map, _units);
+                var site = campaign.RecruitmentSites.Single(s => s.Id == "undead-bell-t3");
+                _recruitmentScreen = new RecruitmentScreen(_canvas, _hero, site, _units, _assets,
+                    map.PointsOfInterest.Single(p => p.RecruitmentSiteId == site.Id).Name,
+                    () => _recruitmentScreen = null);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("THREEROOTS_MORWEN_SCENE") == "edric-stand")
             {
                 CampaignCaptureSetup.PrepareMorwenEpilogue(campaign, execute: true, beforeEdric: true);
@@ -961,7 +1000,7 @@ internal sealed class ExplorationScreen : IGameScreen
                 activeRecruitmentPoints: _points.ActiveRecruitmentPoints());
         _necropolis.Draw(_campaign, _camera);
         _canvas.SwitchLayer(_canvas.UiScale);
-        DrawMapPlaque();
+        _hud.DrawPlaque(_hero, _map.Name, _previewNight || _campaign?.IsNight == true, _campaign?.CompletedBattleCount ?? 0);
         if (CanOrder)
         {
             var r = DeliveryButton;
@@ -1013,15 +1052,6 @@ internal sealed class ExplorationScreen : IGameScreen
         IsPressed(keyboard, _previousKeyboard, Keys.Enter) ||
         IsPressed(keyboard, _previousKeyboard, Keys.Space) ||
         mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
-
-    private void DrawMapPlaque()
-    {
-        _canvas.Rect(18, 17, 348, 50, new Color(46, 35, 24) * 0.83f);
-        _canvas.Rect(18, 17, 348, 2, Bronze);
-        _canvas.Rect(18, 65, 348, 2, new Color(43, 34, 24));
-        _font.Draw(_map.Name, 31, 27, new Color(231, 213, 164), 2);
-        _font.Draw($"{(_previewNight || _campaign?.IsNight == true ? "НОЧЬ" : "ДЕНЬ")}   ЗАВЕРШЕНО БОЁВ: {_campaign?.CompletedBattleCount ?? 0}", 31, 49, new Color(187, 174, 137), 1);
-    }
 
     private string CurrentActionText(WorldPointOfInterest? hoveredPoint)
     {

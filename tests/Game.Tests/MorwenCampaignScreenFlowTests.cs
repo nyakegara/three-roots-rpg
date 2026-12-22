@@ -12,6 +12,17 @@ namespace Game.Tests;
 public sealed class MorwenCampaignScreenFlowTests
 {
     [Theory]
+    [InlineData(635, "Map")]
+    [InlineData(679, "Journal")]
+    public void ExplorationCommandsFollowStackedButtons(int y, string expected)
+    {
+        var (definition, units) = LoadMorwenCampaign();
+        var screen = CreateScreen(definition, units, CampaignCaptureStage.MorwenRootsMap);
+        screen.Update(new MouseState(1168, y, 0, ButtonState.Pressed, 0, 0, 0, 0), default, .016f);
+        Assert.Equal(expected, Field<ExplorationPanels>(screen, "_panels").ActivePanel.ToString());
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void NegotiationsEndWithoutCrossing(bool trapped)
@@ -75,8 +86,8 @@ public sealed class MorwenCampaignScreenFlowTests
         void Drag(int from, int to, bool shift = false)
         {
             var key = shift ? new KeyboardState(Keys.LeftShift) : default;
-            screen.Update(new MouseState(520 + 61 * from, 650, 0, ButtonState.Pressed, 0, 0, 0, 0), key, .016f);
-            screen.Update(new MouseState(520 + 61 * to, 650, 0, ButtonState.Released, 0, 0, 0, 0), default, .016f);
+            screen.Update(new MouseState(447 + 77 * from, 650, 0, ButtonState.Pressed, 0, 0, 0, 0), key, .016f);
+            screen.Update(new MouseState(447 + 77 * to, 650, 0, ButtonState.Released, 0, 0, 0, 0), default, .016f);
         }
         Drag(0, 4, true);
         Assert.True(screen.HasOpenModal);

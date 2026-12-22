@@ -412,7 +412,7 @@ public sealed class Campaign
             long enemyLossValue = 0;
             foreach (var loss in session.Battle.GetDefeatedOriginalStacks(BattleSide.Enemy))
                 enemyLossValue += (long)loss.Count * session.EnemyUnitCosts.GetValueOrDefault(loss.UnitTypeId);
-            var lossGold = enemyLossValue / 2;
+            var lossGold = session.Encounter.GoldForLosses(enemyLossValue);
             if (lossGold > int.MaxValue - gold)
                 return new(false, "Encounter gold reward exceeds the campaign resource limit.");
             gold += (int)lossGold;

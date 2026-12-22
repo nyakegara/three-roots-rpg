@@ -636,7 +636,7 @@ public sealed class BattleTests
     private static Battle CreateBattle(params BattleUnit[] units) => CreateBattle(null, units);
 
     [Theory]
-    [InlineData("flora.sprout", 5)]
+    [InlineData("flora.sprout", 8)]
     [InlineData("undead.utburd", 10)]
     public void HealersRestoreTheirOwnAmount(string healerType, int expectedHeal)
     {
